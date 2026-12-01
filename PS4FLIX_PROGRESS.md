@@ -17,7 +17,7 @@ is **blocked**, and the **exact next action**. Verification words are the ones d
 | Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
 | Version in `CMakeLists.txt` | `2.2.3` |
 | Recovered baseline | `0760175`, tree `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. All five original commits imported by fast-forward. |
-| Release target | `cinema-v2.2.3` tags verified build `5145f508`. Tagged publication is in progress. |
+| Release | [`cinema-v2.2.3`](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3) at `5145f508`. Published bytes verified. |
 
 ## What this session set out to do
 
@@ -192,3 +192,19 @@ switch. The two changed source files passed syntax checking against the checked-
 The hanging-source desktop scenario now requires positive provisional rows earlier than the
 terminal merge. Per-library streaming within a single provider and progressive grid paging
 still need design and runtime coverage.
+
+
+## Published 2.2.3 and source attribution
+
+Tag workflow [46770482632](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46770482632)
+completed both native compilation and publication. Downloaded both assets from the release.
+`PS4flix-PS4-2.2.3.pkg` matched `SHA256SUMS.txt` and the GitHub digest:
+`061c56c2f3e903e34e8ab8cac7499998a2a5138bbc192e4315cd5882be09444f`.
+The embedded title is PS4flix, the title ID is `GMCX00000`, and the embedded icon matches
+the tracked PS4flix artwork. This build is not console-verified.
+
+Development then added explicit configured server labels to the multi-version playback picker,
+including the preferred version, without changing which stream plays. The focused aggregate
+merge and version-label tests cover preservation of quality and source names. The full Sources
+screen, filtering and preference editor are still open. Confirm the preferred and alternate
+servers with two separately named authorized libraries before moving on to the next roadmap item.

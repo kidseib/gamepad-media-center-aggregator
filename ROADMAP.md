@@ -14,15 +14,13 @@ Numbering note: milestones were renumbered on 2026-12-01 to cover the permanent 
 from the old numbering: old M2 (shell) → M3; old M3 (unified library, delivered) → recorded inside
 M2; old M4 (Live TV) → M5; old M5 (Kids) → M4; old M6 (quality) → M8 (continuous).
 
-## M1 — Cinema identity baseline (CI-built; release and hardware pending)
+## M1 — Cinema identity baseline (published; 2.2.3 hardware pending)
 
 - [x] Separate title `GMCX00000`, updater `GMCU00001`, data `/data/GMCACinema`, own version line and
       update channel (`release_channel::isCinemaTag`), unit-tested.
 - [x] PS4 package produced by CI from the branch.
 - [x] Tester report (GoldHEN, firmware 14.02): Alpha 1 installed, launched, Jellyfin + Stremio login.
-- [ ] Tagged `cinema-v*` release carrying its package and checksums. **Nothing has been tagged yet:
-      the repository has no GitHub release at all.** CHANGELOG sections for alpha.1/alpha.2 are
-      therefore marked "CI-built, not published".
+- [x] Tagged [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3) with a verified package and SHA-256 checksum.
 - [ ] Coexistence with an installed GMCA, playback, subtitles, downloads, settings persistence and
       updater isolation, as a written hardware checklist.
 
@@ -60,7 +58,7 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
       line; loading indicators terminate on success, failure, timeout and cancellation.
       (Termination and logging are done; the per-source progressive rows and the persistent panel
       are not.)
-- [ ] Publish `cinema-v2.1.0-*` with the package, checksums and honest notes.
+- [x] Publish `cinema-v2.2.3` with one package, checksum and hardware status.
 - [ ] Console acceptance: two Jellyfin servers + Stremio catalogues at once, one source offline,
       one search covering all, every category reachable, no hang.
 

@@ -205,6 +205,7 @@ struct Media {
     // ---- source presentation (Stremio picker; empty/default on Plex/Jellyfin) ----
     std::string label;   // primary line: source/addon name (+ release group); Jellyfin/Emby: version name
     std::string detail;  // secondary line: codec · size · seeders (our own re-render)
+    std::string providerLabel;  // configured provider/server name, assigned during aggregation
     SourceKind kind = SourceKind::Direct;
     bool cached = true;  // debrid cache hint (best-effort; ⚡ vs pending). false = uncached
     bool tenBit = false;     // Stremio rows: the stream's text names 10-bit video (source_order.hpp)
@@ -255,7 +256,12 @@ inline std::string versionLabel(const Media& m, bool withBitrate = true) {
         std::snprintf(buf, sizeof(buf), "%.1f Mbps", m.bitrate / 1000.0);
         add(buf);
     }
-    return out.empty() ? m.label : out;
+    if (out.empty()) out = m.label;
+    if (m.providerLabel.empty()) return out;
+    if (out.empty()) return m.providerLabel;
+    const std::string prefix = m.providerLabel + " · ";
+    if (out == m.providerLabel || out.rfind(prefix, 0) == 0) return out;
+    return prefix + out;
 }
 
 /// Closed selector labels: without the bitrate, unless two versions would then read the same.

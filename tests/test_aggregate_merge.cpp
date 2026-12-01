@@ -60,7 +60,9 @@ int main() {
         CHECK(rows[0].media.size() == 2);                       // both sources kept
         CHECK(rows[0].thumb == "/Items/1/Images/Primary");      // preferred source keeps its art
         CHECK(rows[0].summary == "A hacker learns the truth.");  // gap filled from the other source
-        CHECK(rows[0].media[1].label == "Stremio");             // appended source is labelled
+        CHECK(rows[0].media[1].label == "Stremio");
+        CHECK(rows[0].media[0].providerLabel == "Jellyfin · NAS");
+        CHECK(rows[0].media[1].providerLabel == "Stremio");
     }
 
     // ---- same name, different film (different imdb) stays separate ----------

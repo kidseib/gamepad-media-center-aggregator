@@ -1,4 +1,4 @@
-# Releasing GMCA Cinema
+# Releasing PS4flix
 
 Cinema's releases are PS4 packages published from `kidseib/gamepad-media-center-aggregator` under
 `cinema-v*` tags. The workflow is `.github/workflows/cinema-ps4.yml`.
@@ -22,16 +22,16 @@ release page would mix two products. **Never tag Cinema without the `cinema-` pr
 4. **Commit** as `chore(release): cinema-vX.Y.Z`.
 5. **Tag and push:**
    ```sh
-   git tag cinema-vX.Y.Z
+   git tag -a cinema-vX.Y.Z <validated-commit> -m "PS4flix X.Y.Z"
    git push origin cinema-development
    git push origin cinema-vX.Y.Z
    ```
    (In this environment, pushes go through the GitHub integration rather than shell credentials.)
 6. **Watch the run.** Two jobs: `build-ps4` builds and stages the assets; `release` publishes them
-   and then asserts the release carries 2 packages + `SHA256SUMS.txt`.
+   and then checks the package and `SHA256SUMS.txt` are attached.
 7. **Verify the release** before announcing it:
    - the release exists, is marked prerelease for `-alpha`/`-beta` tags,
-   - both `.pkg` names are present with identical bytes,
+   - the assets are exactly one versioned `PS4flix-PS4-X.Y.Z.pkg` and `SHA256SUMS.txt`,
    - `SHA256SUMS.txt` matches the uploaded package,
    - the notes contain the changelog section and the install steps.
 
@@ -39,7 +39,7 @@ release page would mix two products. **Never tag Cinema without the `cinema-` pr
 
 - Tag/`CMakeLists.txt` version mismatch → build fails, nothing is published.
 - Missing changelog section → build fails.
-- Fewer than 3 release assets → the verify step fails.
+- The package and checksum must both be present. A second package fails validation.
 - `make_latest: false`: a Cinema prerelease never becomes the "latest" release, so it cannot
   shadow anything else in the repository's release list.
 

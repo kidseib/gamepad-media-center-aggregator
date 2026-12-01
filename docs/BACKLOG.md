@@ -35,15 +35,13 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       rows + the stalled source named + the grid rendered + the app alive; `unavailable` covers a
       refused source. Still missing: a job where *no* source answers (the error state), and the
       slow-source job asserting the 3 s request budget rather than a watchdog.
-- [ ] QUA-01 **Publish a tagged release.** No `cinema-v*` tag exists yet: run 46586001683 built the
-      package on a branch push and skipped the `release` job. First real release: `cinema-v2.1.0-*`.
+- [x] QUA-01 Publish the first tagged release, `cinema-v2.2.3` (run 46770482632).
 - [ ] QUA-02 Linux-runnable L0 runner (compile each `tests/test_*.cpp` directly; `run.sh` passes
       `-arch x86_64` and only works on macOS).
 - [ ] QUA-03 XML attribute lint: every `brls:` attribute used in `resources/xml/**` must exist on the
       class being inflated, or the inflate aborts at runtime.
 - [ ] BL-002 Updater isolation and prerelease behaviour on hardware.
-- [ ] BL-003 Tagged release verified asset by asset (precedes QUA-01 in practice; kept for the
-      original intent).
+- [x] BL-003 Downloaded and verified the 2.2.3 release assets and embedded branding.
 
 ## P1 — Stabilisation of the unified library (current milestone)
 
@@ -78,6 +76,7 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 - [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.
+      The multi-version selector now includes server names alongside quality in the development build.
 - [ ] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
       names the reason (disabled, error, timeout).
 

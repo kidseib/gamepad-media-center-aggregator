@@ -6,14 +6,10 @@ and is not rewritten here.
 Release tags are `cinema-vX.Y.Z`. The section whose heading matches the tag's version becomes the
 GitHub release body (see `docs/RELEASING-CINEMA.md`).
 
-**Status correction (2026-12-01):** the sections below for `2.0.0-alpha.1` and `2.0.0-alpha.2`
-record work that was **CI-built, not published**. No `cinema-v*` tag has ever been pushed: the
-`build-ps4` job of run 46586001683 produced a package artifact on a branch push and the `release`
-job was skipped, and the repository has no GitHub release. Those packages exist as workflow
-artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
-with its package and checksums.
+The `2.0.0-alpha.1` and `2.0.0-alpha.2` sections record CI-built package artifacts.
+The first tagged release is [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
 
-## [2.2.3] - 2026-12-01 (logic-tested and syntax-checked here; **not** built, not published)
+## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 
 ### Home degrades instead of emptying when one library is slow
 

@@ -56,7 +56,10 @@ inline void appendSources(media::Item& dst, const media::Item& src, const std::s
             continue;
         const std::string key = mediaKeyOf(m);
         if (std::find(have.begin(), have.end(), key) != have.end()) continue;
-        if (!srcName.empty()) m.label = m.label.empty() ? srcName : srcName + " · " + m.label;
+        if (!srcName.empty()) {
+            m.providerLabel = srcName;
+            m.label = m.label.empty() ? srcName : srcName + " · " + m.label;
+        }
         have.push_back(key);
         dst.media.push_back(std::move(m));
     }
@@ -79,6 +82,12 @@ inline void addRoles(std::vector<media::Role>& dst, const std::vector<media::Rol
 }
 
 }  // namespace detail
+
+inline void attributeVersions(media::Item& item, const std::string& provider) {
+    for (auto& m : item.media) {
+        if (m.providerLabel.empty()) m.providerLabel = provider;
+    }
+}
 
 /// Enriches `dst` with everything `src` has and `dst` lacks. `srcName` labels the
 /// appended playback sources ("" when they already belong to the row's owner).
@@ -136,6 +145,7 @@ inline bool addTitleGroup(std::vector<Group>& groups, int providerIndex, const m
     }
     Group g;
     g.item = it;
+    attributeVersions(g.item, providerName);
     g.providers.push_back(providerIndex);
     g.natives.push_back(it.ratingKey);
     groups.push_back(std::move(g));
@@ -157,6 +167,7 @@ inline bool addEpisodeGroup(std::vector<Group>& groups, int providerIndex, const
     }
     Group g;
     g.item = it;
+    attributeVersions(g.item, providerName);
     g.providers.push_back(providerIndex);
     g.natives.push_back(it.ratingKey);
     groups.push_back(std::move(g));
@@ -178,6 +189,7 @@ inline std::vector<Group> mergeGroups(const std::vector<std::pair<int, media::It
         if (!merged && groups.size() == before) {
             Group g;
             g.item = s.second;
+            attributeVersions(g.item, name);
             g.providers.push_back(s.first);
             g.natives.push_back(s.second.ratingKey);
             groups.push_back(std::move(g));

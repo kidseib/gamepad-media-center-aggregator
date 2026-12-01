@@ -65,6 +65,14 @@ int main() {
     bare.label = "Patriot - Remux";
     CHECK(versionLabel(bare) == "Patriot - Remux");
 
+    bare.providerLabel = "Living Room";
+    CHECK(versionLabel(bare) == "Living Room · Patriot - Remux");
+    bare.label = "Living Room · Original";
+    CHECK(versionLabel(bare) == "Living Room · Original");
+    plex.providerLabel = "Home Plex";
+    CHECK(versionLabel(plex, false) == "Home Plex · 4K · H264");
+    CHECK(media::versionShortLabels({plex, bare})[0] == "Home Plex · 4K · H264");
+
     // closed selector: the bitrate only where two versions would read the same
     std::vector<media::Media> local = {source(1920, 1080, "hevc", 1430), source(720, 480, "mpeg2video", 3078),
                                        source(640, 360, "h264", 1812), source(426, 240, "h264", 1087)};

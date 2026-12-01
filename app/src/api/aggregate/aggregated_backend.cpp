@@ -899,7 +899,8 @@ void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::T
             brls::sync([this, id, child, cached, fresh, then, error, live]() {
                 if (!live->load()) return;
                 media::Item row = cached ? *cached : fresh;
-                if (cached) mergeInto(row, fresh, "");  // fresh detail adds, never erases sources
+                if (cached) mergeInto(row, fresh, nameOf(child));
+                attributeVersions(row, nameOf(child));
                 row.ratingKey = id;
                 row.key = id;
                 rememberRow(row);
