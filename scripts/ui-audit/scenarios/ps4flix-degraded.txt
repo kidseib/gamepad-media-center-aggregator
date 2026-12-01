@@ -1,0 +1,40 @@
+# PS4flix degraded-source route — slow / hanging / unavailable servers.
+#
+# The waits are the point: 15 s after Home is requested sits past the aggregate
+# deadline (8 s) and past Home's own watchdog (12 s); 17 s on a library sits past
+# the grid watchdog (15 s). What the frames must show is either partial rows plus
+# a status line naming the stalled stage, or an error state — never a spinner.
+#
+# `shot?` never aborts the route, so one run still walks Home → Movies → Shows
+# even when the first screen is degraded. The job's verification step decides.
+launch
+sleep 3
+shot? 00-boot
+key a
+sleep 15
+shot? 01-home-after-deadline
+dump
+# A dialog may be open (error state); B dismisses it without leaving the screen.
+key b
+sleep 2
+shot? 02-home-dismissed
+# Navigation must still work after the deadline: focus moves into the content
+# and the frame proves the main loop is alive, not blocked in a load.
+key right
+sleep 2
+shot? 03-navigation-alive
+key left
+sleep 1
+key down
+sleep 17
+shot? 04-movies-after-deadline
+key down
+sleep 17
+shot? 05-shows-after-deadline
+key up
+sleep 1
+key right
+sleep 2
+shot? 06-navigation-alive-again
+dump
+# no `quit`: CI attaches gdb to the live process for a backtrace, then stops it

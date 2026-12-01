@@ -4,9 +4,16 @@ name: ui-capture
 # under Xvfb with Mesa's software renderer, drives it through Home / Movies / Shows
 # against a mock Jellyfin server, and uploads the real frames as artifacts.
 #
-# Why this exists: layout work cannot be verified from a PS4 package or from
-# syntax checks, and this environment has no local desktop build. The PS4 package
-# job (cinema-ps4.yml) stays the only shipping deliverable; this job is the eye.
+# Four scenarios, one job each, so a single run proves all of them:
+#   happy        - normal server: the regression guard for everything that works
+#   slow         - MOCK_DELAY=3 on every browsing endpoint (terminate, don't freeze)
+#   hang         - endpoints under /Users/ never answer (the view watchdog must fire)
+#   unavailable  - a second, dead Jellyfin next to the mock (partial results must render)
+#
+# Why this exists: layout and loader behaviour cannot be verified from a PS4
+# package or from syntax checks, and this environment has no local desktop build.
+# The PS4 package job (cinema-ps4.yml) stays the only shipping deliverable; this
+# job is the eye, and its logs are the timing evidence.
 
 on:
   push:
@@ -22,8 +29,37 @@ on:
 
 jobs:
   desktop-capture:
+    name: desktop-capture (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: happy
+            scenario: ps4flix-desktop.txt
+            delay: "0"
+            hang: ""
+            dead: ""
+          - name: slow
+            scenario: ps4flix-degraded.txt
+            delay: "3"
+            hang: ""
+            dead: ""
+          - name: hang
+            scenario: ps4flix-degraded.txt
+            delay: "0"
+            # Everything under /Items never answers: Home's hubs, Movies' grid and
+            # Shows' grid all stall, while /Users/{id}/Views still answers so the
+            # sidebar and both library tabs exist. That isolates the watchdog
+            # instead of hiding it behind a failed login.
+            hang: "/Items"
+            dead: ""
+          - name: unavailable
+            scenario: ps4flix-degraded.txt
+            delay: "0"
+            hang: ""
+            dead: "http://127.0.0.1:8097"
 
     steps:
       - uses: actions/checkout@v6
@@ -76,17 +112,24 @@ jobs:
           test -x build_desktop/GMCACinema
 
       - name: Start Xvfb, mock Jellyfin and seed config
+        env:
+          MOCK_DELAY: ${{ matrix.delay }}
+          MOCK_HANG: ${{ matrix.hang }}
+          MOCK_LOG: /tmp/mock-jellyfin.log
         run: |
           Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
           sleep 2
           export DISPLAY=:99
           xdpyinfo >/dev/null && echo "Xvfb ready"
+          echo "scenario=${{ matrix.name }} delay='${MOCK_DELAY}' hang='${MOCK_HANG}'"
           python3 scripts/ui-audit/mock_jellyfin.py 8096 &
           sleep 1
+          # /System/Info is never hung: the app must be able to authenticate while
+          # the browsing endpoints are stalled, which is the point of the scenario.
           curl -fsS http://127.0.0.1:8096/System/Info >/dev/null && echo "mock ready"
           for dir in "$HOME/.config/GMCACinema" "$HOME/.local/share/GMCACinema" \
                      "${XDG_CONFIG_HOME:-$HOME/.config}/GMCACinema"; do
-            bash scripts/ui-audit/seed-config.sh "$dir" 8096
+            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}"
           done
 
       - name: Drive the UI and capture frames
@@ -102,13 +145,12 @@ jobs:
         run: |
           set -x
           set +e
-          timeout 300 python3 -u scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/ps4flix-desktop.txt
+          timeout 300 python3 -u scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/${{ matrix.scenario }}
           rc=$?
           echo "scenario exit=$rc"
           ls -l shots 2>/dev/null
           [ -f shots/diagnostics.txt ] && cat shots/diagnostics.txt
-          echo "--- app stdout"; tail -n 40 /tmp/app-stdout.log 2>/dev/null
-          echo "--- app stderr"; tail -n 60 /tmp/app-stderr.log 2>/dev/null
+          echo "--- app log"; tail -n 80 /tmp/app-log.txt 2>/dev/null
           echo "--- requests the UI made"; tail -n 40 /tmp/mock-jellyfin.log 2>/dev/null
           exit $rc
 
@@ -123,7 +165,7 @@ jobs:
           if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
             gdb -p "$pid" -batch -ex "thread apply all bt" -ex detach \
               > /tmp/backtrace.txt 2>&1
-            echo "--- backtrace"; cat /tmp/backtrace.txt | head -200
+            echo "--- backtrace"; head -100 /tmp/backtrace.txt
           else
             echo "app not running; no backtrace"
           fi
@@ -146,11 +188,37 @@ jobs:
           done
           [ "$fail" -eq 0 ] || exit 1
 
+      - name: Check the scenario's evidence in the log
+        run: |
+          set -eu
+          log=/tmp/app-log.txt
+          [ -f "$log" ] || { echo "no app log"; exit 1; }
+          echo "=== timing lines for ${{ matrix.name }} ==="
+          grep -E "home:|aggregate: .*deadline|aggregate: .*answered|watchdog|MediaCollection" "$log" || true
+          case "${{ matrix.name }}" in
+            happy|slow)
+              grep -F "hub row" "$log" >/dev/null || {
+                echo "no 'home: N hub row(s) in X ms' line: Home never completed"; exit 1; }
+              ;;
+            hang)
+              # The browsing endpoints are silent: whatever ends the loader (Home's
+              # 12 s watchdog, or the aggregate deadline before it) must say so.
+              grep -E "watchdog fired|aggregate: .*deadline" "$log" >/dev/null || {
+                echo "no watchdog or aggregate deadline reported a stalled load"; exit 1; }
+              ;;
+            unavailable)
+              # Both sources must be accounted for: the dead one fails, the live
+              # one answers, and the row still renders.
+              grep -F "source(s) answered" "$log" >/dev/null || {
+                echo "aggregate fan-out never completed with two sources"; exit 1; }
+              ;;
+          esac
+
       - name: Upload frames
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: PS4flix-desktop-shots-${{ github.run_number }}
+          name: PS4flix-desktop-${{ matrix.name }}-${{ github.run_number }}
           path: |
             shots
             build.log

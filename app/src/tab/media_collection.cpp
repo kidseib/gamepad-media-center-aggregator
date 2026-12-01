@@ -3,6 +3,9 @@
 */
 
 #include "tab/media_collection.hpp"
+
+#include <chrono>
+
 #include "api/plex.hpp"
 #include "api/backend.hpp"
 #include "view/video_card.hpp"
@@ -16,8 +19,16 @@
 #include "utils/genre_image.hpp"
 #include "utils/image.hpp"
 #include "utils/keybind.hpp"
+#include "utils/load_status.hpp"
 
 using namespace brls::literals;  // for _i18n
+
+/// Diagnostics stage name for a library grid: what the user is waiting for.
+static std::string gridStage(const std::string& itemType) {
+    if (itemType == media::mediaTypeMovie) return "Movies";
+    if (itemType == media::mediaTypeShow) return "Shows";
+    return "Library";
+}
 
 std::map<std::string, std::string> MediaCollection::customPrefs;
 
@@ -362,11 +373,17 @@ void MediaCollection::doRequest() {
     // First page only: a grid that never receives page 0 shows skeleton cells
     // forever, which is the console's "Movies never loads". End it with a real
     // error the user can act on instead of spinning silently.
+    const auto started = std::chrono::steady_clock::now();
+    const std::string stage = gridStage(this->itemType);
+    const std::string source = ui::sourceSummary();
     if (this->startIndex == 0) {
-        this->watchdog.arm(15000, [this]() {
-            brls::Logger::warning("MediaCollection {}: no page 0 after 15s", this->itemId);
+        ui::LoadStatus::instance().begin(stage, "loading " + this->itemId + " from " + source);
+        this->watchdog.arm(15000, [this, started, stage, source]() {
+            ui::LoadStatus::instance().fail(stage,
+                "no answer after " + ui::secondsSince(started) + " (15 s watchdog) · " + source);
+            brls::Logger::warning("MediaCollection {}: no page 0 after 15s ({})", this->itemId, source);
             this->recycler->setError("Timed out: the source did not answer (15 s)");
-            brls::Application::notify("Library: no answer from the source after 15 s");
+            brls::Application::notify(stage + ": no answer from the source after 15 s");
         });
     }
     ASYNC_RETAIN
@@ -375,9 +392,12 @@ void MediaCollection::doRequest() {
     // body) and parses back to 0, which would otherwise mark a filled grid as
     // "empty". Plex echoes the real totalSize, so this was latent there.
     size_t reqStart = this->startIndex;
-    auto onItems = [ASYNC_TOKEN, reqStart](const media::Container<media::Item>& r) {
+    auto onItems = [ASYNC_TOKEN, reqStart, stage, started, source](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
             this->watchdog.disarm();
+            if (reqStart == 0)
+                ui::LoadStatus::instance().done(stage,
+                    std::to_string(r.Items.size()) + " items · " + ui::secondsSince(started) + " · " + source);
             this->startIndex = reqStart + this->pageSize;
             // Only the FIRST page being empty means the library is empty. The
             // recycler pre-fetches the next page; that past-the-end page returns
@@ -416,12 +436,13 @@ void MediaCollection::doRequest() {
                 this->recycler->notifyDataChanged();
             }
     };
-    auto onError = [ASYNC_TOKEN, reqStart](const std::string& ex) {
+    auto onError = [ASYNC_TOKEN, reqStart, stage, started, source](const std::string& ex) {
         ASYNC_RELEASE
         this->watchdog.disarm();
         if (reqStart > 0) {
             brls::Application::notify(ex);
         } else {
+            ui::LoadStatus::instance().fail(stage, "error after " + ui::secondsSince(started) + " · " + ex);
             this->recycler->setError(ex);
         }
     };
@@ -453,22 +474,32 @@ public:
     }
 
     void doRequest() {
+        ASYNC_RETAIN
+        size_t reqStart = this->start;
+        const auto started = std::chrono::steady_clock::now();
+        const std::string stage = gridStage(this->itemType);
+        const std::string source = ui::sourceSummary();
         if (this->start == 0) {
-            this->watchdog.arm(15000, [this]() {
+            ui::LoadStatus::instance().begin(stage, "catalog " + this->catalogKey + " from " + source);
+            this->watchdog.arm(15000, [this, started, stage, source]() {
+                ui::LoadStatus::instance().fail(stage,
+                    "no answer after " + ui::secondsSince(started) + " (15 s watchdog) · " + source);
                 this->setError("Timed out: the catalog did not answer (15 s)");
             });
         }
-        ASYNC_RETAIN
-        size_t reqStart = this->start;
         media::GridQuery q;
         if (this->itemType == media::mediaTypeMovie)
             q.kind = media::MediaKind::Movie;
         else if (this->itemType == media::mediaTypeShow)
             q.kind = media::MediaKind::Show;
         AppConfig::instance().backend().getLibraryGrid(this->catalogKey, q, this->start, this->pageSize,
-            [ASYNC_TOKEN, reqStart](const media::Container<media::Item>& r) {
+            [ASYNC_TOKEN, reqStart, stage, started, source](const media::Container<media::Item>& r) {
                 ASYNC_RELEASE
                 this->watchdog.disarm();
+                if (reqStart == 0)
+                    ui::LoadStatus::instance().done(stage,
+                        "catalog " + std::to_string(r.Items.size()) + " items · " +
+                            ui::secondsSince(started) + " · " + source);
                 this->start = reqStart + this->pageSize;
                 if (r.TotalRecordCount == 0 && reqStart == 0) {
                     this->setEmpty();
@@ -480,9 +511,13 @@ public:
                     this->notifyDataChanged();
                 }
             },
-            [ASYNC_TOKEN, reqStart](const std::string& ex) {
+            [ASYNC_TOKEN, reqStart, stage, started](const std::string& ex) {
                 ASYNC_RELEASE
-                if (reqStart == 0) this->setError(ex);
+                if (reqStart == 0) {
+                    ui::LoadStatus::instance().fail(stage,
+                        "catalog error after " + ui::secondsSince(started) + " · " + ex);
+                    this->setError(ex);
+                }
             });
     }
 

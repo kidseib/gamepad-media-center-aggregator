@@ -1,15 +1,35 @@
 #!/usr/bin/env bash
-# Seeds a desktop config with ONE mock Jellyfin server.
+# Seeds a desktop config for the UI capture job.
 #
-# The capture job needs Home/Movies/Shows to have real rows. Login is untouched:
-# this only writes the same config.json the app writes after a normal sign-in,
-# with the token the mock server accepts, into the desktop config directory.
+# `mock` server: the local mock Jellyfin, with the token it accepts, plus a
+# signed-in profile so the capture exercises the normal path.
 #
-# Usage: seed-config.sh <config-dir> [port]
+# Optional third argument: a SECOND Jellyfin server whose URL nothing listens on.
+# With two configured sources the app takes its unified/aggregated path, so the
+# capture shows partial results from the reachable server plus the failed one —
+# the "one source is down" case the hardware reports keep mentioning.
+#
+# Usage: seed-config.sh <config-dir> [port] [dead-url]
 set -eu
 DIR="${1:?config dir}"
 PORT="${2:-8096}"
+DEAD="${3:-}"
 mkdir -p "$DIR"
+if [ -n "$DEAD" ]; then
+  EXTRA_SERVER=",
+    {
+      \"id\": \"dead-server\",
+      \"name\": \"Dead Server\",
+      \"access_token\": \"dead-token\",
+      \"urls\": [\"${DEAD}\"],
+      \"type\": \"jellyfin\",
+      \"addons\": []
+    }"
+  echo "seeded $DIR/config.json (jellyfin :$PORT + unreachable $DEAD)"
+else
+  EXTRA_SERVER=""
+  echo "seeded $DIR/config.json (jellyfin :$PORT)"
+fi
 cat > "$DIR/config.json" <<JSON
 {
   "user_id": "mock-user",
@@ -31,7 +51,7 @@ cat > "$DIR/config.json" <<JSON
       "urls": ["http://127.0.0.1:${PORT}"],
       "type": "jellyfin",
       "addons": []
-    }
+    }${EXTRA_SERVER}
   ],
   "remotes": [],
   "pins": [],
@@ -44,4 +64,3 @@ cat > "$DIR/config.json" <<JSON
   }
 }
 JSON
-echo "seeded $DIR/config.json (jellyfin :$PORT)"

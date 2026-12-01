@@ -17,6 +17,9 @@
 #include <borealis/views/widgets/wireless.hpp>
 #include <borealis/views/dialog.hpp>
 
+#include "utils/load_status.hpp"
+#include "view/load_status_bar.hpp"
+
 using namespace brls::literals;  // for _i18n
 
 static void readSidebarLayout(const std::string& sid, std::vector<std::string>& order, std::set<std::string>& hidden) {
@@ -69,6 +72,14 @@ void MainActivity::onContentAvailable() {
 
     this->addSidebarAvatar();
     this->addSidebarStatus();
+
+    // Persistent loading diagnostics: stage · providers · elapsed · deadline.
+    // Absolute overlay, so no row, grid or focus path moves because of it. This
+    // is what makes a captured frame self-evidencing when a source stalls.
+    ui::LoadStatus::instance().begin("Home", "waiting for " + ui::sourceSummary());
+    brls::Box* content = dynamic_cast<brls::Box*>(this->frame->getContentView());
+    if (!content) content = dynamic_cast<brls::Box*>(this->tabFrame->getParent());
+    if (content) ui::attachLoadStatusBar(content, this->tabFrame->getSidebarWidth() + 40);
 
     // persistent "now playing" mini-bar under the tab frame (issue #11 T11):
     // stays visible across library/detail navigation while music plays

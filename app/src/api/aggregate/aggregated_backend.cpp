@@ -11,6 +11,8 @@
 */
 
 #include "api/aggregate/aggregated_backend.hpp"
+
+#include "utils/load_status.hpp"
 #include "api/aggregate/match.hpp"
 #include "api/aggregate/merge.hpp"
 #include "api/aggregate/window.hpp"
@@ -90,6 +92,7 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
     std::function<void()> done;
     std::string label = "Library";  // what the user was loading, for the timeout report
     int total = 0;
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
 
     Fanout(int n, std::function<void()> d) : remaining(n), total(n), done(std::move(d)) {}
 
@@ -103,14 +106,29 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
 
     void tick() {
         bool fire = false;
+        int answered = 0;
+        int total = 0;
+        std::string label;
         {
             std::lock_guard<std::mutex> lock(m);
             if (!fired && --remaining <= 0) {
                 fired = true;
                 fire = true;
+                answered = this->total;
+                total = this->total;
+                label = this->label;
             }
         }
-        if (fire) done();
+        if (fire) {
+            // Every source answered before the deadline: the lines the capture
+            // job quotes to prove a load really finished on its own.
+            brls::Logger::info("aggregate: {} all {}/{} source(s) answered in {} ms ({})", label, answered, total,
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - started)
+                    .count(),
+                ui::sourceSummary());
+            done();
+        }
     }
 
     void arm(int ms) {
@@ -136,12 +154,18 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
                 if (!fire) return;
                 if (missed > 0) {
                     // On-screen, because a console has no log to read without FTP:
-                    // name the stage and how many sources never answered.
-                    brls::Logger::warning("aggregate: {} timed out after {}ms; {}/{} source(s) silent",
-                        label, ms, missed, total);
+                    // name the stage, the providers and how many never answered.
+                    brls::Logger::warning(
+                        "aggregate: {} deadline {}ms fired; {}/{} source(s) silent ({}); partial results follow",
+                        label, ms, missed, total, ui::sourceSummary());
                     std::string text = label + ": " + std::to_string(missed) + " of " + std::to_string(total) +
                                        " source(s) did not answer";
                     brls::sync([text]() { brls::Application::notify(text); });
+                    // Sticky on the diagnostics line: the partial result that
+                    // arrives right after this must not hide why it is partial.
+                    ui::LoadStatus::instance().warn(label,
+                        std::to_string(missed) + " of " + std::to_string(total) + " source(s) silent at " +
+                            ui::secondsSince(self->started) + " · " + ui::sourceSummary());
                 }
                 self->done();
             }

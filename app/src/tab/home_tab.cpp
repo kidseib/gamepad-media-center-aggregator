@@ -10,6 +10,7 @@
 #include "utils/offline_library.hpp"
 #include "utils/offline_ui.hpp"
 #include "utils/session_cache.hpp"
+#include "utils/load_status.hpp"
 
 using namespace brls::literals;  // for _i18n
 
@@ -75,9 +76,14 @@ void HomeTab::doRequest() {
     // ever dropped the console shows an endless spinner with no way to tell a
     // slow library from a frozen app, so the view keeps its own deadline.
     this->hubsStart = std::chrono::steady_clock::now();
+    ui::LoadStatus::instance().begin("Home", "loading from " + ui::sourceSummary());
     this->watchdog.arm(12000, [this]() {
         this->spinner->setSpinning(false);
-        brls::Logger::warning("home: watchdog fired, hubs never delivered (12s)");
+        // Persistent, not just a toast: a screenshot after the deadline must show
+        // which stage gave up and how long it waited.
+        ui::LoadStatus::instance().fail("Home",
+            "no answer after 12.0 s (watchdog) · " + ui::sourceSummary());
+        brls::Logger::warning("home: watchdog fired, hubs never delivered (12s, {})", ui::sourceSummary());
         brls::Application::notify("Home: no answer from sources after 12 s — showing what arrived");
     });
 
@@ -169,16 +175,21 @@ void HomeTab::doHubs() {
             }
             this->watchdog.disarm();
             this->spinner->setSpinning(false);
-            brls::Logger::info("home: {} hub row(s) in {} ms", r.Items.size(),
-                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - this->hubsStart)
-                    .count());
+            const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - this->hubsStart)
+                                     .count();
+            brls::Logger::info("home: {} hub row(s) in {} ms (sources: {})", r.Items.size(), ms,
+                ui::sourceSummary());
+            ui::LoadStatus::instance().done("Home",
+                std::to_string(r.Items.size()) + " rows · " + ui::secondsSince(this->hubsStart) + " · " +
+                    ui::sourceSummary());
             this->tryRestoreFocus();
         },
         [ASYNC_TOKEN](const std::string& ex) {
             ASYNC_RELEASE
             this->watchdog.disarm();
             this->spinner->setSpinning(false);
+            ui::LoadStatus::instance().fail("Home", "error: " + ex);
             auto dialog = new brls::Dialog(ex);
             dialog->addButton("hints/retry"_i18n, [this]() { brls::sync([this]() { this->doRequest(); }); });
             dialog->addButton("hints/cancel"_i18n, []() {});
