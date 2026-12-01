@@ -24,6 +24,15 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 
 - [x] BL-001 Build and upload the PS4 package in CI (run 46579202083).
 - [x] BL-004 Desktop harness exists (`scripts/ui-audit/`), macOS-only as written.
+- [x] BL-004b **Linux harness and screenshot CI** (`scripts/ui-audit/run_desktop.py`,
+      `mock_jellyfin.py`, `ui-capture.yml`). Green runs 46614408110 and 46616960226; frames in
+      `docs/ui-capture/2026-12-01-run-46616960226/`. Real desktop frames, not console frames.
+- [ ] BL-004c Mock poster payloads decode to nothing, so every capture shows the app's placeholder
+      tiles. Serve valid PNG/JPEG bytes from `mock_jellyfin.py` and re-capture to verify artwork,
+      aspect ratios and the fade masks visually.
+- [ ] BL-004d Exercise slow and unavailable sources in the capture job (`MOCK_DELAY`, `MOCK_HANG`
+      already exist in the mock): assert the 12 s Home / 15 s grid watchdogs fire, that partial
+      results still draw, and that a dead provider cannot freeze navigation.
 - [ ] QUA-01 **Publish a tagged release.** No `cinema-v*` tag exists yet: run 46586001683 built the
       package on a branch push and skipped the `release` job. First real release: `cinema-v2.1.0-*`.
 - [ ] QUA-02 Linux-runnable L0 runner (compile each `tests/test_*.cpp` directly; `run.sh` passes

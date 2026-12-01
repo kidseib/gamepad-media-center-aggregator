@@ -13,6 +13,31 @@ job was skipped, and the repository has no GitHub release. Those packages exist 
 artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
 with its package and checksums.
 
+## [2.2.2] - 2026-12-01 (CI-built, not published)
+
+### The startup crash found by the first real Linux frame
+
+`AppConfig::getUser()` returned `*this->user`, and `checkLogin()` leaves that iterator at
+`users.end()` whenever a server is remembered but no stored profile matches — precisely the
+offline-shell branch in `main.cpp`. `MainActivity`'s first frame reads `getUser().server_id` while
+applying the sidebar layout, so the app died in `readSidebarLayout` before drawing anything. A user
+whose server was off at launch saw a blank/stuck startup, which is one plausible face of the
+"endless loading" reports. Fixed by resolving the active profile by id and returning an empty profile
+instead of dereferencing `end()`; the two Stremio addon lookups that used the iterator directly were
+changed the same way.
+
+### Desktop build fixes (needed by the new capture job)
+
+- `version.cpp`: the non-PS4 update branch used a `tag` it never captured, so the desktop target
+  could not compile at all. PS4 takes the other branch, which is why the package job never saw it.
+
+### Verification
+
+- Green `ui-capture` runs 46614408110 and 46616960226: desktop build, Xvfb + llvmpipe, mock Jellyfin,
+  non-blank PNGs of Home, Movies and TV Shows (committed under `docs/ui-capture/`).
+- `home: 3 hub row(s) in 456 ms`: the Home loaders terminated on their own; no watchdog fired.
+- **Desktop only.** Not console-verified; no tagged release.
+
 ## [2.2.1] - 2026-12-01 (CI-built, not published)
 
 ### Loaders can no longer load forever

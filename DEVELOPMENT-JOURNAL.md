@@ -227,3 +227,90 @@ aggregation "the cause": three fixes aimed at the same place and the symptom sur
   change in this build whose effect a console run can prove: if Home still hangs with no spinner and
   no toast after ~12 s, the bug is not a dropped callback and the next suspect is the UI main loop
   itself (a blocked frame), which the log line `home: N hub row(s) in X ms` will also show.
+
+## 2026-12-01 — 2.2.2: PS4flix renders on Linux in CI (the end of blind UI work)
+
+### Why this came before any layout change
+
+Three consecutive browsing fixes (2.2.0 pagination, 2.2.1 watchdog) were shipped without ever
+seeing the interface: this container has no cmake, no SDL/libmpv and no root, so there was no way
+to render a frame. Every layout claim rested on reading XML. That had to end before another pixel
+of design work.
+
+### What exists now
+
+- `.github/workflows/ui-capture.yml` — a **second, independent job** on `ubuntu-latest`. It installs
+  its own dependencies, applies the borealis patches, configures the desktop target
+  (`-DPLATFORM_DESKTOP=ON -DUSE_GLFW=ON -DUSE_GL3=ON -DUSE_TORRENT=OFF`), builds the real app
+  binary, starts `Xvfb :99` at 1920x1080 with Mesa llvmpipe software GL, runs a mock Jellyfin on
+  :8096, seeds a desktop config, drives the UI, verifies every frame is non-blank
+  (`standard_deviation > 0.02`), and uploads the PNGs plus every log as a run artifact.
+  The PS4 package workflow is untouched, so this loop never rebuilds the console package.
+- `scripts/ui-audit/run_desktop.py` — Linux/X11 sibling of the macOS `ctl.py`, same scenario format:
+  xdotool keys, `xwininfo`/`import`/`ffmpeg` capture with fallbacks, a hard timeout on every X call,
+  and a diagnostics dump (window tree, geometry, app stdout/stderr, mock request log) into the
+  artifact so a failed run explains itself.
+- `scripts/ui-audit/mock_jellyfin.py`, `seed-config.sh`, `scenarios/ps4flix-desktop.txt` — a
+  deterministic library (4 resume items, Next Up, 8 movies, 4 shows) with one signed-in profile,
+  `app_theme=dark`, `app_ui_scale=720p`.
+
+### The nine runs, and what each one actually taught
+
+| Run | Result | Cause, and fix |
+|---|---|---|
+| 46604392958 | red at "frames are real" | `cmake --build ... \| tail` and `\|\| echo` swallowed the exit status; the build had never run. `pipefail` + `tee build.log` + an explicit binary-existence step. |
+| 46605221420 | configure OK, build red | borealis's GLFW backend calls its fork's extensions (`GLFW_IME`, `glfwTouchInputSupported`, preedit callbacks). A distro `libglfw3` can never compile it: dropped `-DUSE_SYSTEM_GLFW` (cmake fetches the fork) and installed the X11 headers. Commit `8a7165f4`. |
+| 46606118041 | build red in `version.cpp` | `app/src/utils/version.cpp:590` uses `tag` inside a lambda that never captured it. PS4 builds take the `#ifdef` branch above, so the package job never saw this. Commit `d3c3b8f7`. |
+| 46606968129 | capture hung 300 s, no frames | `xdotool windowactivate --sync` waits for a window manager reply and Xvfb runs none: the driver blocked before the first shot. Every X call now has a timeout, focus uses `windowfocus`, capture prefers the root window, and frames are validated before being kept. Commit `1e9f6033`. |
+| 46609120785 | one blank PNG, app vanished | The GLFW window existed at +2 s and was gone by +5 s; the log stopped right after `version: mpv v0.41.0`. A capture cannot diagnose a dead process, so the app moved under gdb. |
+| 46610812546 | 0 children under root | `xwininfo -root -tree` proved the process had died, not that drawing was broken. `gdb` started reporting signals, and the exit status went into the diagnostics. Commit `2b947f81`, `206dcb60`. |
+| 46612708045 | **root cause found** | `SIGSEGV` in `readSidebarLayout` ← `MainTabFrame::computeLayout` ← `applySidebarLayout` ← `MainActivity::onContentAvailable()`, i.e. the first frame of the main screen. `AppConfig::getUser()` returned `*this->user`, and `checkLogin()` leaves that iterator at `users.end()` whenever a server is remembered but no stored profile matches — which is exactly the offline-shell branch in `main.cpp`. Fixed in `5ef5c50b` by resolving the active profile by id and returning an empty profile instead of dereferencing `end()`; the two Stremio addon lookups that used the iterator directly were changed the same way. |
+| 46614408110 | **green** | Real frames at last: Home with Continue Watching and Next Up, focus ring, footer hints. Two cosmetic problems: `app_theme` defaults to `auto`, which the runner resolves to light, and the route started inside Home's content so Down scrolled Home instead of visiting the sidebar. Commit `23f4881f`. |
+| 46616960226 | **green** | Dark theme and all three browsing screens captured. This is the run the evidence below cites. |
+
+### What the captured frames show (run 46616960226, commit `23f4881f`)
+
+Committed under `docs/ui-capture/2026-12-01-run-46616960226/`:
+
+- `01-home.png` — dark charcoal chrome, cyan focus ring on the first Continue Watching card,
+  a 7-icon sidebar rail with the active icon in cyan, **Continue Watching** (Arrival 2016, Blade
+  Runner 2049 2017, Children of Men 2006, Dune: Part Two 2024) with cyan progress bars, then
+  **Next Up**, and the footer hints `Options / Refresh / Back / Open`.
+- `03-movies.png` — the Movies tab: the top filter strip **Movies · Suggestions · Collections ·
+  Genres** with Movies selected, and a poster grid (Arrival, Blade Runner 2049, Children of Men,
+  Dune: Part Two, Heat) continuing past the fold with a visible scrollbar.
+- `04-shows.png` — the TV Shows tab: filter strip **TV Shows · Suggestions · Genres** and a grid of
+  Andor, The Last of Us, Severance, Fallout.
+
+Posters are the app's own placeholder tiles, not artwork: the mock's image endpoint returned bytes
+the decoder rejects. Every `Images/Primary` request still went out (see below), so the failure is in
+the mock's image payload, not in the app's image path. Also visible: **Andor appears twice** in the
+TV Shows grid, which is a mock-data duplicate worth confirming against a real server before calling
+it an app bug.
+
+### Request-lifecycle evidence (the same headless session)
+
+- Startup, in order: `GET /System/Info`, `/System/Info/Public`, then the parallel Home fan-out —
+  `/Users/mock-user/Items/Resume`, `/Shows/NextUp`, `/Users/mock-user/Views`,
+  `/Users/mock-user/Items/Latest?ParentId=lib-movies` and `?ParentId=lib-shows`, followed by per-item
+  `Images/Primary` requests.
+- `home: 3 hub row(s) in 456 ms` (504 ms in the previous run) — **the loaders terminated on their
+  own**; the 12 s Home watchdog never fired, and no timeout toast or error state appeared.
+- Entering Movies and Shows issued `/Users/mock-user/Views` again and six `/Users/mock-user/Items`
+  grid queries; both grids drew rows and a scrollbar, so the aggregation path answered for both
+  libraries.
+- The main loop kept running the whole session: nine key events were delivered, the focus ring moved
+  between cards and sidebar items, and the process was still alive when CI attached gdb at the end.
+
+### Honest limits
+
+- This is the **desktop** build under llvmpipe, not a PS4. It proves the UI renders and the
+  request lifecycle terminates against a fast local server; it does **not** prove the 2.2.0 hardware
+  hang is fixed. It does, however, hand the hardware question a real suspect it did not have before:
+  that `getUser()` crash happens at startup with a remembered-but-unreachable server, i.e. exactly
+  the state a console is in when its server is off, and a segfault there looks like "stuck on the
+  loading screen" to a user.
+- No console verification, no PKG built from this commit yet.
+- The mock poster payloads are unreadable, so artwork rendering is still unverified visually.
+- Slow/unavailable-source behaviour was not exercised this iteration; `MOCK_HANG`/`MOCK_DELAY`
+  knobs exist in `mock_jellyfin.py` for the next pass.

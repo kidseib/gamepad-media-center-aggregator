@@ -107,8 +107,15 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
       the UI thread.
 - [ ] Measured frame times and memory on large catalogues, stated with the method.
 - [ ] Empty/offline/error states, retry, independent failure recovery; credentials never logged.
-- [ ] Tests for matching, pagination, policy enforcement and source isolation; desktop capture and
-      real PS4 acceptance reported separately.
+      Partly exercised: an unreachable remembered server no longer segfaults the first frame
+      (`getUser()` fix, commit `5ef5c50b`), but the offline shell itself still needs a tested path.
+- [x] **Desktop capture in CI (2026-12-01).** `.github/workflows/ui-capture.yml` builds the real
+      app for Linux, runs it under Xvfb + llvmpipe against a mock Jellyfin, verifies the frames are
+      not blank and uploads them. Green runs: 46614408110 (Home, light), 46616960226 (Home, Movies,
+      Shows in the dark theme). Frames committed under `docs/ui-capture/`. PS4 acceptance is still
+      reported separately and is still outstanding.
+- [ ] Tests for matching, pagination, policy enforcement and source isolation; real PS4 acceptance
+      reported separately from desktop capture.
 - [ ] Versioned PKGs, checksums, changelog, reproducible CI, verified release assets, honest
       hardware status.
 
