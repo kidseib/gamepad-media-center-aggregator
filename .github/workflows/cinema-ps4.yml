@@ -72,7 +72,7 @@ jobs:
           # ONE package per build, named after the product and version, plus its checksums.
           # The content id lives inside the package, so the filename is the only thing the
           # old duplicate copy ever added — and two copies made every release ambiguous.
-          mv "$pkg" "dist/PS4flix-PS4-${version}.pkg"
+          mv "$pkg" "dist/PS4flix-PS4-${cmake_ver}.pkg"
           (cd dist && sha256sum *.pkg | tee SHA256SUMS.txt)
           # The minimal pacbrew image may not include the optional file utility.
           ls -lh dist/*.pkg
@@ -113,6 +113,9 @@ jobs:
         run: |
           set -eu
           ver="${GITHUB_REF_NAME#cinema-v}"
+          # The asset is named after the CMake version: a prerelease tag
+          # ("2.2.3-rc1") still ships "PS4flix-PS4-2.2.3.pkg".
+          cmake_ver="$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|ALTER) "([0-9]+)"\)$/\2/p' CMakeLists.txt | paste -sd. -)"
           awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {f=1; next} f && /^## \[/ {exit} f {print}' \
             CHANGELOG-CINEMA.md > notes.md
           if ! [ -s notes.md ]; then
@@ -124,7 +127,7 @@ jobs:
             echo
             echo "## Install (PS4, GoldHEN)"
             echo
-            echo "1. Download \`PS4flix-PS4-${version}.pkg\` and verify it against \`SHA256SUMS.txt\`."
+            echo "1. Download \`PS4flix-PS4-${cmake_ver}.pkg\` and verify it against \`SHA256SUMS.txt\`."
             echo "2. Copy it to the root of a USB drive (exFAT or FAT32), plug it into the PS4."
             echo "3. Settings › Debug Settings › Game › Package Installer, pick the file."
             echo
@@ -143,11 +146,13 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
-          name: GMCA Cinema ${{ github.ref_name }}
+          name: PS4flix ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body_path: release-notes.md
           draft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          # "cinema-v2.2.3" itself contains a dash, so a bare contains("-")
+          # marked every release a prerelease. Only a real suffix counts.
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') || contains(github.ref_name, '-dev') }}
           make_latest: false
           files: |
             assets/**/*.pkg
@@ -161,8 +166,19 @@ jobs:
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --json tagName,isPrerelease,assets \
             --jq '.tagName, .isPrerelease, (.assets[] | "\(.name) \(.size) bytes")'
-          count="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')"
-          if [ "$count" -lt 3 ]; then
-            echo "::error::expected 2 packages + SHA256SUMS on the release, found $count assets"
+          cmake_ver="$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|ALTER) "([0-9]+)"\)$/\2/p' CMakeLists.txt | paste -sd. -)"
+          names="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for want in "PS4flix-PS4-${cmake_ver}.pkg" "SHA256SUMS.txt"; do
+            if ! printf '%s\n' "$names" | grep -qxF "$want"; then
+              echo "::error::release is missing $want (assets: $(printf '%s ' $names))"
+              exit 1
+            fi
+          done
+          # Exactly one package: a second copy of the same content id is the
+          # ambiguity that made the old releases impossible to tell apart.
+          pkgs="$(printf '%s\n' "$names" | grep -c '\.pkg$' || true)"
+          if [ "$pkgs" -ne 1 ]; then
+            echo "::error::expected exactly one .pkg on the release, found $pkgs"
             exit 1
           fi
+          echo "release carries PS4flix-PS4-${cmake_ver}.pkg + SHA256SUMS.txt"

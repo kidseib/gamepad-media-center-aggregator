@@ -33,3 +33,7 @@ plezy/
 # Local dev tooling hook (points at an untracked .github/skills/)
 /.github/hooks/
 
+
+# Python bytecode from local checks of the capture harness
+__pycache__/
+*.pyc
