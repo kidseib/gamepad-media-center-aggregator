@@ -37,8 +37,8 @@ jobs:
 
       - name: Install desktop dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
             build-essential cmake ninja-build pkg-config \
             libglfw3-dev libgl1-mesa-dev libglu1-mesa-dev libglew-dev \
             libfreetype-dev libfontconfig1-dev libdbus-1-dev \
@@ -57,7 +57,18 @@ jobs:
             -DVERSION_BUILD=${{ github.run_number }}
 
       - name: Build (desktop)
-        run: cmake --build build_desktop -j"$(nproc)" 2>&1 | tail -n 60
+        run: |
+          set -o pipefail
+          if ! cmake --build build_desktop -j"$(nproc)" 2>&1 | tee build.log; then
+            echo "=== build failed, last 120 lines ==="
+            tail -n 120 build.log
+            exit 1
+          fi
+
+      - name: Check the binary exists
+        run: |
+          ls -l build_desktop/ | head -30
+          test -x build_desktop/GMCACinema
 
       - name: Start Xvfb, mock Jellyfin and seed config
         run: |
@@ -84,10 +95,15 @@ jobs:
           KEY_DELAY: "0.5"
         run: |
           set -x
-          timeout 300 python3 scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/ps4flix-desktop.txt || echo "scenario ended with $?"
-          ls -l shots || true
-          echo "--- app stderr"; tail -n 60 /tmp/app-stderr.log || true
-          echo "--- requests the UI made"; tail -n 40 /tmp/mock-jellyfin.log || true
+          set +e
+          timeout 300 python3 scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/ps4flix-desktop.txt
+          rc=$?
+          echo "scenario exit=$rc"
+          ls -l shots 2>/dev/null
+          echo "--- app stdout"; tail -n 40 /tmp/app-stdout.log 2>/dev/null
+          echo "--- app stderr"; tail -n 60 /tmp/app-stderr.log 2>/dev/null
+          echo "--- requests the UI made"; tail -n 40 /tmp/mock-jellyfin.log 2>/dev/null
+          exit $rc
 
       - name: Verify the frames are real
         run: |
@@ -109,6 +125,7 @@ jobs:
           name: PS4flix-desktop-shots-${{ github.run_number }}
           path: |
             shots
+            build.log
             /tmp/app-stdout.log
             /tmp/app-stderr.log
             /tmp/mock-jellyfin.log
