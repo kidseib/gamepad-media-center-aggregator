@@ -88,6 +88,9 @@ def launch():
     # -oL: line buffered, so a killed process still leaves its log behind.
     _proc = subprocess.Popen(["stdbuf", "-oL", "-eL", BINARY], cwd=os.getcwd(),
                              stdout=out, stderr=err)
+    # CI attaches gdb to this pid when a frame comes back unusable
+    with open("/tmp/app.pid", "w") as f:
+        f.write(str(_proc.pid))
     for i in range(60):  # window + first network load
         if _find_window():
             log(f"window {_wid} after {i}s")
@@ -142,7 +145,10 @@ def _frame_ok(path):
         return False
 
 
-def shot(name):
+def shot(name, required=True):
+    """required=False (scenario `shot?`) logs the miss and carries on, so one
+    run still walks the whole route when the first frames are not drawing yet.
+    The workflow's verification step is what fails the job on blank frames."""
     os.makedirs(SHOTS_DIR, exist_ok=True)
     path = os.path.join(SHOTS_DIR, f"{name}.png")
     if os.path.exists(path):
@@ -152,6 +158,10 @@ def shot(name):
     if wid:
         attempts.append(["import", "-window", wid, path])
     attempts.append(["bash", "-c", f"xwd -root -silent | convert xwd:- {path}"])
+    # X11 grab straight off the screen, in case the window path is the problem
+    attempts.append(["bash", "-c",
+                     f"ffmpeg -loglevel error -y -f x11grab -video_size 1920x1080 "
+                     f"-i $DISPLAY -frames:v 1 {path}"])
     for args in attempts:
         r = _run(args, timeout=30)
         if r.returncode == 0 and os.path.exists(path) and _frame_ok(path):
@@ -160,6 +170,11 @@ def shot(name):
             return
         log(f"shot {name} attempt failed rc={r.returncode}: {' '.join(args[:3])}")
     log(f"shot {name} produced no usable frame")
+    if os.path.exists(path):
+        os.remove(path)  # never leave a blank file for the verifier to count
+    if not required:
+        return
+    dump()  # leave the app alive so CI can take a backtrace of it
     sys.exit(f"shot: could not capture {name}")
 
 
@@ -169,6 +184,9 @@ def dump():
     path = os.path.join(SHOTS_DIR, "diagnostics.txt")
     chunks = []
     chunks.append(_run(["xwininfo", "-root", "-tree"]).stdout)
+    if _wid:
+        chunks.append(_run(["xwininfo", "-id", _wid, "-all"]).stdout)
+        chunks.append(_run(["xdotool", "getwindowgeometry", _wid]).stdout)
     chunks.append("--- app stdout ---\n" + _tail("/tmp/app-stdout.log"))
     chunks.append("--- app stderr ---\n" + _tail("/tmp/app-stderr.log"))
     chunks.append("--- mock requests ---\n" + _tail("/tmp/mock-jellyfin.log"))
@@ -213,6 +231,8 @@ def run_scenario(path):
                 key(args)
             elif cmd == "shot":
                 shot(args[0])
+            elif cmd == "shot?":
+                shot(args[0], required=False)
             elif cmd == "sleep":
                 time.sleep(float(args[0]))
             elif cmd == "focus":

@@ -42,6 +42,7 @@ jobs:
             build-essential cmake ninja-build pkg-config \
             libgl1-mesa-dev libglu1-mesa-dev libglew-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev \
+            gdb ffmpeg \
             libfreetype-dev libfontconfig1-dev libdbus-1-dev \
             libmpv-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
             libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libwebp-dev \
@@ -110,6 +111,27 @@ jobs:
           echo "--- requests the UI made"; tail -n 40 /tmp/mock-jellyfin.log 2>/dev/null
           exit $rc
 
+      - name: Backtrace the app if it is still running
+        if: always()
+        run: |
+          set +e
+          pid=$(cat /tmp/app.pid 2>/dev/null)
+          echo "app pid=$pid"
+          # gdb runs in a different step shell, so it is not a ptrace ancestor
+          sudo sysctl -w kernel.yama.ptrace_scope=0 || echo "ptrace_scope not changed"
+          if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            gdb -p "$pid" -batch -ex "thread apply all bt" -ex detach \
+              > /tmp/backtrace.txt 2>&1
+            echo "--- backtrace"; cat /tmp/backtrace.txt | head -200
+          else
+            echo "app not running; no backtrace"
+          fi
+          # the app is left running on purpose by the scenario
+          [ -n "$pid" ] && kill "$pid" 2>/dev/null
+          sleep 2
+          [ -n "$pid" ] && kill -9 "$pid" 2>/dev/null
+          exit 0
+
       - name: Verify the frames are real
         run: |
           set -eu
@@ -134,5 +156,6 @@ jobs:
             /tmp/app-stdout.log
             /tmp/app-stderr.log
             /tmp/mock-jellyfin.log
+            /tmp/backtrace.txt
           if-no-files-found: warn
           retention-days: 90
