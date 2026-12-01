@@ -580,7 +580,9 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
                 openUpdateDialog(dialog);
             });
 #else
-            brls::sync([latest_ver, release_body]() {
+            // `tag` is used inside to build the release URL: it has to be captured.
+            // PS4 takes the branch above, which is why only the desktop build saw this.
+            brls::sync([latest_ver, release_body, tag]() {
                 std::string title = brls::getStr("main/setting/others/upgrade", latest_ver);
                 auto dialog = makeUpdateDialog(title, release_body);
                 dialog->addButton("hints/cancel"_i18n, []() {
