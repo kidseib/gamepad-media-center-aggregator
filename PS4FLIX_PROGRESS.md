@@ -12,12 +12,35 @@ is **blocked**, and the **exact next action**. Verification words are the ones d
 | | |
 |---|---|
 | Repository | `kidseib/gamepad-media-center-aggregator` |
-| Branch | `cinema-development` (the only Cinema line; `torrent-engine` is never touched) |
-| Base commit at the start of this session | `01a5d10` — "Fix the multi-source hang: keep the aggregate fan-out alive" |
+| Branch | `ps4flix-freebuff` (work branch, based on `cinema-development` `c54a8c7c`; `torrent-engine` is never touched) |
+| Base commit at the start of this session | `c54a8c7c` — the 2.2.3 release line, after the fan-out lifetime fix |
 | Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
-| Version in `CMakeLists.txt` | `2.2.3` |
+| Version in `CMakeLists.txt` | `2.2.4` |
 | Recovered baseline | `0760175`, tree `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. All five original commits imported by fast-forward. |
 | Release | [`cinema-v2.2.3`](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3) at `5145f508`. Published bytes verified. |
+
+## 2.2.4 — playback routing is source-qualified (logic-tested, not built here)
+
+Mission priority 1: "playback routing collisions between servers sharing relative paths. Use
+source-qualified identities." Routes were keyed by the file path alone, so two authorized servers
+with the same layout (the same NAS mount, a mirror) overwrote each other and playback could ask
+the wrong server for a path it does not serve (401/404, or another server's file).
+
+- `app/include/api/aggregate/route_table.hpp` (new): routes keyed by **(path, source)**; the
+  clicked row's source wins; unique paths still route without a hint; an ambiguous path never
+  resolves to a different server; the same (path, source) refreshes in place.
+- `aggregated_backend.cpp`: `rememberRoute`/`resolvePlayback`/`downloadUrl`/`authHeadersFor`
+  use it and log ambiguous paths instead of using the server recorded last.
+- `tests/test_playback_route.cpp` (new): 24 checks; whole L0 suite 47/47.
+
+Named runs checked first: `cinema-ps4` [46772449573](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46772449573)
+(`build-ps4` success, `release` skipped); `ui-capture` [46772449555](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46772449555)
+(happy/hang/slow success; `unavailable` stuck in `Install desktop dependencies` — a stuck runner
+step to rerun, not a product failure).
+
+**Next action:** commit, push `ps4flix-freebuff`, integrate into `cinema-development`, confirm the
+`cinema-ps4` build and rerun the stuck `unavailable` job; then SRC-01 (Sources screen).
+**Not done:** no `.pkg` built or packaged here, no screenshots, no console verification.
 
 ## What this session set out to do
 

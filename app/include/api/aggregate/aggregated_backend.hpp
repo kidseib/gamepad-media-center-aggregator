@@ -42,7 +42,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include "api/aggregate/binding.hpp"
+#include "api/aggregate/route_table.hpp"
 #include "api/aggregate/fanout.hpp"
 #include "cinema/profile_policy.hpp"
 #include "api/backend.hpp"
@@ -235,7 +237,9 @@ private:
 
     // Routes and members: bounded, rebuilt as rows are merged. `mutable` because
     // imageUrl()/downloadUrl() are const but the caches they read are shared.
-    mutable std::map<std::string, Route> routes;
+    // Routes are keyed by (part path, source): two servers may keep the same
+    // relative layout, and playback must ask the one the row came from.
+    mutable aggregate::RouteTable routes;
     mutable std::map<std::string, std::vector<Route>> members;
     mutable std::map<std::string, media::Item> detailCache;  // agg id -> last merged row
     mutable std::map<std::string, std::vector<media::Item>> mergedHubs;  // combined hub key -> merged rows

@@ -6,6 +6,58 @@ was already learned. Every entry states what was **tested**, what was only **rea
 
 ---
 
+## 2026-12-01 — 2.2.4: playback routing is source-qualified
+
+### The two named runs, read before changing code
+
+- `cinema-ps4` run [46772449573](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46772449573):
+  `build-ps4` concluded success and staged the package; `release` was skipped (branch push, not a
+  tag). Nothing was downloaded or checksummed this session, so this is CI-built, not verified bytes.
+- `ui-capture` run [46772449555](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46772449555):
+  `happy`, `hang` and `slow` all concluded success; `desktop-capture (unavailable)` was still inside
+  `Install desktop dependencies` when checked. That is a stuck runner step, not a product failure —
+  a rerun is the fix, and nothing in this increment claims it passed.
+
+### The defect this fixes (mission priority 1)
+
+`AggregatedBackend::resolvePlayback` found the source for a file with `routes.find(partKey)` — the
+**path alone** — and `rememberRoute` wrote `routes[partKey] = Route{child, itemId}`. Two authorized
+servers that keep the same layout (the same NAS mount, a mirrored drive, a re-import) serve the same
+relative path, so the second row merged replaced the first. Clicking a film could then ask the other
+server for a path only it does not serve: a 401/404 on play, or the wrong server's file.
+`downloadUrl` and `authHeadersFor` read the same map, so downloads and cross-source credentials
+collided identically.
+
+### Change
+
+- `app/include/api/aggregate/route_table.hpp` (new): `RouteTable` keys routes by **(path, source)**.
+  `find(key, prefer)` returns the clicked row's source even when another source has that path;
+  without a hint it answers only when the path is unambiguous (`only`); re-recording the same
+  (path, source) refreshes the item id instead of duplicating the source; bounded at 8192 paths.
+- `aggregated_backend.cpp`: `rememberRoute` writes through the table; `resolvePlayback` prefers the
+  clicked row's source and uses its own native id, keeps the registering item id when a merged row's
+  alternate version comes from another source (logged), and falls back to the row's own source with a
+  warning when the path is ambiguous. `downloadUrl`/`authHeadersFor` use the unambiguous route or the
+  preferred source, reporting the ambiguity instead of using the server recorded last.
+- `aggregated_backend.hpp`: `routes` is now the source-qualified table.
+- `tests/test_playback_route.cpp` (new): 24 checks.
+
+### Verification actually run here
+
+- **logic-tested:** `tests/test_playback_route.cpp` builds with `g++ -std=gnu++17 -Wall -Wextra` and
+  passes all 24 checks; the whole L0 suite is **47/47**.
+- **Not run here:** no desktop build (this workspace has no cmake, SDL or libmpv), no screenshots, no
+  PS4 package, no console. A `-fsyntax-only` of `aggregated_backend.cpp` stops at
+  `curl/system.h`, which this image does not ship (the same limitation recorded for 2.2.3); the
+  changed translation unit is compiled by CI instead.
+
+### Next
+
+1. Push this branch, open it against `cinema-development`, and confirm the `cinema-ps4` build.
+2. Rerun the stuck `unavailable` capture job; then the SRC-01 Sources screen on top of this route.
+
+---
+
 ## 2026-12-01 — 2.2.3: why the `hang` capture job failed, and the defect it was hiding
 
 ### What the failing run actually proves

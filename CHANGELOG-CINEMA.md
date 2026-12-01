@@ -9,6 +9,26 @@ GitHub release body (see `docs/RELEASING-CINEMA.md`).
 The `2.0.0-alpha.1` and `2.0.0-alpha.2` sections record CI-built package artifacts.
 The first tagged release is [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
 
+## [2.2.4] - unreleased (`ps4flix-freebuff`)
+
+### Playback follows the source the row came from, not the file path alone
+
+A merged row's files were routed for playback by the **path alone** (`routes[partKey]`). Two
+authorized servers that keep the same layout — the same NAS mount, a mirrored drive, a re-import —
+serve the same relative path (`/media/Movies/Arrival.mkv` on both), so the second row merged
+overwrote the first and clicking a film could ask the other server for a path only it does not
+serve: a 401/404 on play, or another server's file.
+
+Routes are now keyed by **(path, source)**: `api/aggregate/route_table.hpp`. The clicked row's
+source wins even when another source has that path; a path only one source serves still routes
+without a hint; an ambiguous path never resolves to a different server (the row's own source is
+kept and the collision is logged); and re-recording the same (path, source) refreshes the item id
+instead of duplicating the source. Downloads and the credentials used for cross-source transfers
+follow the same rule, and report when a path is ambiguous instead of silently using the server
+recorded last. `tests/test_playback_route.cpp` holds the collision rules (24 checks).
+
+logic-tested only; not built, not packaged, not console-verified.
+
 ## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 
 ### Home degrades instead of emptying when one library is slow

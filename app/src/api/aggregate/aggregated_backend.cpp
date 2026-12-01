@@ -35,7 +35,6 @@ namespace aggregate {
 
 namespace {
 
-constexpr size_t kMaxRoutes = 8192;   // playback rows remembered (one per source file)
 constexpr size_t kMaxMembers = 1024;  // merged show members remembered
 constexpr size_t kMaxDetail = 256;    // last merged rows kept for detail opens
 constexpr size_t kMaxHubs = 24;       // combined hubs kept for their "see all" page
@@ -208,10 +207,11 @@ std::string AggregatedBackend::nameOf(int child) const {
 }
 
 void AggregatedBackend::rememberRoute(const std::string& partKey, int child, const std::string& nativeItemId) {
-    if (partKey.empty()) return;
     std::lock_guard<std::mutex> lock(cacheMutex);
-    if (routes.size() > kMaxRoutes) routes.clear();
-    routes[partKey] = Route{child, nativeItemId};
+    // Keyed by (path, source): two servers can serve the same relative path
+    // (the same NAS layout, a mirror), and the second one must not replace the
+    // first — that routed playback to a server that does not have the file.
+    routes.remember(partKey, child, nativeItemId);
 }
 
 void AggregatedBackend::rememberMembers(const std::string& aggId, const std::vector<Route>& memberRoutes) {
@@ -1198,24 +1198,39 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
     const media::Item& item, const media::Media& version, const media::PlaybackOptions& opts) {
     // Which source owns the file being played? The route was recorded while the
     // row was merged; a file we have never seen falls back to the row's source.
-    int child = -1;
-    std::string native;
-    const std::string key = version.parts.empty() ? std::string() : version.parts.front().key;
-    if (!key.empty()) {
-        std::lock_guard<std::mutex> lock(cacheMutex);
-        auto it = routes.find(key);
-        if (it != routes.end()) {
-            child = it->second.child;
-            native = it->second.itemId;
-        }
-    }
     int idChild = 0;
     std::string idNative;
     childOf(item.ratingKey, idNative);
     decodeId(item.ratingKey, idChild, idNative);
-    if (child < 0) {
-        child = idChild;
-        native = idNative.empty() ? item.ratingKey : idNative;
+    int child = idChild;
+    std::string native = idNative.empty() ? item.ratingKey : idNative;
+    const std::string key = version.parts.empty() ? std::string() : version.parts.front().key;
+    if (!key.empty()) {
+        std::optional<SourceRoute> route;
+        int owners = 0;
+        {
+            std::lock_guard<std::mutex> lock(cacheMutex);
+            route = routes.find(key, idChild);
+            owners = routes.owners(key);
+        }
+        if (route) {
+            child = route->child;
+            if (child != idChild) {
+                // A merged row's alternate version lives on another source; that
+                // source's registration is the only item id we know for it.
+                if (!route->itemId.empty()) native = route->itemId;
+                brls::Logger::info("aggregate: '{}' version served by source #{}, row from #{}",
+                    item.title, child, idChild);
+            }
+            // Same source: the clicked row's own native id is authoritative.
+        } else if (owners > 1) {
+            // The same path on several sources and no route for the clicked one:
+            // never hand the file to a different server, say so and keep the row's
+            // own source (which is what the prefix already told us).
+            brls::Logger::warning(
+                "aggregate: '{}' path '{}' is on {} source(s); playing from the row's source #{}",
+                item.title, key, owners, idChild);
+        }
     }
     // Defence in depth: every browsing route already filters, but playback is the
     // one place where a miss is unrecoverable, and it is reachable without them.
@@ -1293,8 +1308,17 @@ std::string AggregatedBackend::downloadUrl(const std::string& partKey) const {
     int child = 0;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
-        auto it = routes.find(partKey);
-        if (it != routes.end()) child = it->second.child;
+        auto route = routes.find(partKey, -1);
+        if (route) {
+            child = route->child;
+        } else if (const int owners = routes.owners(partKey); owners > 1) {
+            // A download has no row behind it, so there is no source to prefer.
+            // Use the preferred source rather than a server that happened to be
+            // recorded last, and say that the choice was ambiguous.
+            brls::Logger::warning(
+                "aggregate: download path '{}' is on {} sources; using the preferred source", partKey,
+                owners);
+        }
     }
     std::string out;
     withBinding(child, [&](media::Backend& b) { out = b.downloadUrl(partKey); });
@@ -1311,8 +1335,16 @@ HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey) const
     int child = 0;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
-        auto it = routes.find(partKey);
-        if (it != routes.end()) child = it->second.child;
+        auto route = routes.find(partKey, -1);
+        if (route) {
+            child = route->child;
+        } else if (const int owners = routes.owners(partKey); owners > 1) {
+            // The transfer has no row behind it: prefer the preferred source, and
+            // never let a silently overwritten registration pick the server.
+            brls::Logger::warning(
+                "aggregate: path '{}' is on {} sources; using the preferred source's credentials",
+                partKey, owners);
+        }
     }
     HTTP::Header out;
     withBinding(child, [&](media::Backend& b) { out = b.authHeaders(); });

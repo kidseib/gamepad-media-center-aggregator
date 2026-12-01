@@ -50,6 +50,10 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
 - [ ] Provider badges on posters and explicit attribution on details (server, all known providers,
       playback options, quality, preferred source, actual playback provider, catalog-vs-playable).
 - [ ] Category visibility/overflow at 720p and 1080p; focus always scrolls into view.
+- [x] Playback is routed by **(file path, source)**, so two servers that share a relative layout
+      cannot play each other's file, and an ambiguous path is reported instead of guessed
+      (`api/aggregate/route_table.hpp`, `tests/test_playback_route.cpp`, 2.2.4, logic-tested;
+      not console-verified).
 - [x] A single failing library no longer empties Home: `getHomeHubs` keeps the rows that arrived
       and names the ones that did not (2.2.3, logic-tested fan-out + capture job `hang`).
 - [x] Every loader's failure path logs stage, duration and error; the fan-out lifetime has an L0

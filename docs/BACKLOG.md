@@ -77,6 +77,11 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.
       The multi-version selector now includes server names alongside quality in the development build.
+      **Playback selection is source-qualified (2.2.4, logic-tested):** routes are keyed by
+      (file path, source), the clicked row's source wins, downloads and cross-source credentials
+      follow the same rule, and an ambiguous path is reported instead of using the server that
+      happened to be recorded last (`api/aggregate/route_table.hpp`, 24 checks). The Sources screen,
+      order editor and poster badges remain open.
 - [ ] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
       names the reason (disabled, error, timeout).
 
