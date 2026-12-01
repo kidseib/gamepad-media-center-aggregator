@@ -38,6 +38,7 @@ private:
     brls::Label* labelMeta = nullptr;
 
     void doRequest();
+    void reload();
 
     /// collection mode header title: the constructor only receives the
     /// ratingKey -> GET /library/metadata/{itemId}
@@ -53,6 +54,8 @@ private:
     std::string itemType;
     size_t pageSize;
     size_t startIndex;
+    size_t loadGeneration = 0;
+    bool pagePending = false;
     /// Ends the loading skeleton if the first page never arrives.
     ui::LoadWatchdog watchdog;
 

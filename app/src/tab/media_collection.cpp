@@ -218,16 +218,12 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
     this->pageSize = this->recycler->spanCount * 3;
 
     this->recycler->registerAction("hints/refresh"_i18n, brls::BUTTON_BACK, [this](...) {
-        this->startIndex = 0;
-        this->recycler->showSkeleton();
-        this->doRequest();
+        this->reload();
         return true;
     });
 
     this->registerAction(KeyBind::getRefresh(), [this](...) {
-        this->startIndex = 0;
-        this->recycler->showSkeleton();
-        this->doRequest();
+        this->reload();
         return true;
     });
 
@@ -251,9 +247,7 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
         this->registerAction("main/media/sort"_i18n, brls::BUTTON_Y, [this](...) {
             MediaFilter* filter = new MediaFilter();
             filter->getEvent()->subscribe([this]() {
-                this->startIndex = 0;
-                this->recycler->showSkeleton();
-                this->doRequest();
+                this->reload();
             });
             brls::Application::pushActivity(new brls::Activity(filter));
             return true;
@@ -319,9 +313,7 @@ void MediaCollection::loadFilter() {
     this->recycler->registerAction("main/media/sort"_i18n, brls::BUTTON_Y, [this](...) {
         MediaFilter* filter = new MediaFilter();
         filter->getEvent()->subscribe([this]() {
-            this->startIndex = 0;
-            this->recycler->showSkeleton();
-            this->doRequest();
+            this->reload();
             this->saveFilter();
         });
         brls::Application::pushActivity(new brls::Activity(filter));
@@ -356,7 +348,18 @@ void MediaCollection::saveFilter() {
     AppConfig::instance().setItem(AppConfig::LIBRARY_SORT, value);
 }
 
+void MediaCollection::reload() {
+    ++this->loadGeneration;
+    this->pagePending = false;
+    this->startIndex = 0;
+    this->recycler->showSkeleton();
+    this->doRequest();
+}
+
 void MediaCollection::doRequest() {
+    if (this->pagePending) return;
+    this->pagePending = true;
+    const auto generation = this->loadGeneration;
     media::GridQuery q;
     q.sortField = MediaFilter::sortList[MediaFilter::selectedSort];
     q.descending = MediaFilter::selectedOrder != 0;
@@ -379,6 +382,8 @@ void MediaCollection::doRequest() {
     if (this->startIndex == 0) {
         ui::LoadStatus::instance().begin(stage, "loading " + this->itemId + " from " + source);
         this->watchdog.arm(15000, [this, started, stage, source]() {
+            ++this->loadGeneration;
+            this->pagePending = false;
             ui::LoadStatus::instance().fail(stage,
                 "no answer after " + ui::secondsSince(started) + " (15 s watchdog) · " + source);
             brls::Logger::warning("MediaCollection {}: no page 0 after 15s ({})", this->itemId, source);
@@ -392,8 +397,10 @@ void MediaCollection::doRequest() {
     // body) and parses back to 0, which would otherwise mark a filled grid as
     // "empty". Plex echoes the real totalSize, so this was latent there.
     size_t reqStart = this->startIndex;
-    auto onItems = [ASYNC_TOKEN, reqStart, stage, started, source](const media::Container<media::Item>& r) {
+    auto onItems = [ASYNC_TOKEN, reqStart, stage, started, source, generation](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (generation != this->loadGeneration) return;
+            this->pagePending = false;
             this->watchdog.disarm();
             if (reqStart == 0)
                 ui::LoadStatus::instance().done(stage,
@@ -436,8 +443,10 @@ void MediaCollection::doRequest() {
                 this->recycler->notifyDataChanged();
             }
     };
-    auto onError = [ASYNC_TOKEN, reqStart, stage, started, source](const std::string& ex) {
+    auto onError = [ASYNC_TOKEN, reqStart, stage, started, source, generation](const std::string& ex) {
         ASYNC_RELEASE
+        if (generation != this->loadGeneration) return;
+        this->pagePending = false;
         this->watchdog.disarm();
         // The on-screen line alone is not enough: a captured run needs the same
         // evidence in the log, otherwise a failed page and a dropped callback

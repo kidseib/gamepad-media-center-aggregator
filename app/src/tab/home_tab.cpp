@@ -31,6 +31,8 @@ brls::View* HomeTab::create() { return new HomeTab(); }
 /// watching" then the hubs from /hubs, with their localized titles
 /// (X-Plex-Language) — PLEX_MIGRATION.md §2.5.
 void HomeTab::doRequest() {
+    ++this->loadGeneration;
+    this->watchdog.disarm();
     // drop any previous offline empty overlay -> back to the scrollable list
     if (this->offlineEmpty) {
         this->removeView(this->offlineEmpty);
@@ -41,6 +43,7 @@ void HomeTab::doRequest() {
     // offline: the server hubs are unavailable — show one poster row per
     // downloaded library instead (same row layout as online) (SPEC AC13)
     if (NetworkState::isOffline()) {
+        this->spinner->setSpinning(false);
         this->boxHome->clearViews();
         auto& lib = OfflineLibrary::instance();
         bool any = false;
@@ -102,10 +105,12 @@ void HomeTab::doRequest() {
 }
 
 void HomeTab::doResume(RecylingVideo* row) {
+    const auto generation = this->loadGeneration;
     ASYNC_RETAIN
     AppConfig::instance().backend().getContinueWatching(20,
-        [ASYNC_TOKEN, row](const media::Container<media::Hub>& r) {
+        [ASYNC_TOKEN, row, generation](const media::Container<media::Hub>& r) {
             ASYNC_RELEASE
+            if (generation != this->loadGeneration) return;
             for (auto& hub : r.Items) {
                 if (hub.items.empty()) continue;
                 std::string title = hub.title.empty() ? "main/home/resume"_i18n : hub.title;
@@ -121,23 +126,28 @@ void HomeTab::doResume(RecylingVideo* row) {
                 } else {
                     row->setItems(hub.items);
                 }
+                // This row is usable even while provider hubs are still loading.
+                this->spinner->setSpinning(false);
                 this->tryRestoreFocus();
                 return;
             }
             row->setItems({});
         },
-        [ASYNC_TOKEN, row](const std::string& ex) {
+        [ASYNC_TOKEN, row, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->loadGeneration) return;
             row->setItems({});
             brls::Logger::warning("home continueWatching: {}", ex);
         });
 }
 
 void HomeTab::doHubs() {
+    const auto generation = this->loadGeneration;
     ASYNC_RETAIN
     AppConfig::instance().backend().getHomeHubs(20, true,
-        [ASYNC_TOKEN](const media::Container<media::Hub>& r) {
+        [ASYNC_TOKEN, generation](const media::Container<media::Hub>& r) {
             ASYNC_RELEASE
+            if (generation != this->loadGeneration) return;
             for (auto& hub : r.Items) {
                 if (hub.items.empty()) continue;
                 // in case the server returns them despite excludeContinueWatching
@@ -185,8 +195,9 @@ void HomeTab::doHubs() {
                     ui::sourceSummary());
             this->tryRestoreFocus();
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->loadGeneration) return;
             this->watchdog.disarm();
             this->spinner->setSpinning(false);
             const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -236,9 +247,11 @@ void HomeTab::tryRestoreFocus() {
     this->restoreFocus = false;
     // deferred one frame: the rows added by this callback are not laid out
     // yet, and giveFocus before the first layout fails silently
+    const auto generation = this->loadGeneration;
     ASYNC_RETAIN
-    brls::sync([ASYNC_TOKEN]() {
+    brls::sync([ASYNC_TOKEN, generation]() {
         ASYNC_RELEASE
+        if (generation != this->loadGeneration) return;
         brls::View* target = this->boxHome->getDefaultFocus();
         if (target) brls::Application::giveFocus(target);
     });

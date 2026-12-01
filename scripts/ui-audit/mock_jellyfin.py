@@ -17,12 +17,15 @@ Design rules:
 Usage: python3 mock_jellyfin.py [port]   (default 8096)
 """
 
-import base64
+import hashlib
 import json
 import os
+import struct
 import sys
 import time
 import urllib.parse
+import zlib
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8096
@@ -30,11 +33,24 @@ LOG = os.environ.get("MOCK_LOG", "/tmp/mock-jellyfin.log")
 HANG = os.environ.get("MOCK_HANG", "")
 DELAY = float(os.environ.get("MOCK_DELAY", "0"))
 
-# 1x1 PNG, scaled by the client to a poster: enough for the image pipeline to
-# succeed (a missing poster in CI looks like a layout bug that is not one).
-PIXEL = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-)
+@lru_cache(maxsize=32)
+def poster(item_id):
+    """Distinct 2:3 synthetic artwork for image decoding and crop checks."""
+    width, height = 96, 144
+    seed = hashlib.sha256(item_id.encode()).digest()
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    pixels = bytearray()
+    for y in range(height):
+        pixels.append(0)  # PNG scanline filter
+        for x in range(width):
+            band = 35 if (x // 24 + y // 24) % 2 else 0
+            pixels.extend(25 + (channel % 170) + band for channel in seed[:3])
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
 
 MOVIES = [
     ("mv-1", "Arrival", 2016, "A linguist is recruited to talk to visitors."),
@@ -91,12 +107,12 @@ def item(kind, ident, name, year, overview, index=0):
     }
 
 
-def library(parent):
+def library(parent, start, limit):
     if parent == "lib-shows" or parent == "":
         rows = [item("show", i, n, y, o, k) for k, (i, n, y, o) in enumerate(SHOWS)] if parent == "lib-shows" else []
     else:
         rows = [item("movie", i, n, y, o, k) for k, (i, n, y, o) in enumerate(MOVIES)]
-    return {"Items": rows, "TotalRecordCount": len(rows), "StartIndex": 0}
+    return {"Items": rows[start:start + limit], "TotalRecordCount": len(rows), "StartIndex": start}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -157,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
                     r["UserData"]["PlayedPercentage"] = 25 + k * 10
             return self._json({"Items": rows, "TotalRecordCount": len(rows)})
         if "/Images/" in path or path.endswith("/Primary"):
-            return self._send(PIXEL, "image/png")
+            return self._send(poster(path.split("/Images/", 1)[0]), "image/png")
         if "/Items/" in path and "/Images" not in path:
             ident = path.rsplit("/", 1)[-1]
             for i, n, y, o in MOVIES:
@@ -171,7 +187,12 @@ class Handler(BaseHTTPRequestHandler):
             parent = (query.get("parentId") or [""])[0]
             if not parent:
                 parent = (query.get("ParentId") or [""])[0]
-            return self._json(library(parent))
+            try:
+                start = max(0, int(query.get("StartIndex", ["0"])[0]))
+                limit = max(0, int(query.get("Limit", ["100"])[0]))
+            except ValueError:
+                return self._json({"Items": [], "TotalRecordCount": 0})
+            return self._json(library(parent, start, limit))
         if "System/Info" in path or "Branding" in path or "DisplayPreferences" in path:
             return self._json({"ServerName": "Mock Jellyfin", "Version": "10.9.0", "Id": "mock-server"})
         return self._json({"Items": [], "TotalRecordCount": 0})

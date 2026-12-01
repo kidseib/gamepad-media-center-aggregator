@@ -20,7 +20,7 @@ shot? 03-movies
 key down
 sleep 8
 shot? 04-shows
-key up
+key up up
 sleep 3
 key right
 sleep 5

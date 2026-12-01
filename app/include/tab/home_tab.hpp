@@ -37,6 +37,7 @@ private:
     // player): the first rebuilt row takes the focus back so the user can
     // see where it landed
     bool restoreFocus = false;
+    size_t loadGeneration = 0;
 
     LoadingSpinner* spinner = nullptr;  // centered overlay while hubs load
     /// Ends the spinner if the hub callbacks never arrive (see load_watchdog.hpp).

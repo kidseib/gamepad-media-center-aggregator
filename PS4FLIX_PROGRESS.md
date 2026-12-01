@@ -17,7 +17,7 @@ is **blocked**, and the **exact next action**. Verification words are the ones d
 | Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
 | Version in `CMakeLists.txt` | `2.2.3` |
 | Recovered baseline | `0760175`, tree `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. All five original commits imported by fast-forward. |
-| Release target | `cinema-v2.2.3`, pending native PS4 and four desktop captures |
+| Release target | `cinema-v2.2.3` tags verified build `5145f508`. Tagged publication is in progress. |
 
 ## What this session set out to do
 
@@ -157,3 +157,27 @@ provider runs. That exceeds the aggregate Home deadline. Jellyfin Home, section 
 grid pages and individual hubs now use the existing parallel HTTP pool. Each Home provider has
 a seven-second budget shared by its sequential requests. The modified source passed syntax
 checking with Borealis and system libcurl headers. Native and desktop verification are pending.
+
+
+## Release validation and follow-up
+
+- Native PS4 run [46769210833](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46769210833)
+  passed. Its 67,239,936-byte PS4 PKG checksum and embedded PARAM.SFO identity were verified.
+  Title is `PS4flix`; title ID is `GMCX00000`.
+- Desktop run [46769210843](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46769210843)
+  passed happy, slow, hang and unavailable. Inspected all 27 frames and app logs. Home completed
+  in 0.24 s, 4.82 s, 6.02 s and 0.23 s, respectively. Hang recovered eight Movies and four Shows
+  while one source timed out. The earlier serialized run reached its 8 s Home deadline without
+  collecting any hubs. These are Linux mock-server measurements.
+- JoPlay's published PS4 showcase shows artwork-led lanes and direct See All navigation.
+  It provides an interaction reference. A controlled PS4 timing comparison is still open.
+  [JoPlay showcase](https://github.com/JVK3R/JoPlay).
+- Follow-up changes after the release tag invalidate stale Home and Movies/Shows responses after
+  refresh, stop duplicate grid requests within a load, and hide the Home spinner when Continue
+  Watching is usable. Syntax-checked the two translation units. Fixed the capture fixture's
+  repeated pages and replaced its single red pixel with deterministic 2:3 artwork. Locally
+  verified end-of-list and image decoding. CI checks the integration.
+- Next: verify the tagged release bytes, inspect the follow-up captures, then implement
+  per-provider progressive Home hubs independent of the final merged response. Track time to
+  first row, successful rows retained during failures, and controller focus stability.
+  Physical PS4 acceptance and a controlled JoPlay timing comparison remain open.
