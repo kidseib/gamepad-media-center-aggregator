@@ -247,13 +247,27 @@ public:
     bool removeUser(const std::string& id);
     const std::string& getDeviceId() { return this->device; }
     const std::string& getUserId() const { return this->user_id; }
-    const std::string& getUserName() const { return this->user->name; }
-    /// Active profile (name, avatar...) — valid after init()/checkLogin().
-    const AppUser& getUser() const { return *this->user; }
+    const std::string& getUserName() const { return getUser().name; }
+    /// Active profile (name, avatar...), or an empty one when no profile is
+    /// signed in.
+    ///
+    /// This used to be `*this->user`, and `user` is the iterator checkLogin()
+    /// leaves at users.end() when no stored profile matches user_id — which is
+    /// every start where a server is remembered but not reachable (the offline
+    /// shell path in main.cpp pushes MainActivity in exactly that state). The
+    /// very first frame then dereferenced end() and the app died before drawing.
+    /// Resolving by id keeps it valid without depending on iterator state.
+    const AppUser& getUser() const {
+        static const AppUser none;
+        if (this->user_id.empty()) return none;
+        for (const auto& u : this->users)
+            if (u.id == this->user_id) return u;
+        return none;
+    }
     /// Access token of the active SERVER (X-Plex-Token of PMS requests).
     const std::string& getToken() const { return this->server_token; }
     /// plex.tv token of the active profile (resources, home users).
-    const std::string& getAccountToken() const { return this->user->access_token; }
+    const std::string& getAccountToken() const { return getUser().access_token; }
     const std::string& getUrl() const { return this->server_url; }
     /// Stremio only: addon transport URLs of the active server (manifest URLs).
     /// Empty for other backends / when not logged in.

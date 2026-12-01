@@ -155,6 +155,7 @@ jobs:
             shots
             build.log
             /tmp/app-stdout.log
+            /tmp/app-log.txt
             /tmp/app-stderr.log
             /tmp/mock-jellyfin.log
             /tmp/backtrace.txt

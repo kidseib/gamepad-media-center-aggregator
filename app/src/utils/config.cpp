@@ -768,16 +768,17 @@ std::string AppConfig::reachableUrl(const AppServer& s) {
 
 const std::vector<std::string>& AppConfig::getStremioAddons() const {
     static const std::vector<std::string> empty;
-    if (this->user == this->users.end()) return empty;
+    // getUser() is safe with no active profile (see config.hpp)
+    const std::string& sid = this->getUser().server_id;
     for (auto& s : this->servers)
-        if (s.id == this->user->server_id) return s.addons;
+        if (s.id == sid) return s.addons;
     return empty;
 }
 
 void AppConfig::setStremioAddons(const std::vector<std::string>& addons) {
-    if (this->user == this->users.end()) return;
+    const std::string& sid = this->getUser().server_id;
     for (auto& s : this->servers) {
-        if (s.id != this->user->server_id) continue;
+        if (s.id != sid) continue;
         if (s.addons == addons) return;  // no disk write when nothing changed
         s.addons = addons;
         this->save();

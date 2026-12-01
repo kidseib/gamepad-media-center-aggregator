@@ -14,7 +14,15 @@ cat > "$DIR/config.json" <<JSON
 {
   "user_id": "mock-user",
   "device": "PS4flix capture",
-  "users": [],
+  "users": [
+    {
+      "id": "mock-user",
+      "name": "Household",
+      "access_token": "mock-token",
+      "server_id": "mock-server",
+      "thumb": ""
+    }
+  ],
   "servers": [
     {
       "id": "mock-server",

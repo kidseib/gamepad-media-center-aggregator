@@ -92,10 +92,10 @@ def launch():
         cmd = ["gdb", "-batch", "-ex", "set pagination off", "-ex", "run",
                "-ex", "echo \\n=== backtrace ===\\n", "-ex", "bt",
                "-ex", "info threads", "-ex", "thread apply all bt",
-               "--args", BINARY]
+               "--args", BINARY, "-o", "/tmp/app-log.txt"]
     else:
         # -oL: line buffered, so a killed process still leaves its log behind.
-        cmd = ["stdbuf", "-oL", "-eL", BINARY]
+        cmd = ["stdbuf", "-oL", "-eL", BINARY, "-o", "/tmp/app-log.txt"]
     _proc = subprocess.Popen(cmd, cwd=os.getcwd(), stdout=out, stderr=err)
     # CI attaches gdb to this pid when a frame comes back unusable
     with open("/tmp/app.pid", "w") as f:
