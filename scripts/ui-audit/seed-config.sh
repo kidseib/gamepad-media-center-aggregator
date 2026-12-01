@@ -38,7 +38,9 @@ cat > "$DIR/config.json" <<JSON
   "setting": {
     "keymap": "xbox",
     "single": false,
-    "debug": false
+    "debug": false,
+    "app_theme": "dark",
+    "app_ui_scale": "720p"
   }
 }
 JSON

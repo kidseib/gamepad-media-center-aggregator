@@ -1,37 +1,29 @@
 # PS4flix desktop capture route — headless Linux, mock Jellyfin.
-# Sidebar order with one server: Home, Movies, TV Shows, Search, Downloads, Settings.
-# Down/Up move the sidebar, Right enters the content, Enter opens/confirms.
-# `shot?` never aborts the route: the job's verification step is what fails on blanks.
+# With one server the sidebar reads: Home, Movies, TV Shows, Search, Downloads, Settings.
+# Focus starts inside Home's content (rows), so Left returns to the sidebar first;
+# moving down the sidebar switches the tab, which is what captures Movies and Shows.
+# `shot?` never aborts the route: the job's verification step fails on blanks.
 launch
 sleep 3
-dump
 shot? 00-boot
 key a
 sleep 9
 shot? 01-home
-key right
-sleep 3
-shot? 02-home-row
 key left
 sleep 1
+key left
+sleep 2
+shot? 02-sidebar-home
 key down
-sleep 7
+sleep 8
 shot? 03-movies
-key right
-sleep 5
-shot? 04-movies-grid
-key left
-sleep 1
 key down
-sleep 7
-shot? 05-shows
+sleep 8
+shot? 04-shows
+key up
+sleep 3
 key right
 sleep 5
-shot? 06-shows-grid
-key left
-sleep 1
-key up
-sleep 6
-shot? 07-home-again
+shot? 05-home-content
 dump
 # no `quit`: CI attaches gdb to the live process for a backtrace, then stops it
