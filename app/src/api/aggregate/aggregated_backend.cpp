@@ -13,6 +13,7 @@
 #include "api/aggregate/aggregated_backend.hpp"
 #include "api/aggregate/match.hpp"
 #include "api/aggregate/merge.hpp"
+#include "api/aggregate/window.hpp"
 #include "api/jellyfin/backend.hpp"
 #include "api/plex/backend.hpp"
 #include "api/stremio/backend.hpp"
@@ -32,6 +33,7 @@ namespace {
 constexpr size_t kMaxRoutes = 8192;   // playback rows remembered (one per source file)
 constexpr size_t kMaxMembers = 1024;  // merged show members remembered
 constexpr size_t kMaxDetail = 256;    // last merged rows kept for detail opens
+constexpr size_t kMaxHubs = 24;       // combined hubs kept for their "see all" page
 
 /// Combined-section keys ("agg:all:movie"), distinct from the per-source ones
 /// ("agg:<child>:<native section key>").
@@ -287,7 +289,9 @@ media::Container<media::Hub> combineContinueWatching(const std::vector<std::pair
         return a.viewOffset > b.viewOffset;
     });
     media::Hub row;
-    row.key = "home.continue:all";
+    // Not a path any server knows: this row is the merge of every source's
+    // Continue Watching, so its page comes from the remembered merged hub.
+    row.key = "agg:all:continue";
     row.hubIdentifier = "home.continue";
     row.title = title;
     row.type = media::mediaTypeClip;
@@ -325,6 +329,30 @@ void AggregatedBackend::rememberRow(const media::Item& row) {
     std::lock_guard<std::mutex> lock(cacheMutex);
     if (detailCache.size() > kMaxDetail) detailCache.clear();
     detailCache[row.ratingKey] = row;
+}
+
+void AggregatedBackend::rememberHub(const std::string& key, const std::vector<media::Item>& items) {
+    if (key.empty()) return;
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    if (mergedHubs.size() >= kMaxHubs) mergedHubs.clear();
+    mergedHubs[key] = items;
+}
+
+bool AggregatedBackend::serveMergedHub(const std::string& key, size_t start, size_t size,
+    media::Then<media::Container<media::Item>> then) const {
+    std::vector<media::Item> items;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = mergedHubs.find(key);
+        if (it == mergedHubs.end()) return false;
+        items = it->second;
+    }
+    media::Container<media::Item> out;
+    out.StartIndex = (long)start;
+    out.TotalRecordCount = (long)items.size();
+    for (size_t i = start; i < items.size() && i < start + size; ++i) out.Items.push_back(items[i]);
+    if (then) then(std::move(out));
+    return true;
 }
 
 // ---- capabilities -----------------------------------------------------------
@@ -468,6 +496,10 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
                     rememberRow(g.item);
                     hub.items.push_back(std::move(g.item));
                 }
+                // The row now carries rows of several sources but keeps the key of
+                // the first one: its "see all" page must come from this merge, not
+                // from that server alone.
+                rememberHub(hub.key, hub.items);
                 out.Items.push_back(std::move(hub));
             }
             out.TotalRecordCount = (long)out.Items.size();
@@ -521,6 +553,7 @@ void AggregatedBackend::getContinueWatching(int count, media::Then<media::Contai
         brls::sync([this, parts, then, error, live, count, names]() {
             if (!live->load()) return;
             auto out = combineContinueWatching(parts, names, count);
+            if (!out.Items.empty()) rememberHub(out.Items.front().key, out.Items.front().items);
             if (then) then(std::move(out));
         });
     };
@@ -569,19 +602,21 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
         withBinding(0, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, then, error); });
         return;
     }
-    const size_t want = std::min<size_t>(start + size, 300);
+    const size_t want = sourceWindow(start, size);
     auto res = std::make_shared<Results<media::Container<media::Item>>>(tasks.size());
     auto live = alive;
     auto names = namesOf(sourceList);
-    auto finish = [this, res, then, error, live, start, size, names]() {
+    auto finish = [this, res, then, error, live, start, size, names, want]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, start, size, names]() {
+        brls::sync([this, parts, then, error, live, start, size, names, want]() {
             if (!live->load()) return;
             std::vector<std::pair<int, media::Item>> sightings;
             long total = 0;
+            bool exhausted = true;  // did every source answer with less than a full page?
             for (const auto& [taskIdx, container] : parts) {
                 total += container.TotalRecordCount;
+                if (container.Items.size() >= want) exhausted = false;
                 for (const auto& it : container.Items) {
                     int child = 0;
                     std::string native;
@@ -590,6 +625,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             }
             auto groups = mergeGroups(sightings, names, /*episodes=*/false);
             media::Container<media::Item> out;
+            const long merged = (long)groups.size();
             size_t i = 0;
             for (auto& g : groups) {
                 rememberRow(g.item);
@@ -597,8 +633,9 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
                 ++i;
             }
             out.StartIndex = (long)start;
-            out.TotalRecordCount = total;
+            out.TotalRecordCount = combinedTotal(exhausted, total, merged);
             if (then) then(std::move(out));
+            (void)merged;
         });
     };
     auto fan = std::make_shared<Fanout>((int)tasks.size(), finish);
@@ -629,6 +666,11 @@ void AggregatedBackend::getCollectionChildren(const std::string& collectionId, s
 
 void AggregatedBackend::getHubPage(const std::string& hubKey, size_t start, size_t size,
     media::Then<media::Container<media::Item>> then, media::OnError error) {
+    // A combined Home row ("agg:all:continue", or a hub several sources fed) has
+    // no key any single server can page: its rows are already merged here. Asking
+    // a server for it either 404s or returns half the row, which is what left the
+    // "see all" screen loading forever on the console.
+    if (serveMergedHub(hubKey, start, size, then)) return;
     int child = 0;
     std::string native;
     if (!decodeId(hubKey, child, native)) {
@@ -1050,6 +1092,18 @@ HTTP::Header AggregatedBackend::authHeaders() const {
     return out;
 }
 
+HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey) const {
+    int child = 0;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = routes.find(partKey);
+        if (it != routes.end()) child = it->second.child;
+    }
+    HTTP::Header out;
+    withBinding(child, [&](media::Backend& b) { out = b.authHeaders(); });
+    return out;
+}
+
 // ---- personal list: the preferred source's -----------------------------------
 
 bool AggregatedBackend::canList(const media::Item& item) const {
@@ -1066,7 +1120,63 @@ bool AggregatedBackend::canList(const media::Item& item) const {
 
 void AggregatedBackend::listWatchlist(const std::string& sortField, media::MediaKind kind, size_t start,
     size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) {
-    withBinding(0, [&](media::Backend& b) { b.listWatchlist(sortField, kind, start, size, then, error); });
+    const size_t n = children.size();
+    if (n <= 1) {
+        withBinding(0, [&](media::Backend& b) { b.listWatchlist(sortField, kind, start, size, then, error); });
+        return;
+    }
+    // The household's personal list is the union of every source's own list, not
+    // the preferred server's. Before this, the list was identical whatever the
+    // active connection was, which read as "the switcher does nothing".
+    auto res = std::make_shared<Results<media::Container<media::Item>>>(n);
+    auto live = alive;
+    auto names = namesOf(sourceList);
+    auto finish = [this, res, then, error, live, start, size, names]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, start, size, names]() {
+            if (!live->load()) return;
+            std::vector<std::pair<int, media::Item>> sightings;
+            long total = 0;
+            bool exhausted = false;
+            for (const auto& [idx, container] : parts) {
+                total += container.TotalRecordCount;
+                for (const auto& it : container.Items) {
+                    int child = 0;
+                    std::string native;
+                    if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
+                }
+                if (container.Items.empty() || (long)container.Items.size() < container.TotalRecordCount) exhausted = true;
+            }
+            auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+            media::Container<media::Item> out;
+            size_t i = 0;
+            for (auto& g : groups) {
+                rememberRow(g.item);
+                if (i >= start && i < start + size) out.Items.push_back(std::move(g.item));
+                ++i;
+            }
+            out.StartIndex = (long)start;
+            out.TotalRecordCount = combinedTotal(exhausted, total, (long)groups.size());
+            if (then) then(std::move(out));
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)n, finish);
+    fan->arm(deadlineMs);
+    for (size_t i = 0; i < n; ++i) {
+        auto slot = fan->slot();
+        const size_t need = start + size;
+        withBinding((int)i, [&, res, slot, i, need, sortField, kind](media::Backend& b) {
+            b.listWatchlist(sortField, kind, 0, need,
+                [this, res, slot, i](media::Container<media::Item> c) {
+                    encodeRows((int)i, c.Items);
+                    for (auto& it : c.Items) absolutize((int)i, it);
+                    res->put(i, std::move(c));
+                    slot();
+                },
+                [slot](const std::string&) { slot(); });
+        });
+    }
 }
 
 void AggregatedBackend::getWatchlistState(const media::Item& item, media::Then<bool> then, media::OnError error) {

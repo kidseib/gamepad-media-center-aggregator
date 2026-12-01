@@ -238,6 +238,11 @@ public:
     virtual std::string downloadUrl(const std::string& partKey) const = 0;
     /// Auth headers for a raw HTTP request (downloads): Plex X-Plex-*, Jellyfin Authorization.
     virtual HTTP::Header authHeaders() const = 0;
+    /// Auth headers for ONE media part. Backends read a single connection, so the
+    /// default is authHeaders(); the unified library overrides it, because a part
+    /// of a merged row may belong to a server other than the preferred one and
+    /// must not be downloaded with the wrong server's credentials.
+    virtual HTTP::Header authHeadersFor(const std::string& partKey) const { return authHeaders(); }
 
     // ---- personal list: watchlist (Plex) / favorites (Jellyfin) --------------
     // Gated by caps().listKind != None. All take/produce neutral models; the

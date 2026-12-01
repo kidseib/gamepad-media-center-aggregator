@@ -484,7 +484,9 @@ void DownloadManager::doDownload(DownloadItem& item) {
             return;
         }
 
-        HTTP::Header header = AppConfig::instance().backend().authHeaders();
+        // per part, not per backend: on a merged row the file may live on another
+        // server than the preferred one (its URL and its token belong together)
+        HTTP::Header header = AppConfig::instance().backend().authHeadersFor(partKey);
 
         if (cancel->load()) {
             resetQueue("Cancelled");

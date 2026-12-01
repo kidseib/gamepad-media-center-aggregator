@@ -142,6 +142,9 @@ public:
     std::string imageUrlExternal(const std::string& absoluteUrl, int width, int height) const override;
     std::string downloadUrl(const std::string& partKey) const override;
     HTTP::Header authHeaders() const override;
+    /// Credentials of the source owning `partKey`, so downloading a file of a
+    /// merged row talks to the server that actually serves it (BL-018).
+    HTTP::Header authHeadersFor(const std::string& partKey) const override;
 
     // ---- personal list (the preferred source's) -------------------------------
     bool canList(const media::Item& item) const override;
@@ -185,6 +188,15 @@ private:
     std::vector<Route> membersOf(const std::string& aggId) const;
     /// Keeps a merged row so opening its detail page keeps every source it had.
     void rememberRow(const media::Item& row);
+    /// Keeps a combined hub's merged rows, so "see all" shows every source that
+    /// fed the row. Its key belongs to no single server ("agg:all:continue", or
+    /// the first source's hub path), so asking one server would 404 or answer
+    /// with half the row and leave the page waiting.
+    void rememberHub(const std::string& key, const std::vector<media::Item>& items);
+    /// Serves a window of a remembered combined hub. Returns false when the key
+    /// is not a combined hub (a normal, source-owned hub key).
+    bool serveMergedHub(const std::string& key, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then) const;
 
     /// Boundary between the UI thread and the callbacks: `then` always runs on
     /// the UI thread, once, even when the deadline fired first.
@@ -203,6 +215,7 @@ private:
     mutable std::map<std::string, Route> routes;
     mutable std::map<std::string, std::vector<Route>> members;
     mutable std::map<std::string, media::Item> detailCache;  // agg id -> last merged row
+    mutable std::map<std::string, std::vector<media::Item>> mergedHubs;  // combined hub key -> merged rows
     mutable std::map<int, std::vector<media::Section>> sectionsByChild;  // last listSections(), per child
     mutable std::pair<int, std::string> lastPlayed{-1, ""};             // source of the last resolved play
     mutable std::mutex cacheMutex;
