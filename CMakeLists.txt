@@ -68,7 +68,7 @@ include(${BOREALIS_LIBRARY}/cmake/toolchain.cmake)
 # name keeps Cinema's settings completely separate from an installed GMCA.
 project(GMCACinema)  # short token for files/binaries/IDs; display name = "GMCA Cinema"
 set(VERSION_MAJOR "2")
-set(VERSION_MINOR "0")
+set(VERSION_MINOR "1")
 set(VERSION_ALTER "0")
 # Homebrew forwarder title ID for GMCA, in the community forwarder range (05...),
 # which is outside Nintendo's commercial 01... space — so it cannot collide with
