@@ -214,3 +214,16 @@ aggregation "the cause": three fixes aimed at the same place and the symptom sur
   borealis headers.
 - L0: all 44 tests pass.
 - CI + package: see the "Evidence" section below once the run completes.
+
+### Evidence for 2.2.1 (CI, not hardware)
+
+- Run **46601699715** (`cinema-ps4` #10), commit `07ddd63a`: **build-ps4 success**, `release` skipped.
+- Artifact **`GMCA-Cinema-PS4-10`**, 66,531,687 bytes, sha256
+  `85b6e2d2da3717588e234c853149350a516a624329c0256b125fb6b596d40186`.
+  It is roughly half the previous size **because it now carries one package**, which is the
+  duplicate-package fix working; the package itself is `PS4flix-PS4-2.2.1.pkg`.
+- Next commit renames the artifact itself to `PS4flix-PS4-<run>` (the workflow label lagged the product).
+- Still **CI-built, not published, not installed, not console-verified**. The watchdog is the one
+  change in this build whose effect a console run can prove: if Home still hangs with no spinner and
+  no toast after ~12 s, the bug is not a dropped callback and the next suspect is the UI main loop
+  itself (a blocked frame), which the log line `home: N hub row(s) in X ms` will also show.
