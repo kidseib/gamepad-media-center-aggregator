@@ -217,6 +217,19 @@ private:
     mutable std::map<std::string, media::Item> detailCache;  // agg id -> last merged row
     mutable std::map<std::string, std::vector<media::Item>> mergedHubs;  // combined hub key -> merged rows
     mutable std::map<int, std::vector<media::Section>> sectionsByChild;  // last listSections(), per child
+    // A combined grid page is built from this growing merge, not re-fetched from
+    // the start: page N asks each source only for the rows it has not sent yet.
+    // Re-downloading the whole prefix per page is what made the console spin.
+    struct GridCache {
+        std::vector<std::string> keys;  // native section keys, in task order
+        std::vector<size_t> fetched;    // rows already pulled from each source
+        std::vector<bool> done;         // that source has no more rows
+        std::vector<long> totals;       // what it reported as its total
+        std::vector<std::pair<int, media::Item>> rows;  // sightings, merged on read
+    };
+    mutable std::map<std::string, GridCache> grids;
+    /// Guards the one retry that resolves sections before a combined grid paging.
+    mutable bool resolvingSections = false;
     mutable std::pair<int, std::string> lastPlayed{-1, ""};             // source of the last resolved play
     mutable std::mutex cacheMutex;
 };

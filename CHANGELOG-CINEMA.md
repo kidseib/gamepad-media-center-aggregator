@@ -30,6 +30,26 @@ with its package and checksums.
 - Attribution is unchanged: the app is still derived from GMCA / pleNx ← Switchfin (Apache-2.0), as
   `NOTICE` and the About screen state.
 
+### Indefinite loading on Home, Movies and TV Shows (hardware-reported)
+
+Alpha 2.1's pagination fix was necessary but not sufficient: hardware still hung. Two further root
+causes were found by tracing the request lifecycle, and both are in this build.
+
+- **The combined grid re-downloaded its whole prefix on every page.** Page N asked each source for
+  rows `0 … N×pageSize` and merged them again, so cost grew quadratically with scrolling and each
+  page paid a full fan-out — on a console that is a spinner that never ends. The merged prefix is
+  now cached per section/query/page-size and each page fetches only rows no source has sent yet
+  (`AggregatedBackend::GridCache`, bounded at 1500 rows). A source that errors ends its own rows and
+  cannot stall the page.
+- **An unresolved combined section silently asked source 0 for its entire library.** Opening Movies
+  from the sidebar before Home meant the section catalog was not cached; the fallback then called
+  `getLibraryGrid("", …)` — no section key — which a server answers with everything it has, page
+  after page. It now resolves the catalogs once and retries, and a second empty result is a real
+  error instead of an endless query.
+- **Timeouts are now visible.** When a fan-out hits its deadline the app logs how many sources were
+  silent and shows it on screen (`Home: 1 of 3 source(s) did not answer`) instead of just finishing
+  quietly. This is the field diagnostic for the next hardware run.
+
 ### Not in this build
 
 Source management screen, poster provider badges, detail attribution, category-bar layout at

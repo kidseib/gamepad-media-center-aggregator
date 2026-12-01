@@ -43,6 +43,10 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
 - [x] A combined Home row's "see all" is served from the merged rows instead of a server that never
       had that key (the endless-loading page).
 - [x] The watchlist/favourites list is the union of every source, not the preferred server's.
+- [x] The combined grid pages from a growing cached merge instead of re-fetching its prefix, and
+      an unresolved `agg:all:*` section resolves its catalogs instead of querying a whole library
+      (syntax-checked; **console verification pending** — hardware still hung on 2.1.0).
+- [x] A fan-out timeout names the stage and the number of silent sources on screen.
 - [ ] Source management UI: server names, connection status, enable/disable, refresh, preference
       order, active-source count, per-source errors.
 - [ ] Provider badges on posters and explicit attribution on details (server, all known providers,

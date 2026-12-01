@@ -102,3 +102,58 @@ installable Alpha 2.1 package if CI can produce one.
    runnable UI; the harness here is macOS-only.
 4. Progressive Home with per-source deadlines and terminating loaders (CIN-04/05/06).
 5. First real tag (`cinema-v2.1.0-*`) with a published package and checksums (QUA-01).
+
+## 2026-12-01 — 2.2.0: PS4flix identity, and the real cause of the endless library
+
+### Hardware feedback that changed the diagnosis
+
+Alpha 2.1 (package `GMCA-Cinema-PS4-6`) still hangs indefinitely loading the main library, Movies and
+TV Shows. Search and playback work (playback sometimes times out first). So the Alpha 2.1 theory —
+"the merged page reported a total dedupe could never reach" — was necessary but **not sufficient**.
+Both earlier fixes are kept; this entry records what else was wrong.
+
+### Root causes found by tracing the lifecycle
+
+1. **Quadratic prefix re-fetch in the combined grid.** `getLibraryGrid("agg:all:<kind>")` asked every
+   source for rows `0 … start+size` on *every* page and re-merged them. Page 10 with page size 60
+   pulled 600 rows per source to show 60. On a PS4 over Wi-Fi that reads as a loader that never ends,
+   and it gets worse the further the user scrolls. Now the merged prefix is cached
+   (`AggregatedBackend::GridCache`, keyed by section + query + page size, bounded to 1500 rows) and a
+   page fetches only `[fetched, need)` per source. Cost is linear in rows scrolled.
+2. **Unresolved combined section fell through to "the whole library".** The section catalog
+   (`sectionsByChild`) is filled by `listSections`, which the Home screen triggers. Opening Movies
+   directly from the sidebar therefore found no tasks, and the old fallback called
+   `getLibraryGrid(native /* empty */, …)` on source 0 — Jellyfin answers an empty parentId with the
+   entire library, page after page. It now calls `listSections` once and retries, with a guard so a
+   second empty result reports `no catalog for this section` rather than looping.
+3. **Silent timeouts.** The fan-out deadline delivered partial results without saying anything. It now
+   logs `aggregate: <stage> timed out after <ms>ms; n/m source(s) silent` and shows the same line on
+   screen, so the next console run can name the stalled stage without FTP.
+
+### PS4flix identity (design reference reviewed)
+
+The attached reference is a Netflix/Hulu-style console interface: black ground, condensed wordmark
+(`PS4` white, `flix` red), red primary buttons, top navigation, hero art, carousels with red progress
+bars, poster rows. Implemented in this build: the name (`PS4_PKG_NAME`, About, window title) and
+original artwork (condensed bold wordmark icon at 512 for `sce_sys/icon0.png`, matching 1920×1080
+`pic0.png`, sources in `brand/`). **Not implemented**: the hero, the carousel layout, the top
+navigation restyle and the reference's blue film-strip mark (this build keeps the red/white wordmark,
+an original mark rather than a copy). Those are layout work that needs a runnable UI; see below.
+
+### Verification actually performed
+
+- L0: all 44 `tests/test_*.cpp` compile and pass on Linux (`-I library/borealis/library/include` and
+  the vendored nlohmann path; `tests/run.sh` is macOS-only as written).
+- `aggregated_backend.cpp` passes `g++ -fsyntax-only` against real borealis headers
+  (`-DBRLS_RESOURCES` stub, `curl/system.h` stub for `curl_off_t`).
+- **No desktop build, no screenshot, no console run.** This container has no cmake/SDL/libmpv and
+  cannot install system packages, so no UI was rendered or clicked. Every UI claim in this entry is
+  design work, not verified behaviour.
+
+### Next
+
+1. Console-test the two fixes with two providers plus one unavailable source; the on-screen timeout
+   line says which stage stalled if it still hangs.
+2. UI: hero + carousels + top navigation per the reference, provider badges, detail attribution.
+3. A Linux capture path for the UI (container CI job with Xvfb + llvmpipe) so layout work stops being
+   blocked on macOS.

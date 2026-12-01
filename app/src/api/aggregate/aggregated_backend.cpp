@@ -18,6 +18,7 @@
 #include "api/plex/backend.hpp"
 #include "api/stremio/backend.hpp"
 #include "utils/config.hpp"
+#include <borealis/core/application.hpp>
 #include <borealis/core/logger.hpp>
 #include <borealis/core/thread.hpp>
 #include <algorithm>
@@ -34,6 +35,7 @@ constexpr size_t kMaxRoutes = 8192;   // playback rows remembered (one per sourc
 constexpr size_t kMaxMembers = 1024;  // merged show members remembered
 constexpr size_t kMaxDetail = 256;    // last merged rows kept for detail opens
 constexpr size_t kMaxHubs = 24;       // combined hubs kept for their "see all" page
+constexpr size_t kMaxGridPrefix = 1500;  // rows a combined grid keeps merged in memory
 
 /// Combined-section keys ("agg:all:movie"), distinct from the per-source ones
 /// ("agg:<child>:<native section key>").
@@ -86,8 +88,10 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
     int remaining = 0;
     bool fired = false;
     std::function<void()> done;
+    std::string label = "Library";  // what the user was loading, for the timeout report
+    int total = 0;
 
-    Fanout(int n, std::function<void()> d) : remaining(n), done(std::move(d)) {}
+    Fanout(int n, std::function<void()> d) : remaining(n), total(n), done(std::move(d)) {}
 
     /// A per-child completion callback: call it on success AND on error.
     std::function<void()> slot() {
@@ -116,14 +120,30 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
             std::this_thread::sleep_for(std::chrono::milliseconds(ms));
             if (auto self = weak.lock()) {
                 bool fire = false;
+                int missed = 0;
+                std::string label;
+                int total = 0;
                 {
                     std::lock_guard<std::mutex> lock(self->m);
                     if (!self->fired) {
                         self->fired = true;
                         fire = true;
+                        missed = self->remaining;  // sources that never called back
+                        label = self->label;
+                        total = self->total;
                     }
                 }
-                if (fire) self->done();
+                if (!fire) return;
+                if (missed > 0) {
+                    // On-screen, because a console has no log to read without FTP:
+                    // name the stage and how many sources never answered.
+                    brls::Logger::warning("aggregate: {} timed out after {}ms; {}/{} source(s) silent",
+                        label, ms, missed, total);
+                    std::string text = label + ": " + std::to_string(missed) + " of " + std::to_string(total) +
+                                       " source(s) did not answer";
+                    brls::sync([text]() { brls::Application::notify(text); });
+                }
+                self->done();
             }
         }).detach();
     }
@@ -508,6 +528,7 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
         });
     };
     auto fan = std::make_shared<Fanout>((int)n, finish);
+    fan->label = "Home";
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
@@ -598,59 +619,132 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
                     if (decodeId(sec.key, c, s)) tasks.emplace_back(c, s);
                 }
     }
-    if (tasks.empty()) {  // nothing cached yet: the preferred source's own section
-        withBinding(0, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, then, error); });
+    if (tasks.empty()) {
+        // The section list has not been fetched on THIS instance yet (the common
+        // case: the user opens Movies straight from the sidebar). The old code
+        // silently asked source 0 for an empty section key — i.e. for its whole
+        // library — on every page, which on a console is an endless spinner.
+        // Resolve the catalogs once, then retry; a second empty result is an error.
+        bool already = false;
+        {
+            std::lock_guard<std::mutex> lock(cacheMutex);
+            already = resolvingSections;
+            resolvingSections = true;
+        }
+        if (already) {
+            if (error) error("no catalog for this section");
+            return;
+        }
+        listSections([this, sectionId, q, start, size, then, error](media::Container<media::Section>) {
+            getLibraryGrid(sectionId, q, start, size, then, error);
+        }, [this, error](const std::string& e) {
+            {
+                std::lock_guard<std::mutex> lock(cacheMutex);
+                resolvingSections = false;
+            }
+            if (error) error(e);
+        });
         return;
     }
-    const size_t want = sourceWindow(start, size);
-    auto res = std::make_shared<Results<media::Container<media::Item>>>(tasks.size());
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        resolvingSections = false;
+    }
+    // Incremental paging: the merged prefix is cached per (section, query, page
+    // size) and each page fetches only the rows no source has sent yet. Cost is
+    // linear in the rows scrolled instead of quadratic in the page number.
+    const std::string gridKey = sectionId + "|" + q.sortField + (q.descending ? "|desc" : "|asc") +
+                                (q.unwatchedOnly ? "|unwatched" : "") + "|" + q.genreId + "|" +
+                                std::to_string((int)q.kind) + "|" + std::to_string(size);
+    size_t need = start + size;
+    if (need > kMaxGridPrefix) need = kMaxGridPrefix;
+    std::vector<size_t> planFrom(tasks.size(), 0), planCount(tasks.size(), 0);
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto& cache = grids[gridKey];
+        std::vector<std::string> keys;
+        for (auto& t : tasks) keys.push_back(t.second);
+        if (cache.keys != keys) {  // sources added/removed: the merge is stale
+            cache = GridCache();
+            cache.keys = keys;
+            cache.fetched.assign(tasks.size(), 0);
+            cache.done.assign(tasks.size(), false);
+            cache.totals.assign(tasks.size(), 0);
+        }
+        for (size_t t = 0; t < tasks.size(); ++t) {
+            if (cache.done[t] || cache.fetched[t] >= need) continue;
+            planFrom[t] = cache.fetched[t];
+            planCount[t] = need - cache.fetched[t];
+        }
+    }
+    const bool nothingToFetch = std::all_of(planCount.begin(), planCount.end(), [](size_t n) { return n == 0; });
     auto live = alive;
-    auto names = namesOf(sourceList);
-    auto finish = [this, res, then, error, live, start, size, names, want]() {
+    auto finish = [this, gridKey, then, live, start, size]() {
         if (!live->load()) return;
-        auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, start, size, names, want]() {
-            if (!live->load()) return;
-            std::vector<std::pair<int, media::Item>> sightings;
-            long total = 0;
-            bool exhausted = true;  // did every source answer with less than a full page?
-            for (const auto& [taskIdx, container] : parts) {
-                total += container.TotalRecordCount;
-                if (container.Items.size() >= want) exhausted = false;
-                for (const auto& it : container.Items) {
-                    int child = 0;
-                    std::string native;
-                    if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
-                }
+        brls::sync([this, gridKey, then, start, size]() {
+            GridCache snap;
+            {
+                std::lock_guard<std::mutex> lock(cacheMutex);
+                auto it = grids.find(gridKey);
+                if (it != grids.end()) snap = it->second;
             }
-            auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+            bool allDone = true;
+            long total = 0;
+            for (size_t t = 0; t < snap.done.size(); ++t) {
+                allDone = allDone && snap.done[t];
+                total += snap.totals[t];
+            }
+            auto names = namesOf(sourceList);
+            auto groups = mergeGroups(snap.rows, names, /*episodes=*/false);
             media::Container<media::Item> out;
-            const long merged = (long)groups.size();
-            size_t i = 0;
-            for (auto& g : groups) {
-                rememberRow(g.item);
-                if (i >= start && i < start + size) out.Items.push_back(std::move(g.item));
-                ++i;
+            for (size_t i = start; i < groups.size() && i < start + size; ++i) {
+                rememberRow(groups[i].item);
+                out.Items.push_back(groups[i].item);
             }
             out.StartIndex = (long)start;
-            out.TotalRecordCount = combinedTotal(exhausted, total, merged);
+            out.TotalRecordCount = combinedTotal(allDone, total, (long)groups.size());
             if (then) then(std::move(out));
-            (void)merged;
         });
     };
+    if (nothingToFetch) {  // everything this window needs is already merged
+        finish();
+        return;
+    }
     auto fan = std::make_shared<Fanout>((int)tasks.size(), finish);
+    fan->label = "Movies & TV Shows";
     fan->arm(deadlineMs);
     for (size_t t = 0; t < tasks.size(); ++t) {
         auto slot = fan->slot();
         const int c = tasks[t].first;
         const std::string key = tasks[t].second;
-        withBinding(c, [&, res, slot, t, c, key](media::Backend& b) {
-            b.getLibraryGrid(key, q, 0, want, [this, res, slot, t, c](media::Container<media::Item> cont) {
+        const size_t from = planFrom[t], count = planCount[t];
+        if (count == 0) {  // this source is already ahead of the window
+            slot();
+            continue;
+        }
+        withBinding(c, [&, slot, t, c, key, from, count, gridKey](media::Backend& b) {
+            b.getLibraryGrid(key, q, from, count, [this, slot, t, c, from, count, gridKey](
+                                                    media::Container<media::Item> cont) {
                 encodeRows(c, cont.Items);
                 for (auto& it : cont.Items) absolutize(c, it);
-                res->put(t, std::move(cont));
+                {
+                    std::lock_guard<std::mutex> lock(cacheMutex);
+                    auto& cache = grids[gridKey];
+                    for (auto& it : cont.Items) cache.rows.emplace_back(c, std::move(it));
+                    cache.fetched[t] = from + count;
+                    cache.done[t] = cont.Items.size() < count;
+                    cache.totals[t] = cont.TotalRecordCount;
+                }
                 slot();
-            }, [slot](const std::string&) { slot(); });
+            }, [this, slot, gridKey, t, from](const std::string& e) {
+                {  // a failing source ends its own rows; it must never stall the page
+                    std::lock_guard<std::mutex> lock(cacheMutex);
+                    auto& cache = grids[gridKey];
+                    if (t < cache.done.size()) cache.done[t] = true;
+                }
+                brls::Logger::warning("aggregate: grid source #{} failed at offset {}: {}", t, from, e);
+                slot();
+            });
         });
     }
 }
