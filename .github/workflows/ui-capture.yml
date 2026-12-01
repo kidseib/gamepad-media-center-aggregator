@@ -238,6 +238,9 @@ jobs:
                 echo "expected visible provisional hubs before the final merge: preview=$preview_ms merge=$merge_ms"
                 exit 1; }
               echo "Home displayed provisional rows at ${preview_ms} ms, then merged at ${merge_ms} ms"
+              grep -E "home: retained [1-9][0-9]* cached provisional poster\(s\)" "$log" >/dev/null || {
+                echo "Home lost all cached artwork while merging the stalled source"
+                exit 1; }
               # A dead source must not become a dead end: the app must still be
               # alive after the route walked Home -> Movies -> Shows.
               pid=$(cat /tmp/app.pid 2>/dev/null)

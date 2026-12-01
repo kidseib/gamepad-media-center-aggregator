@@ -208,3 +208,11 @@ including the preferred version, without changing which stream plays. The focuse
 merge and version-label tests cover preservation of quality and source names. The full Sources
 screen, filtering and preference editor are still open. Confirm the preferred and alternate
 servers with two separately named authorized libraries before moving on to the next roadmap item.
+
+
+The progressive Home capture from run 46771195381 showed three provisional hubs at 234 ms and
+the final merge at 6,026 ms. The screenshots exposed a regression where a provisional poster
+from the healthy provider could disappear when the merged row selected the stalled provider's
+preferred artwork. Final Home cards now retain an already-cached provisional poster for the
+same conservatively matched title when the preferred poster is absent from the texture cache.
+This changes only the displayed card artwork. The capture now asserts the cached fallback.

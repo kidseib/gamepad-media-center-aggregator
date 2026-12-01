@@ -7,10 +7,9 @@
 #include <view/auto_tab_frame.hpp>
 #include <view/presenter.hpp>
 #include "utils/load_watchdog.hpp"
+#include "api/aggregate/match.hpp"
 #include <chrono>
 #include <memory>
-
-namespace media { struct Hub; }
 
 class RecylingVideo;
 class LoadingSpinner;
@@ -35,9 +34,10 @@ private:
     void fillEpisodes(RecylingVideo* row, ResumeDataSource* source);
     void doHubs();
     using HomeRows = std::vector<std::pair<std::string, RecylingVideo*>>;
-    HomeRows showHubs(const std::vector<media::Hub>& hubs);
+    HomeRows showHubs(const std::vector<media::Hub>& hubs, bool final = false);
     void tryRestoreFocus(RecylingVideo* preferred = nullptr);
     HomeRows provisionalRows;
+    std::vector<std::pair<aggregate::TitleKey, std::string>> provisionalPosters;
     std::shared_ptr<bool> previewLifetime;
 
     // set when a refresh destroys the focused row (e.g. after closing the

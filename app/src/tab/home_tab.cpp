@@ -11,6 +11,8 @@
 #include "utils/offline_ui.hpp"
 #include "utils/session_cache.hpp"
 #include "utils/load_status.hpp"
+#include <borealis/core/cache_helper.hpp>
+#include <algorithm>
 
 using namespace brls::literals;  // for _i18n
 
@@ -34,6 +36,7 @@ void HomeTab::doRequest() {
     ++this->loadGeneration;
     this->previewLifetime.reset();
     this->provisionalRows.clear();
+    this->provisionalPosters.clear();
     this->watchdog.disarm();
     // drop any previous offline empty overlay -> back to the scrollable list
     if (this->offlineEmpty) {
@@ -143,8 +146,16 @@ void HomeTab::doResume(RecylingVideo* row) {
         });
 }
 
-HomeTab::HomeRows HomeTab::showHubs(const std::vector<media::Hub>& hubs) {
+HomeTab::HomeRows HomeTab::showHubs(const std::vector<media::Hub>& hubs, bool final) {
     HomeRows rows;
+    size_t retained = 0;
+    auto cached = [](const std::string& url) {
+        if (url.empty()) return false;
+        auto& cache = brls::TextureCache::instance();
+        const int texture = cache.getCache(url);
+        if (texture > 0) cache.removeCache(texture);  // release the probe's reference
+        return texture > 0;
+    };
     for (const auto& hub : hubs) {
         if (hub.items.empty()) continue;
         // in case the server returns them despite excludeContinueWatching
@@ -156,7 +167,17 @@ HomeTab::HomeRows HomeTab::showHubs(const std::vector<media::Hub>& hubs) {
         items.reserve(hub.items.size());
         for (auto& item : hub.items) {
             if (item.type == plex::mediaTypePlaylist && item.playlistType != "video") continue;
-            items.push_back(item);
+            auto card = item;
+            if (final && !this->provisionalPosters.empty() && !cached(card.thumb)) {
+                const auto key = aggregate::keyOf(card);
+                const auto poster = std::find_if(this->provisionalPosters.begin(), this->provisionalPosters.end(),
+                    [&](const auto& candidate) { return aggregate::sameTitle(candidate.first, key); });
+                if (poster != this->provisionalPosters.end() && cached(poster->second)) {
+                    card.thumb = poster->second;
+                    ++retained;
+                }
+            }
+            items.push_back(std::move(card));
         }
         if (items.empty()) continue;
 
@@ -181,6 +202,7 @@ HomeTab::HomeRows HomeTab::showHubs(const std::vector<media::Hub>& hubs) {
         this->boxHome->addView(row);
         rows.emplace_back(hub.title, row);
     }
+    if (retained > 0) brls::Logger::info("home: retained {} cached provisional poster(s)", retained);
     return rows;
 }
 
@@ -192,6 +214,13 @@ void HomeTab::doHubs() {
     AppConfig::instance().backend().getHomeHubsProgressive(20, true,
         [this, preview](const media::Container<media::Hub>& r) {
             if (preview.expired()) return;
+            for (const auto& hub : r.Items) {
+                for (const auto& item : hub.items) {
+                    if (item.thumb.empty()) continue;
+                    auto key = aggregate::keyOf(item);
+                    if (key.usable()) this->provisionalPosters.emplace_back(std::move(key), item.thumb);
+                }
+            }
             this->provisionalRows = this->showHubs(r.Items);
             if (this->provisionalRows.empty()) return;
             this->spinner->setSpinning(false);
@@ -204,7 +233,8 @@ void HomeTab::doHubs() {
             ASYNC_RELEASE
             if (generation != this->loadGeneration) return;
             this->previewLifetime.reset();
-            const auto rows = this->showHubs(r.Items);
+            const auto rows = this->showHubs(r.Items, true);
+            this->provisionalPosters.clear();
             RecylingVideo* focusRow = nullptr;
             for (const auto& [title, row] : this->provisionalRows) {
                 if (hasFocusWithin(row)) {
