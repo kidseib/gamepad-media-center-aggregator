@@ -68,7 +68,7 @@ include(${BOREALIS_LIBRARY}/cmake/toolchain.cmake)
 # name keeps Cinema's settings completely separate from an installed GMCA.
 project(GMCACinema)  # short token for files/binaries/IDs; display name = "GMCA Cinema"
 set(VERSION_MAJOR "2")
-set(VERSION_MINOR "1")
+set(VERSION_MINOR "2")
 set(VERSION_ALTER "0")
 # Homebrew forwarder title ID for GMCA, in the community forwarder range (05...),
 # which is outside Nintendo's commercial 01... space — so it cannot collide with
@@ -324,6 +324,8 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     APP_BUILD=${VERSION_BUILD}
     BUILD_TAG_SHORT=${GIT_TAG_SHORT}
     BUILD_PACKAGE_NAME=${PROJECT_NAME}
+    # Product name shown in the UI only; paths, sockets and client ids stay on PROJECT_NAME.
+    BUILD_DISPLAY_NAME=PS4flix
 )
 
 # building release file
@@ -429,7 +431,7 @@ elseif (PLATFORM_PSV)
 elseif (PLATFORM_PS4)
     # Home-screen name, overridable so a diag build reads apart from real GMCA.
     if (NOT PS4_PKG_NAME)
-        set(PS4_PKG_NAME "GMCA Cinema")
+        set(PS4_PKG_NAME "PS4flix")
     endif()
     # Self-update helper (app/platform/ps4/updater, see utils/ps4_self_update.hpp): its own
     # executable, signed as a system daemon with the program auth id Itemzflow's daemon and Gold

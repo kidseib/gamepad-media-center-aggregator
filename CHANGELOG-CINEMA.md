@@ -13,6 +13,30 @@ job was skipped, and the repository has no GitHub release. Those packages exist 
 artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
 with its package and checksums.
 
+## [2.2.0] - 2026-12-01 (CI-built, not published)
+
+### PS4flix identity
+
+- **The product is now PS4flix.** The PS4 home-screen name (`PS4_PKG_NAME`), the About screen title
+  and the desktop window title read `PS4flix`; a new original wordmark (bold condensed, crimson
+  `PS4` + white `FLIX` on near-black) replaces the inherited icon on the home screen
+  (`app/platform/ps4/sce_sys/icon0.png`, `brand/` for the sources and the SVG).
+- **Nothing that identifies the installation changed.** CMake project/binary `GMCACinema`, title ID
+  `GMCX00000`, updater `GMCU00001`, data folder `/data/GMCACinema`, the IPC socket, the Plex/Jellyfin
+  client id and the `cinema-v*` release channel are untouched, so saved accounts, settings,
+  downloads and the updater keep working across the rename. The display name is a separate
+  `AppVersion::getDisplayName()` precisely so nobody later "fixes" `getPackageName()` and orphans
+  the `/data` folder.
+- Attribution is unchanged: the app is still derived from GMCA / pleNx ← Switchfin (Apache-2.0), as
+  `NOTICE` and the About screen state.
+
+### Not in this build
+
+Source management screen, poster provider badges, detail attribution, category-bar layout at
+720p/1080p, focus scrolling, progressive Home and the on-screen diagnostics panel are **not** in
+2.2.0. They need a runnable UI to change safely and this iteration had none; the work is listed in
+`docs/BACKLOG.md` (SRC-*, CIN-*) and planned in `ROADMAP.md` M3.
+
 ## [2.1.0] - 2026-12-01 (CI-built, not published)
 
 ### Unified library — stabilisation

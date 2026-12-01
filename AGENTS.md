@@ -75,7 +75,8 @@ not a shipped feature.
 | PS4 title ID | `GMCX00000` | A different title from GMCA's `GMCA00000`: the console installs them side by side |
 | PS4 update-helper title | `GMCU00001` | Distinct helper under `/system/vsh/app/`, so the two apps' updaters can't collide |
 | PS4 data folder | `/data/GMCACinema` (`GMCA_PS4_DATA_DIR`) | Config, downloads, torrent state, update staging — fully separate from GMCA |
-| PS4 home-screen name | `GMCA Cinema` | `PS4_PKG_NAME` |
+| PS4 home-screen name | `PS4flix` (since 2.2.0; was `GMCA Cinema`) | `PS4_PKG_NAME` |
+| In-app display name | `PS4flix` | `AppVersion::getDisplayName()` / `BUILD_DISPLAY_NAME` — UI only; never paths, sockets or client ids |
 | Release tags | `cinema-v*` | **Only** these are Cinema releases; GMCA publishes `v*` |
 | Update channel | `release_channel::isCinemaTag` + `kidseib/...` releases | Guarantees an upstream GMCA package is never offered or installed |
 

@@ -25,6 +25,9 @@ public:
     static std::string getPlatform();
     static std::string getDeviceName();
     static std::string getPackageName();
+    /// User-facing product name ("PS4flix"). Never used for paths, sockets or client ids:
+    /// those stay on getPackageName() so saved accounts, /data/GMCACinema and updates keep working.
+    static std::string getDisplayName();
     static std::string getCommit();
     static bool needUpdate(std::string latestVersion);
     static void checkUpdate(int delay = 2000, bool showUpToDateDialog = false);

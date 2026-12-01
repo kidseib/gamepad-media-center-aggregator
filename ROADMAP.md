@@ -28,6 +28,10 @@ M2; old M4 (Live TV) → M5; old M5 (Kids) → M4; old M6 (quality) → M8 (cont
 
 ## M2 — Stabilisation and the first published release (current)
 
+Product-name note (2.2.0): the household-facing name is **PS4flix**; the package token
+`GMCACinema`, title ID, data folder and updater are deliberately unchanged (see `AGENTS.md`).
+
+
 Evidence: `cinema-ps4` run 46586001683, commit `3012f2d`, conclusion success — job `build-ps4`
 built and uploaded the package, job `release` was **skipped** (branch push, not a tag).
 

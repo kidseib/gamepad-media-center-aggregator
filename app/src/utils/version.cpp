@@ -42,6 +42,17 @@ std::string AppVersion::getVersion() { return STR(APP_VERSION); }
 
 std::string AppVersion::getPackageName() { return STR(BUILD_PACKAGE_NAME); }
 
+// What the household sees. Deliberately separate from getPackageName(): the package name is
+// baked into the /data folder, the IPC socket and the Plex/Jellyfin client id, so renaming the
+// product must never touch it or an update would orphan saved accounts and settings.
+std::string AppVersion::getDisplayName() {
+#ifdef BUILD_DISPLAY_NAME
+    return STR(BUILD_DISPLAY_NAME);
+#else
+    return AppVersion::getPackageName();
+#endif
+}
+
 std::string AppVersion::getCommit() { return STR(BUILD_TAG_SHORT); }
 
 std::string AppVersion::getPlatform() {

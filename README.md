@@ -1,8 +1,9 @@
-# GMCA Cinema
+# PS4flix
 
 **One home for your media. Built for the couch, designed for PS4.**
 
-GMCA Cinema is a free, open-source, standalone PS4 media center derived from [GMCA](https://github.com/thcolin/gamepad-media-center-aggregator) and its [PS4 torrent-engine fork](https://github.com/amansingh909/gamepad-media-center-aggregator). The goal is a polished, controller-first, Netflix-inspired experience that brings multiple authorized media sources together in a single application — without needing to switch active servers or manually reconfigure Stremio add-ons.
+PS4flix (the product formerly documented here as GMCA Cinema — same title ID, same data folder, same
+updater) is a free, open-source, standalone PS4 media center derived from [GMCA](https://github.com/thcolin/gamepad-media-center-aggregator) and its [PS4 torrent-engine fork](https://github.com/amansingh909/gamepad-media-center-aggregator). The goal is a polished, controller-first, Netflix-inspired experience that brings multiple authorized media sources together in a single application — without needing to switch active servers or manually reconfigure Stremio add-ons.
 
 > **Development preview: 2.0.0-alpha.1.** The independent PS4 baseline has built successfully in CI. Physical-console compatibility and the new Cinema interface are not yet verified. Unified browsing, IPTV and restricted profiles are planned, not shipped features.
 
