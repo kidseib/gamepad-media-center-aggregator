@@ -67,12 +67,17 @@ jobs:
         run: |
           set -eu
           version="$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|ALTER) "([0-9]+)"\)$/\2/p' CMakeLists.txt | paste -sd. -)"
-          pkg="$(ls build/*.pkg | head -1)"
+          set -- build/*.pkg
+          if [ "$#" -ne 1 ] || ! [ -f "$1" ]; then
+            echo "::error::expected exactly one PS4 package in build/"
+            exit 1
+          fi
+          pkg="$1"
           mkdir -p dist
           # ONE package per build, named after the product and version, plus its checksums.
           # The content id lives inside the package, so the filename is the only thing the
           # old duplicate copy ever added — and two copies made every release ambiguous.
-          mv "$pkg" "dist/PS4flix-PS4-${cmake_ver}.pkg"
+          mv "$pkg" "dist/PS4flix-PS4-${version}.pkg"
           (cd dist && sha256sum *.pkg | tee SHA256SUMS.txt)
           # The minimal pacbrew image may not include the optional file utility.
           ls -lh dist/*.pkg

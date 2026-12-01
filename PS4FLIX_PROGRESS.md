@@ -16,8 +16,8 @@ is **blocked**, and the **exact next action**. Verification words are the ones d
 | Base commit at the start of this session | `01a5d10` — "Fix the multi-source hang: keep the aggregate fan-out alive" |
 | Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
 | Version in `CMakeLists.txt` | `2.2.3` |
-| Remote state | **nothing pushed**: every credential returns 403/401 on write (token scope, not repo permission). Delivery is the patch/ZIP bundle below. |
-| Release channel | `cinema-v*` tags only; **none has been pushed yet** — nothing is published |
+| Recovered baseline | `0760175`, tree `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. All five original commits imported by fast-forward. |
+| Release target | `cinema-v2.2.3`, pending native PS4 and four desktop captures |
 
 ## What this session set out to do
 
@@ -130,7 +130,16 @@ not built.
 
 **Not done, and not claimed:** no CI run, no `.pkg`, no screenshots, no console verification.
 
-## Exact next action
+## Recovery continuation
+
+The bundle and patch SHA-256 fingerprints are
+`91d4140dc29c9ae6e1c0c8cf0dd373239e6ee648d89638d55deaf183244de95a` and
+`4049b019528231700994f0753c631fd86460ed463269bc9e1f22e042caeed254`, respectively.
+GitHub accepted a fast-forward dry run. Package staging now uses its declared version and rejects
+multiple packages. The UI harness checks liveness before cleanup and requires a positive count of
+failed library requests in the hanging scenario.
+
+## Original recovery instructions
 
 0. A maintainer with write scope pushes `cinema-development`; then watch `ui-capture` (all four
    jobs) and `cinema-ps4`.
