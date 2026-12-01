@@ -230,6 +230,14 @@ jobs:
               grep -E "aggregate: grid rendered .*, 1 failed" "$log" >/dev/null || {
                 echo "the stalled source was not reported on the grid: $(grep -F 'aggregate: grid' "$log" || echo none)"
                 exit 1; }
+              # The healthy provider must be visible before the slower merge,
+              # not just reported as successful after the 3 s request limit.
+              preview_ms="$(sed -nE 's/.*home: [1-9][0-9]* provisional row\(s\) in ([0-9]+) ms.*/\1/p' "$log" | head -1)"
+              merge_ms="$(sed -nE 's/.*home: [1-9][0-9]* hub row\(s\) in ([0-9]+) ms.*/\1/p' "$log" | head -1)"
+              [ -n "$preview_ms" ] && [ -n "$merge_ms" ] && [ "$preview_ms" -lt "$merge_ms" ] || {
+                echo "expected visible provisional hubs before the final merge: preview=$preview_ms merge=$merge_ms"
+                exit 1; }
+              echo "Home displayed provisional rows at ${preview_ms} ms, then merged at ${merge_ms} ms"
               # A dead source must not become a dead end: the app must still be
               # alive after the route walked Home -> Movies -> Shows.
               pid=$(cat /tmp/app.pid 2>/dev/null)

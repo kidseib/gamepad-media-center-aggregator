@@ -8,6 +8,9 @@
 #include <view/presenter.hpp>
 #include "utils/load_watchdog.hpp"
 #include <chrono>
+#include <memory>
+
+namespace media { struct Hub; }
 
 class RecylingVideo;
 class LoadingSpinner;
@@ -31,7 +34,11 @@ private:
     /// once; the others are asked one at a time.
     void fillEpisodes(RecylingVideo* row, ResumeDataSource* source);
     void doHubs();
-    void tryRestoreFocus();
+    using HomeRows = std::vector<std::pair<std::string, RecylingVideo*>>;
+    HomeRows showHubs(const std::vector<media::Hub>& hubs);
+    void tryRestoreFocus(RecylingVideo* preferred = nullptr);
+    HomeRows provisionalRows;
+    std::shared_ptr<bool> previewLifetime;
 
     // set when a refresh destroys the focused row (e.g. after closing the
     // player): the first rebuilt row takes the focus back so the user can

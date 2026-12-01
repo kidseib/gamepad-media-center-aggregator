@@ -140,6 +140,12 @@ public:
         return {};
     }
     virtual void getHomeHubs(int count, bool excludeContinueWatching, Then<Container<Hub>> then, OnError error) = 0;
+    // The unified backend can render the first available provider while it merges
+    // the final Home response. Preview and terminal callbacks run on the UI thread.
+    virtual void getHomeHubsProgressive(int count, bool excludeContinueWatching, Then<Container<Hub>>,
+        Then<Container<Hub>> then, OnError error) {
+        getHomeHubs(count, excludeContinueWatching, std::move(then), std::move(error));
+    }
     virtual void getSectionHubs(const std::string& sectionId, int count, Then<Container<Hub>> then, OnError error) = 0;
     virtual void getContinueWatching(int count, Then<Container<Hub>> then, OnError error) = 0;
     virtual void getLibraryGrid(

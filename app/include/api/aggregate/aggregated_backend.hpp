@@ -82,6 +82,8 @@ public:
     std::vector<std::pair<std::string, std::string>> sectionTabs(const std::string& sectionId) override;
     void getHomeHubs(int count, bool excludeContinueWatching, media::Then<media::Container<media::Hub>> then,
         media::OnError error) override;
+    void getHomeHubsProgressive(int count, bool excludeContinueWatching, media::Then<media::Container<media::Hub>> preview,
+        media::Then<media::Container<media::Hub>> then, media::OnError error) override;
     void getSectionHubs(const std::string& sectionId, int count, media::Then<media::Container<media::Hub>> then,
         media::OnError error) override;
     void getContinueWatching(int count, media::Then<media::Container<media::Hub>> then, media::OnError error) override;

@@ -32,6 +32,8 @@ brls::View* HomeTab::create() { return new HomeTab(); }
 /// (X-Plex-Language) — PLEX_MIGRATION.md §2.5.
 void HomeTab::doRequest() {
     ++this->loadGeneration;
+    this->previewLifetime.reset();
+    this->provisionalRows.clear();
     this->watchdog.disarm();
     // drop any previous offline empty overlay -> back to the scrollable list
     if (this->offlineEmpty) {
@@ -141,48 +143,82 @@ void HomeTab::doResume(RecylingVideo* row) {
         });
 }
 
+HomeTab::HomeRows HomeTab::showHubs(const std::vector<media::Hub>& hubs) {
+    HomeRows rows;
+    for (const auto& hub : hubs) {
+        if (hub.items.empty()) continue;
+        // in case the server returns them despite excludeContinueWatching
+        if (hub.hubIdentifier == "home.continue" || hub.hubIdentifier == "home.ondeck") continue;
+
+        // playlist hubs mix audio/photo/video: only video playlists
+        // are playable in pleNx
+        std::vector<plex::Item> items;
+        items.reserve(hub.items.size());
+        for (auto& item : hub.items) {
+            if (item.type == plex::mediaTypePlaylist && item.playlistType != "video") continue;
+            items.push_back(item);
+        }
+        if (items.empty()) continue;
+
+        RecylingVideo* row = new RecylingVideo();
+        row->setTitle(hub.title);
+        float frameHeight = brls::getStyle()["app/card/poster/row"];
+        row->setFrameHeight(frameHeight);
+        // playlists AND music (artist/album/track): SQUARE covers (1:1)
+        // — width = image height of the row (frame - 55 of labels,
+        // video_card.xml metrics); everything else keeps 2:3 posters
+        const std::string& t0 = items.front().type;
+        bool square = t0 == plex::mediaTypePlaylist || t0 == plex::mediaTypeArtist ||
+                      t0 == plex::mediaTypeAlbum || t0 == plex::mediaTypeTrack;
+        row->setItemWidth(square ? frameHeight - 55 : brls::getStyle()["app/card/poster/width"]);
+        row->setSidePadding(brls::getStyle()["main/content_padding_sides"]);
+        // truncated hub (more=1): "+" card to the full page
+        if (hub.more && !hub.key.empty()) {
+            row->setItems(items, hub.title, hub.key);
+        } else {
+            row->setItems(items);
+        }
+        this->boxHome->addView(row);
+        rows.emplace_back(hub.title, row);
+    }
+    return rows;
+}
+
 void HomeTab::doHubs() {
     const auto generation = this->loadGeneration;
+    this->previewLifetime = std::make_shared<bool>(true);
+    std::weak_ptr<bool> preview = this->previewLifetime;
     ASYNC_RETAIN
-    AppConfig::instance().backend().getHomeHubs(20, true,
+    AppConfig::instance().backend().getHomeHubsProgressive(20, true,
+        [this, preview](const media::Container<media::Hub>& r) {
+            if (preview.expired()) return;
+            this->provisionalRows = this->showHubs(r.Items);
+            if (this->provisionalRows.empty()) return;
+            this->spinner->setSpinning(false);
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - this->hubsStart).count();
+            brls::Logger::info("home: {} provisional row(s) in {} ms", this->provisionalRows.size(), ms);
+            this->tryRestoreFocus();
+        },
         [ASYNC_TOKEN, generation](const media::Container<media::Hub>& r) {
             ASYNC_RELEASE
             if (generation != this->loadGeneration) return;
-            for (auto& hub : r.Items) {
-                if (hub.items.empty()) continue;
-                // in case the server returns them despite excludeContinueWatching
-                if (hub.hubIdentifier == "home.continue" || hub.hubIdentifier == "home.ondeck") continue;
-
-                // playlist hubs mix audio/photo/video: only video playlists
-                // are playable in pleNx
-                std::vector<plex::Item> items;
-                items.reserve(hub.items.size());
-                for (auto& item : hub.items) {
-                    if (item.type == plex::mediaTypePlaylist && item.playlistType != "video") continue;
-                    items.push_back(item);
+            this->previewLifetime.reset();
+            const auto rows = this->showHubs(r.Items);
+            RecylingVideo* focusRow = nullptr;
+            for (const auto& [title, row] : this->provisionalRows) {
+                if (hasFocusWithin(row)) {
+                    this->restoreFocus = true;
+                    for (const auto& [finalTitle, finalRow] : rows) {
+                        if (title == finalTitle) {
+                            focusRow = finalRow;
+                            break;
+                        }
+                    }
                 }
-                if (items.empty()) continue;
-
-                RecylingVideo* row = new RecylingVideo();
-                row->setTitle(hub.title);
-                float frameHeight = brls::getStyle()["app/card/poster/row"];
-                row->setFrameHeight(frameHeight);
-                // playlists AND music (artist/album/track): SQUARE covers (1:1)
-                // — width = image height of the row (frame - 55 of labels,
-                // video_card.xml metrics); everything else keeps 2:3 posters
-                const std::string& t0 = items.front().type;
-                bool square = t0 == plex::mediaTypePlaylist || t0 == plex::mediaTypeArtist ||
-                              t0 == plex::mediaTypeAlbum || t0 == plex::mediaTypeTrack;
-                row->setItemWidth(square ? frameHeight - 55 : brls::getStyle()["app/card/poster/width"]);
-                row->setSidePadding(brls::getStyle()["main/content_padding_sides"]);
-                // truncated hub (more=1): "+" card to the full page
-                if (hub.more && !hub.key.empty()) {
-                    row->setItems(items, hub.title, hub.key);
-                } else {
-                    row->setItems(items);
-                }
-                this->boxHome->addView(row);
+                this->boxHome->removeView(row);
             }
+            this->provisionalRows.clear();
             this->watchdog.disarm();
             this->spinner->setSpinning(false);
             const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -193,11 +229,12 @@ void HomeTab::doHubs() {
             ui::LoadStatus::instance().done("Home",
                 std::to_string(r.Items.size()) + " rows · " + ui::secondsSince(this->hubsStart) + " · " +
                     ui::sourceSummary());
-            this->tryRestoreFocus();
+            this->tryRestoreFocus(focusRow);
         },
         [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
             if (generation != this->loadGeneration) return;
+            this->previewLifetime.reset();
             this->watchdog.disarm();
             this->spinner->setSpinning(false);
             const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -242,17 +279,17 @@ void HomeTab::fillEpisodes(RecylingVideo* row, ResumeDataSource* source) {
         });
 }
 
-void HomeTab::tryRestoreFocus() {
+void HomeTab::tryRestoreFocus(RecylingVideo* preferred) {
     if (!this->restoreFocus) return;
     this->restoreFocus = false;
     // deferred one frame: the rows added by this callback are not laid out
     // yet, and giveFocus before the first layout fails silently
     const auto generation = this->loadGeneration;
     ASYNC_RETAIN
-    brls::sync([ASYNC_TOKEN, generation]() {
+    brls::sync([ASYNC_TOKEN, generation, preferred]() {
         ASYNC_RELEASE
         if (generation != this->loadGeneration) return;
-        brls::View* target = this->boxHome->getDefaultFocus();
+        brls::View* target = preferred ? preferred->getDefaultFocus() : this->boxHome->getDefaultFocus();
         if (target) brls::Application::giveFocus(target);
     });
 }

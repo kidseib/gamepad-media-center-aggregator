@@ -177,7 +177,18 @@ checking with Borealis and system libcurl headers. Native and desktop verificati
   Watching is usable. Syntax-checked the two translation units. Fixed the capture fixture's
   repeated pages and replaced its single red pixel with deterministic 2:3 artwork. Locally
   verified end-of-list and image decoding. CI checks the integration.
-- Next: verify the tagged release bytes, inspect the follow-up captures, then implement
-  per-provider progressive Home hubs independent of the final merged response. Track time to
-  first row, successful rows retained during failures, and controller focus stability.
+- Next: verify the tagged release bytes, inspect the follow-up captures, then measure
+  time to first row and controller focus stability in the progressive Home follow-up.
   Physical PS4 acceptance and a controlled JoPlay timing comparison remain open.
+
+## Progressive unified Home
+
+After the 2.2.3 tag, the aggregate backend can send the first eligible provider's Home hubs
+before the terminal fan-out. Home displays the rows without its loading overlay. The final merge
+uses the existing provider order and replaces provisional rows. If focus was in a provisional
+row, Home restores it to the corresponding final row when available. Both deliveries enforce
+the profile policy. Backend lifetime checks also cover browse callbacks queued during a source
+switch. The two changed source files passed syntax checking against the checked-out headers.
+The hanging-source desktop scenario now requires positive provisional rows earlier than the
+terminal merge. Per-library streaming within a single provider and progressive grid paging
+still need design and runtime coverage.

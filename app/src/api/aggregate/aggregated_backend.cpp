@@ -500,6 +500,12 @@ std::vector<std::pair<std::string, std::string>> AggregatedBackend::sectionTabs(
 
 void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
     media::Then<media::Container<media::Hub>> then, media::OnError error) {
+    getHomeHubsProgressive(count, excludeContinueWatching, {}, std::move(then), std::move(error));
+}
+
+void AggregatedBackend::getHomeHubsProgressive(int count, bool excludeContinueWatching,
+    media::Then<media::Container<media::Hub>> preview, media::Then<media::Container<media::Hub>> then,
+    media::OnError error) {
     const size_t n = children.size();
     auto res = std::make_shared<Results<media::Container<media::Hub>>>(n);
     auto live = alive;
@@ -569,22 +575,42 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
     };
     auto fan = makeFanout("Home", (int)n, finish);
     fan->arm(deadlineMs);
+    // Child browsing callbacks are delivered on the UI thread. Build only one
+    // provisional snapshot and leave the terminal merge in its normal order.
+    auto makePreview = [this, preview, fan, sent = std::make_shared<bool>(false), count](
+                           const media::Container<media::Hub>& source)
+                           -> std::optional<media::Container<media::Hub>> {
+        if (!preview || *sent || count <= 0 || fan->hasFired() || fan->remainingCount() < 2 || source.Items.empty())
+            return std::nullopt;
+        auto snapshot = source;
+        applyPolicyToHubs(snapshot.Items);
+        if (snapshot.Items.empty()) return std::nullopt;
+        if (snapshot.Items.size() > static_cast<size_t>(count)) snapshot.Items.resize(count);
+        snapshot.TotalRecordCount = static_cast<long>(snapshot.Items.size());
+        *sent = true;
+        return snapshot;
+    };
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
-        withBinding((int)i, [&, res, slot, i](media::Backend& b) {
-            b.getHomeHubs(count, excludeContinueWatching, [this, res, slot, i](media::Container<media::Hub> c) {
-                media::Container<media::Hub> tagged;
-                for (auto& hub : c.Items) {
-                    encodeHub((int)i, hub);
-                    for (auto& it : hub.items) absolutize((int)i, it);
-                }
-                tagged = std::move(c);
-                res->put(i, std::move(tagged));
-                slot();
-            }, [slot, failed](const std::string&) {
-                ++*failed;
-                slot();
-            });
+        withBinding((int)i, [&](media::Backend& b) {
+            b.getHomeHubs(count, excludeContinueWatching,
+                [this, res, slot, i, live, preview, makePreview](media::Container<media::Hub> c) {
+                    if (!live->load()) {
+                        slot();
+                        return;
+                    }
+                    for (auto& hub : c.Items) {
+                        encodeHub((int)i, hub);
+                        for (auto& it : hub.items) absolutize((int)i, it);
+                    }
+                    auto snapshot = makePreview(c);
+                    res->put(i, std::move(c));
+                    if (snapshot) preview(std::move(*snapshot));
+                    slot();
+                }, [slot, failed](const std::string&) {
+                    ++*failed;
+                    slot();
+                });
         });
     }
 }
@@ -637,7 +663,11 @@ void AggregatedBackend::getContinueWatching(int count, media::Then<media::Contai
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
         withBinding((int)i, [&, res, slot, i](media::Backend& b) {
-            b.getContinueWatching(count, [this, res, slot, i](media::Container<media::Hub> c) {
+            b.getContinueWatching(count, [this, res, slot, i, live](media::Container<media::Hub> c) {
+                if (!live->load()) {
+                    slot();
+                    return;
+                }
                 for (auto& hub : c.Items) {
                     encodeHub((int)i, hub);
                     for (auto& it : hub.items) absolutize((int)i, it);
@@ -741,7 +771,8 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
     auto live = alive;
     auto finish = [this, gridKey, then, live, start, size]() {
         if (!live->load()) return;
-        brls::sync([this, gridKey, then, start, size]() {
+        brls::sync([this, gridKey, then, start, size, live]() {
+            if (!live->load()) return;
             GridCache snap;
             {
                 std::lock_guard<std::mutex> lock(cacheMutex);
@@ -791,8 +822,9 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             continue;
         }
         withBinding(c, [&, slot, t, c, key, from, count, gridKey](media::Backend& b) {
-            b.getLibraryGrid(key, q, from, count, [this, slot, t, c, from, count, gridKey](
+            b.getLibraryGrid(key, q, from, count, [this, slot, t, c, from, count, gridKey, live](
                                                     media::Container<media::Item> cont) {
+                if (!live->load()) { slot(); return; }
                 encodeRows(c, cont.Items);
                 for (auto& it : cont.Items) absolutize(c, it);
                 {
@@ -804,7 +836,8 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
                     cache.totals[t] = cont.TotalRecordCount;
                 }
                 slot();
-            }, [this, slot, gridKey, t, from](const std::string& e) {
+            }, [this, slot, gridKey, t, from, live](const std::string& e) {
+                if (!live->load()) { slot(); return; }
                 {  // a failing source ends its own rows; it must never stall the page
                     std::lock_guard<std::mutex> lock(cacheMutex);
                     auto& cache = grids[gridKey];
