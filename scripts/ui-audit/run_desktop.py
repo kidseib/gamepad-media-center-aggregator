@@ -85,9 +85,18 @@ def launch():
         return
     out = open("/tmp/app-stdout.log", "w")
     err = open("/tmp/app-stderr.log", "w")
-    # -oL: line buffered, so a killed process still leaves its log behind.
-    _proc = subprocess.Popen(["stdbuf", "-oL", "-eL", BINARY], cwd=os.getcwd(),
-                             stdout=out, stderr=err)
+    if os.environ.get("GDB_APP") == "1":
+        # The app died between creating its window and its first frame with no
+        # log line; gdb turns that into a stack instead of another guess. Its
+        # output lands in the same log the job already uploads.
+        cmd = ["gdb", "-batch", "-ex", "set pagination off", "-ex", "run",
+               "-ex", "echo \\n=== backtrace ===\\n", "-ex", "bt",
+               "-ex", "info threads", "-ex", "thread apply all bt",
+               "--args", BINARY]
+    else:
+        # -oL: line buffered, so a killed process still leaves its log behind.
+        cmd = ["stdbuf", "-oL", "-eL", BINARY]
+    _proc = subprocess.Popen(cmd, cwd=os.getcwd(), stdout=out, stderr=err)
     # CI attaches gdb to this pid when a frame comes back unusable
     with open("/tmp/app.pid", "w") as f:
         f.write(str(_proc.pid))
@@ -96,6 +105,8 @@ def launch():
             log(f"window {_wid} after {i}s")
             break
         if _proc.poll() is not None:
+            log(f"app exited with {_proc.returncode}; log follows")
+            print(_tail("/tmp/app-stdout.log", 200), flush=True)
             sys.exit(f"launch: app exited with {_proc.returncode} (see /tmp/app-stderr.log)")
         time.sleep(1)
     else:
@@ -154,6 +165,13 @@ def shot(name, required=True):
     if os.path.exists(path):
         os.remove(path)
     wid = _wid or _find_window()
+    if _proc is not None and _proc.poll() is not None:
+        # A dead app cannot draw; do not spend 30 s per attempt to prove it.
+        log(f"app is gone (exit {_proc.returncode}) before shot {name}")
+        dump()
+        if required:
+            sys.exit(f"shot: app exited before {name}")
+        return
     attempts = [["import", "-window", "root", path]]
     if wid:
         attempts.append(["import", "-window", wid, path])
@@ -163,7 +181,7 @@ def shot(name, required=True):
                      f"ffmpeg -loglevel error -y -f x11grab -video_size 1920x1080 "
                      f"-i $DISPLAY -frames:v 1 {path}"])
     for args in attempts:
-        r = _run(args, timeout=30)
+        r = _run(args, timeout=12)
         if r.returncode == 0 and os.path.exists(path) and _frame_ok(path):
             log(f"shot {name} via {' '.join(args[:3])}")
             print(path, flush=True)
@@ -187,6 +205,8 @@ def dump():
     if _wid:
         chunks.append(_run(["xwininfo", "-id", _wid, "-all"]).stdout)
         chunks.append(_run(["xdotool", "getwindowgeometry", _wid]).stdout)
+    if _proc is not None:
+        chunks.append(f"--- app process: pid {_proc.pid} poll {_proc.poll()} ---\n")
     chunks.append("--- app stdout ---\n" + _tail("/tmp/app-stdout.log"))
     chunks.append("--- app stderr ---\n" + _tail("/tmp/app-stderr.log"))
     chunks.append("--- mock requests ---\n" + _tail("/tmp/mock-jellyfin.log"))
