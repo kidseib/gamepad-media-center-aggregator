@@ -292,7 +292,11 @@ int main(int argc, char* argv[]) {
     }
 
     std::string v = conf.getItem(AppConfig::APP_UPDATE, std::string("NaN"));
-    if (AppVersion::getVersion().compare(v)) AppVersion::checkUpdate();
+    // Automatic update checks are OFF while the PS4flix release channel is unverified:
+    // there is no published `cinema-v*` release to compare against, and the inherited
+    // code would query GitHub on every launch. The call is kept (disabled) so the
+    // updater path is restored by deleting the `false &&` when releases exist.
+    if (false && AppVersion::getVersion().compare(v)) AppVersion::checkUpdate();
 
 #ifdef __PS4__
     // What the last in-app update did (utils/ps4_self_update.hpp): a failure, or a helper that

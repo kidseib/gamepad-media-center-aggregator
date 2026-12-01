@@ -5,6 +5,7 @@
 #pragma once
 
 #include <view/auto_tab_frame.hpp>
+#include "utils/load_watchdog.hpp"
 
 class RecyclingGrid;
 class MediaFilter;
@@ -52,6 +53,8 @@ private:
     std::string itemType;
     size_t pageSize;
     size_t startIndex;
+    /// Ends the loading skeleton if the first page never arrives.
+    ui::LoadWatchdog watchdog;
 
     static std::map<std::string, std::string> customPrefs;
 };

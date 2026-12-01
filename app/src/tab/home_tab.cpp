@@ -71,6 +71,15 @@ void HomeTab::doRequest() {
     this->restoreFocus = hasFocusWithin(this);
     this->spinner->setSpinning(true);
     this->boxHome->clearViews();
+    // The spinner below is only hidden by a backend callback. If that callback is
+    // ever dropped the console shows an endless spinner with no way to tell a
+    // slow library from a frozen app, so the view keeps its own deadline.
+    this->hubsStart = std::chrono::steady_clock::now();
+    this->watchdog.arm(12000, [this]() {
+        this->spinner->setSpinning(false);
+        brls::Logger::warning("home: watchdog fired, hubs never delivered (12s)");
+        brls::Application::notify("Home: no answer from sources after 12 s — showing what arrived");
+    });
 
     // "Continue watching" row — added right away to guarantee its position
     // at the top, filled when the response arrives
@@ -158,11 +167,17 @@ void HomeTab::doHubs() {
                 }
                 this->boxHome->addView(row);
             }
+            this->watchdog.disarm();
             this->spinner->setSpinning(false);
+            brls::Logger::info("home: {} hub row(s) in {} ms", r.Items.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - this->hubsStart)
+                    .count());
             this->tryRestoreFocus();
         },
         [ASYNC_TOKEN](const std::string& ex) {
             ASYNC_RELEASE
+            this->watchdog.disarm();
             this->spinner->setSpinning(false);
             auto dialog = new brls::Dialog(ex);
             dialog->addButton("hints/retry"_i18n, [this]() { brls::sync([this]() { this->doRequest(); }); });

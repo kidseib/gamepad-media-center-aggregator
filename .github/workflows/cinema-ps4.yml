@@ -69,10 +69,10 @@ jobs:
           version="$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|ALTER) "([0-9]+)"\)$/\2/p' CMakeLists.txt | paste -sd. -)"
           pkg="$(ls build/*.pkg | head -1)"
           mkdir -p dist
-          # Keep the toolchain's content-id filename (installers care about the id inside, not the
-          # name) AND a human-readable copy, so a release page is unambiguous.
-          cp "$pkg" dist/
-          cp "$pkg" "dist/GMCA-Cinema-PS4-${version}.pkg"
+          # ONE package per build, named after the product and version, plus its checksums.
+          # The content id lives inside the package, so the filename is the only thing the
+          # old duplicate copy ever added — and two copies made every release ambiguous.
+          mv "$pkg" "dist/PS4flix-PS4-${version}.pkg"
           (cd dist && sha256sum *.pkg | tee SHA256SUMS.txt)
           # The minimal pacbrew image may not include the optional file utility.
           ls -lh dist/*.pkg
@@ -124,7 +124,7 @@ jobs:
             echo
             echo "## Install (PS4, GoldHEN)"
             echo
-            echo "1. Download the \`.pkg\` below (any of the two names: same file) and verify it against \`SHA256SUMS.txt\`."
+            echo "1. Download \`PS4flix-PS4-${version}.pkg\` and verify it against \`SHA256SUMS.txt\`."
             echo "2. Copy it to the root of a USB drive (exFAT or FAT32), plug it into the PS4."
             echo "3. Settings › Debug Settings › Game › Package Installer, pick the file."
             echo

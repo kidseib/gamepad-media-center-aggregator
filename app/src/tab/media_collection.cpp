@@ -359,6 +359,16 @@ void MediaCollection::doRequest() {
         q.kind = media::MediaKind::Artist;
     // photo / collection: no type= filter
 
+    // First page only: a grid that never receives page 0 shows skeleton cells
+    // forever, which is the console's "Movies never loads". End it with a real
+    // error the user can act on instead of spinning silently.
+    if (this->startIndex == 0) {
+        this->watchdog.arm(15000, [this]() {
+            brls::Logger::warning("MediaCollection {}: no page 0 after 15s", this->itemId);
+            this->recycler->setError("Timed out: the source did not answer (15 s)");
+            brls::Application::notify("Library: no answer from the source after 15 s");
+        });
+    }
     ASYNC_RETAIN
     // the offset we asked for: the response's StartIndex is unreliable on
     // Jellyfin/Emby — it is omitted from an empty past-the-end page (33-byte
@@ -367,6 +377,7 @@ void MediaCollection::doRequest() {
     size_t reqStart = this->startIndex;
     auto onItems = [ASYNC_TOKEN, reqStart](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            this->watchdog.disarm();
             this->startIndex = reqStart + this->pageSize;
             // Only the FIRST page being empty means the library is empty. The
             // recycler pre-fetches the next page; that past-the-end page returns
@@ -407,6 +418,7 @@ void MediaCollection::doRequest() {
     };
     auto onError = [ASYNC_TOKEN, reqStart](const std::string& ex) {
         ASYNC_RELEASE
+        this->watchdog.disarm();
         if (reqStart > 0) {
             brls::Application::notify(ex);
         } else {
@@ -441,6 +453,11 @@ public:
     }
 
     void doRequest() {
+        if (this->start == 0) {
+            this->watchdog.arm(15000, [this]() {
+                this->setError("Timed out: the catalog did not answer (15 s)");
+            });
+        }
         ASYNC_RETAIN
         size_t reqStart = this->start;
         media::GridQuery q;
@@ -451,6 +468,7 @@ public:
         AppConfig::instance().backend().getLibraryGrid(this->catalogKey, q, this->start, this->pageSize,
             [ASYNC_TOKEN, reqStart](const media::Container<media::Item>& r) {
                 ASYNC_RELEASE
+                this->watchdog.disarm();
                 this->start = reqStart + this->pageSize;
                 if (r.TotalRecordCount == 0 && reqStart == 0) {
                     this->setEmpty();
@@ -473,6 +491,7 @@ private:
     std::string itemType;
     size_t start = 0;
     size_t pageSize = 60;
+    ui::LoadWatchdog watchdog;
 };
 
 StremioCatalogs::StremioCatalogs(const std::string& sectionKey, const std::string& sectionType)

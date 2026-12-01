@@ -548,12 +548,11 @@ void SettingTab::onCreate() {
         MPVCore::instance().restart();
     });
 
-    btnReleaseChecker->title->setText(
-        fmt::format("{} ({}: {})", "main/setting/others/release"_i18n, "hints/current"_i18n, AppVersion::getVersion()));
-    btnReleaseChecker->registerClickAction([](...) -> bool {
-        AppVersion::checkUpdate(0, true);
-        return true;
-    });
+    // Release channel not verified: no `cinema-v*` release has ever been published,
+    // so a "Check for updates" that always answers "up to date" (or, worse, compares
+    // against an upstream GMCA tag) is misleading. Hidden, not deleted: the updater
+    // and AppVersion::checkUpdate stay compiled for when the channel exists.
+    btnReleaseChecker->setVisibility(brls::Visibility::GONE);
 
     btnChangelog->registerClickAction([](...) -> bool {
         brls::Application::pushActivity(new Changelog());

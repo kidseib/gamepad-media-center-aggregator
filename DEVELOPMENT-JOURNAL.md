@@ -167,3 +167,50 @@ an original mark rather than a copy). Those are layout work that needs a runnabl
 - This is **CI-built and packaged**. It is not published, not installed and not console-verified.
   The two fixes above are syntax-checked + the L0 suite is green; whether they end the hardware hang
   can only be answered by the next console run, and the on-screen timeout line is what to report.
+
+## 2026-12-01 — 2.2.1: stop trusting the callback
+
+### What the hardware says, and what it costs the earlier diagnosis
+
+2.2.0 still hangs on Home, Movies and Shows. That is the third backend-side theory to fail
+(2.1.0 honest totals, 2.2.0 quadratic paging + section resolution). I am no longer willing to call
+aggregation "the cause": three fixes aimed at the same place and the symptom survived.
+
+### What was ruled out this iteration (by reading, not by running)
+
+- **`brls::sync` cannot deadlock on the UI thread**: `Threading::sync` only appends to a queue under a
+  mutex (`library/borealis/library/lib/core/thread.cpp`); it never waits.
+- **The aggregated fan-out is armed**: the constructor default is `deadlineMs = 8000`, so every
+  aggregated verb has a timer even though a branch push may never have exercised it on hardware.
+- Therefore an endless spinner in Home is *not* explainable by the aggregated deadline; it means the
+  callback that hides the spinner never ran. That can be a child backend that never answers, an
+  `ASYNC_TOKEN` guard invalidated by a detached view, a request lost in the pool, or a UI state that
+  shows the spinner and then re-enters `doRequest`. I could not distinguish these without a console.
+
+### What changed
+
+- `app/include/utils/load_watchdog.hpp` (new): one-shot `brls::delay` deadline owned by the view.
+  Armed when a load starts, disarmed by the normal callback, fires on the UI thread otherwise.
+- `home_tab.cpp`: Home arms 12 s, disarms in success **and** error, hides the spinner on stall and
+  reports `Home: no answer from sources after 12 s — showing what arrived`; logs hub count + duration.
+- `media_collection.cpp`: the library grid and the Stremio catalog grid arm 15 s and, on stall, call
+  `setError("Timed out: …")` — a grid can no longer show skeleton cells forever.
+- `setting_tab.cpp` + `main.cpp`: update check hidden, automatic check disabled, code retained.
+- `CMakeLists.txt` 2.2.1; workflow emits one `PS4flix-PS4-<version>.pkg`.
+
+### Honest limits of this change
+
+- It guarantees the *UI* terminates; it does not by itself make the backend answer. If the hang was a
+  deadlock inside a provider backend, the user now sees an error instead of a spinner, which is the
+  evidence needed to fix the real thing.
+- Diagnostics are a toast + log line, **not** the persistent on-screen panel the mission asks for.
+  A persistent panel needs a styled view, and I still have no way to render one here.
+- No UI redesign work this iteration: hero, carousels, top navigation, badges, source management and
+  category/focus fixes remain open (they need a runnable UI, see the capture-path plan).
+
+### Verification
+
+- `home_tab.cpp`, `media_collection.cpp`, `aggregated_backend.cpp`: `g++ -fsyntax-only` against real
+  borealis headers.
+- L0: all 44 tests pass.
+- CI + package: see the "Evidence" section below once the run completes.

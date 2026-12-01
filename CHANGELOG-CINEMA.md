@@ -13,6 +13,33 @@ job was skipped, and the repository has no GitHub release. Those packages exist 
 artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
 with its package and checksums.
 
+## [2.2.1] - 2026-12-01 (CI-built, not published)
+
+### Loaders can no longer load forever
+
+2.2.0 still hung on hardware. Three backend-side theories have now failed, so this build stops
+relying on the backend always calling back:
+
+- **The view owns a deadline.** `utils/load_watchdog.hpp` is a one-shot UI-thread timer owned by
+  Home and by every library/catalog grid. If the success/error callback is dropped for any reason,
+  the load *ends*: Home hides its spinner and shows what arrived, a grid shows a real error instead
+  of skeleton cells, and both report the stage (`Home: no answer from sources after 12 s`). It is
+  cancelled by the normal callback, so a slow-but-working source still completes normally.
+- **Durations are logged** (`home: N hub row(s) in X ms`), so a console log or the next on-screen
+  report can separate "slow" from "never".
+
+### Updater hidden while the channel is unverified
+
+There is still no published `cinema-v*` release, so "Check for updates" could only mislead (its
+fallback path compares against upstream GMCA tags). The settings row is hidden and the automatic
+per-launch check is disabled in `main.cpp`; `AppVersion::checkUpdate` and the PS4 update helper stay
+compiled so the feature is restored by removing one guard when releases exist.
+
+### One package per build
+
+The workflow now produces **`PS4flix-PS4-<version>.pkg`** plus `SHA256SUMS.txt` and no longer ships a
+second copy under the toolchain's content-id name.
+
 ## [2.2.0] - 2026-12-01 (CI-built, not published)
 
 ### PS4flix identity

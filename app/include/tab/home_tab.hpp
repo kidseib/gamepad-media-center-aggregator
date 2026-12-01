@@ -6,6 +6,8 @@
 
 #include <view/auto_tab_frame.hpp>
 #include <view/presenter.hpp>
+#include "utils/load_watchdog.hpp"
+#include <chrono>
 
 class RecylingVideo;
 class LoadingSpinner;
@@ -37,6 +39,9 @@ private:
     bool restoreFocus = false;
 
     LoadingSpinner* spinner = nullptr;  // centered overlay while hubs load
+    /// Ends the spinner if the hub callbacks never arrive (see load_watchdog.hpp).
+    ui::LoadWatchdog watchdog;
+    std::chrono::steady_clock::time_point hubsStart;
     // offline empty state: added to the tab root (definite height) with the
     // scroll hidden, so it centers — a grow child of the scroll content would
     // be measured with an indefinite height and stay top-aligned
