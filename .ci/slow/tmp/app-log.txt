@@ -1,0 +1,24 @@
+10:13:50.186[0;34m[INFO][0m Load config from: /home/runner/.config/GMCACinema/config.json
+10:13:50.186[0;34m[INFO][0m init Linux v2.2.2-e49c567 device PS4flix capture from /home/runner/.config/GMCACinema/config.json
+10:13:50.186[0;31m[ERROR][0m Failed to find an inhibitor service
+10:13:50.470[0;34m[INFO][0m Auto detect app locale: en-US
+10:13:50.470[0;34m[INFO][0m Using platform GLFW
+10:13:51.865[0;34m[INFO][0m glfw: GL Vendor: Mesa
+10:13:51.865[0;34m[INFO][0m glfw: GL Renderer: llvmpipe (LLVM 21.1.8, 256 bits)
+10:13:51.865[0;34m[INFO][0m glfw: GL Version: 3.3 (Core Profile) Mesa 26.0.8-1ubuntu0.3
+10:13:51.865[0;34m[INFO][0m glfw: GLFW Version: 3.6.0
+10:13:52.007[0;33m[WARNING][0m Cannot find custom gamepad db, (Searched at: /home/runner/.config/GMCACinema/gamecontrollerdb.txt)
+10:13:52.007[0;33m[WARNING][0m Cannot find custom font, (Searched at: /home/runner/.config/GMCACinema/font.ttf)
+10:13:52.007[0;34m[INFO][0m Trying to use internal font: ./resources/font/switch_font.ttf
+10:13:52.617[0;34m[INFO][0m Window position changed to 320x180
+10:13:55.481[0;34m[INFO][0m MPV audio language: en,eng
+10:13:55.481[0;34m[INFO][0m set memory cache: 10MB
+10:13:55.481[0;34m[INFO][0m MPV hardware decode: auto-safe
+10:13:55.489[0;31m[ERROR][0m GLFW 65550: Wayland: Platform not initialized
+10:13:55.491[0;34m[INFO][0m version: mpv v0.41.0 ffmpeg 8.0.1-3ubuntu2
+10:13:55.498[0;31m[ERROR][0m [INSET] 0 -> 108 (frame=true footerVis=true thisY=0 saH=720 footerY=612)
+10:13:55.807[0;33m[WARNING][0m libmpv_render: Suspected software renderer or indirect context.
+10:13:58.980[0;33m[WARNING][0m home continueWatching: Timeout was reached
+10:14:04.987[0;33m[WARNING][0m MainTabFrame: sections Timeout was reached
+10:14:22.971[0;31m[ERROR][0m [INSET] 0 -> 108 (frame=true footerVis=true thisY=0 saH=720 footerY=612)
+10:14:41.264[0;31m[ERROR][0m [INSET] 0 -> 108 (frame=true footerVis=true thisY=0 saH=720 footerY=612)

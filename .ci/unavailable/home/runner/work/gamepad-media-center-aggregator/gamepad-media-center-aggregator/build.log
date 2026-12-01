@@ -1,0 +1,457 @@
+[0/2] Re-checking globbed directories...
+[1/267] Generating viewporter-client-protocol.h
+[2/267] Generating wayland-client-protocol-code.h
+[3/267] Generating viewporter-client-protocol-code.h
+[4/267] Generating wayland-client-protocol.h
+[5/267] Generating xdg-shell-client-protocol-code.h
+[6/267] Generating xdg-shell-client-protocol.h
+[7/267] Generating idle-inhibit-unstable-v1-client-protocol.h
+[8/267] Generating idle-inhibit-unstable-v1-client-protocol-code.h
+[9/267] Generating pointer-constraints-unstable-v1-client-protocol.h
+[10/267] Generating pointer-constraints-unstable-v1-client-protocol-code.h
+[11/267] Generating relative-pointer-unstable-v1-client-protocol.h
+[12/267] Generating relative-pointer-unstable-v1-client-protocol-code.h
+[13/267] Generating fractional-scale-v1-client-protocol.h
+[14/267] Generating xdg-activation-v1-client-protocol.h
+[15/267] Generating fractional-scale-v1-client-protocol-code.h
+[16/267] Generating xdg-activation-v1-client-protocol-code.h
+[17/267] Generating xdg-decoration-unstable-v1-client-protocol.h
+[18/267] Generating xdg-decoration-unstable-v1-client-protocol-code.h
+[19/267] Generating text-input-unstable-v1-client-protocol-code.h
+[20/267] Generating text-input-unstable-v1-client-protocol.h
+[21/267] Generating text-input-unstable-v3-client-protocol.h
+[22/267] Generating text-input-unstable-v3-client-protocol-code.h
+[23/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/Utils.cpp.o
+[24/267] Building CXX object library/borealis/library/lib/extern/fmt/CMakeFiles/fmt.dir/src/os.cc.o
+[25/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGEnums.cpp.o
+[26/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGConfig.cpp.o
+[27/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGLayout.cpp.o
+[28/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGNodePrint.cpp.o
+[29/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGStyle.cpp.o
+[30/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGValue.cpp.o
+[31/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/YGNode.cpp.o
+[32/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/event/event.cpp.o
+[33/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/log.cpp.o
+[34/267] Building CXX object library/borealis/library/CMakeFiles/tinyxml2.dir/lib/extern/tinyxml2/tinyxml2.cpp.o
+[35/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/context.c.o
+[36/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/init.c.o
+[37/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/monitor.c.o
+[38/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/platform.c.o
+[39/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/input.c.o
+[40/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/vulkan.c.o
+[41/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/window.c.o
+[42/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/egl_context.c.o
+[43/267] Building CXX object library/borealis/library/lib/extern/yoga/yoga/CMakeFiles/yogacore.dir/Yoga.cpp.o
+[44/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/osmesa_context.c.o
+[45/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/null_init.c.o
+[46/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/null_monitor.c.o
+[47/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/null_joystick.c.o
+[48/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_module.c.o
+[49/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_time.c.o
+[50/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/null_window.c.o
+[51/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_thread.c.o
+[52/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/x11_monitor.c.o
+[53/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/xkb_unicode.c.o
+[54/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/glx_context.c.o
+[55/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/x11_init.c.o
+[56/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/wl_monitor.c.o
+[57/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/wl_init.c.o
+[58/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/x11_window.c.o
+[59/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_poll.c.o
+[60/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/linux_joystick.c.o
+[61/267] Building CXX object library/borealis/library/lib/extern/fmt/CMakeFiles/fmt.dir/src/format.cc.o
+[62/267] Building C object _deps/glfw-build/src/CMakeFiles/glfw.dir/wl_window.c.o
+[63/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/element.cpp.o
+[64/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/property.cpp.o
+[65/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/lunasvg.cpp.o
+[66/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/canvas.cpp.o
+[67/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/clippathelement.cpp.o
+[68/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/defselement.cpp.o
+[69/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/gelement.cpp.o
+[70/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/layoutcontext.cpp.o
+[71/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/graphicselement.cpp.o
+[72/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/maskelement.cpp.o
+[73/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/geometryelement.cpp.o
+[74/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/markerelement.cpp.o
+[75/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/stopelement.cpp.o
+[76/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/styledelement.cpp.o
+[77/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/styleelement.cpp.o
+[78/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/paintelement.cpp.o
+[79/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/svgelement.cpp.o
+[80/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg.c.o
+[81/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/symbolelement.cpp.o
+[82/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-paint.c.o
+[83/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/parser.cpp.o
+[84/267] Building CXX object library/lunasvg/CMakeFiles/lunasvg.dir/source/useelement.cpp.o
+[85/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-geometry.c.o
+[86/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-dash.c.o
+[87/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-rle.c.o
+[88/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-ft-raster.c.o
+[89/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-ft-math.c.o
+[90/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-blend.c.o
+[91/267] Building C object library/lunasvg/CMakeFiles/lunasvg.dir/3rdparty/plutovg/plutovg-ft-stroker.c.o
+[92/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/glfw/glfw_input.cpp.o
+[93/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/glfw/glfw_ime.cpp.o
+[94/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/glfw/glfw_platform.cpp.o
+[95/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/glfw/glfw_video.cpp.o
+[96/267] Building C object library/borealis/library/CMakeFiles/borealis.dir/lib/extern/nanovg/nanovg.c.o
+In file included from /home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/extern/nanovg/nanovg.c:30:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/include/borealis/extern/nanovg/stb_image.h: In function ‘stbi__parse_png_file’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/include/borealis/extern/nanovg/stb_image.h:5164:56: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+ 5164 |                   for (k = 0; k < s->img_n; ++k) tc[k] = (stbi_uc)(stbi__get16be(s) & 255) * stbi__depth_scale_table[z->depth]; // non 8-bit images will be larger
+      |                                                  ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/include/borealis/extern/nanovg/stb_image.h:5080:25: note: at offset 3 into destination object ‘tc’ of size 3
+ 5080 |    stbi_uc has_trans=0, tc[3]={0};
+      |                         ^~
+[97/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/desktop/desktop_font.cpp.o
+[98/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/desktop/desktop_winrt.cpp.o
+[99/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/desktop/desktop_ime.cpp.o
+[100/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/activity.cpp.o
+[101/267] Linking CXX static library library/borealis/library/libtinyxml2.a
+[102/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/desktop/steam_deck.cpp.o
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/steam_deck.cpp: In function ‘void brls::runSteamDeckCommand(const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/steam_deck.cpp:39:14: warning: ignoring return value of ‘ssize_t write(int, const void*, size_t)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+   39 |         write(fd, cmd.c_str(), cmd.size());
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/steam_deck.cpp: In function ‘float brls::getSteamDeckBrightness()’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/steam_deck.cpp:82:13: warning: ignoring return value of ‘ssize_t read(int, void*, size_t)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+   82 |         read(fd, brightness, sizeof(brightness));
+      |         ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/steam_deck.cpp: In function ‘void brls::setSteamDeckBrightness(float)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/steam_deck.cpp:99:14: warning: ignoring return value of ‘ssize_t write(int, const void*, size_t)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+   99 |         write(fd, brightness.c_str(), brightness.size());
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[103/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/platforms/desktop/desktop_platform.cpp.o
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/desktop_platform.cpp: In member function ‘virtual void brls::DesktopPlatform::openBrowser(std::string)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/library/borealis/library/lib/platforms/desktop/desktop_platform.cpp:1016:15: warning: ignoring return value of ‘int system(const char*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 1016 |         system(cmd.c_str());
+      |         ~~~~~~^~~~~~~~~~~~~
+[104/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/bind.cpp.o
+[105/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/animation.cpp.o
+[106/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/geometry.cpp.o
+[107/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/gesture.cpp.o
+[108/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/box.cpp.o
+[109/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/font.cpp.o
+[110/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/logger.cpp.o
+[111/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/input.cpp.o
+[112/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/platform.cpp.o
+[113/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/application.cpp.o
+[114/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/task.cpp.o
+[115/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/theme.cpp.o
+[116/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/notification_manager.cpp.o
+[117/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/time.cpp.o
+[118/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/timer.cpp.o
+[119/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/style.cpp.o
+[120/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/i18n.cpp.o
+[121/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/touch/scroll_gesture.cpp.o
+[122/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/touch/pan_gesture.cpp.o
+[123/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/thread.cpp.o
+[124/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/touch/tap_gesture.cpp.o
+[125/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/bottom_bar.cpp.o
+[126/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/util.cpp.o
+[127/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/button.cpp.o
+[128/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/applet_frame.cpp.o
+[129/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/cells/cell_bool.cpp.o
+[130/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/cells/cell_detail.cpp.o
+[131/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/cells/cell_input.cpp.o
+[132/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/cells/cell_radio.cpp.o
+[133/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/cells/cell_selector.cpp.o
+[134/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/cells/cell_slider.cpp.o
+[135/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/dialog.cpp.o
+[136/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/core/view.cpp.o
+[137/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/debug_layer.cpp.o
+[138/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/dropdown.cpp.o
+[139/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/header.cpp.o
+[140/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/edit_text_dialog.cpp.o
+[141/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/h_scrolling_frame.cpp.o
+[142/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/hint.cpp.o
+[143/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/progress_spinner.cpp.o
+[144/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/rectangle.cpp.o
+[145/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/label.cpp.o
+[146/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/sidebar.cpp.o
+[147/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/image.cpp.o
+[148/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/slider.cpp.o
+[149/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/scrolling_frame.cpp.o
+[150/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/tab_frame.cpp.o
+[151/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/recycler.cpp.o
+[152/267] Building C object library/borealis/library/CMakeFiles/borealis.dir/lib/extern/glad/glad.c.o
+[153/267] Building C object library/borealis/library/CMakeFiles/borealis.dir/lib/extern/libretro-common/compat/compat_strl.c.o
+[154/267] Building C object library/borealis/library/CMakeFiles/borealis.dir/lib/extern/libretro-common/encodings/encoding_utf.c.o
+[155/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/widgets/account.cpp.o
+[156/267] Building C object library/borealis/library/CMakeFiles/borealis.dir/lib/extern/libretro-common/features/features_cpu.c.o
+[157/267] Linking CXX static library library/borealis/library/lib/extern/yoga/yoga/libyogacore.a
+[158/267] Linking CXX static library library/borealis/library/lib/extern/fmt/libfmt.a
+[159/267] Linking C static library _deps/glfw-build/src/libglfw3.a
+[160/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/changelog_activity.cpp.o
+[161/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/widgets/battery.cpp.o
+[162/267] Building CXX object library/borealis/library/CMakeFiles/borealis.dir/lib/views/widgets/wireless.cpp.o
+[163/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/hint_activity.cpp.o
+[164/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/gallery_activity.cpp.o
+[165/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/loading_activity.cpp.o
+[166/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/loading_overlay.cpp.o
+[167/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/server_list.cpp.o
+[168/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/main_activity.cpp.o
+[169/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/http.cpp.o
+[170/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/activity/player_view.cpp.o
+[171/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/media/langs.cpp.o
+[172/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/jellyfin/auth.cpp.o
+[173/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/aggregate/aggregated_backend.cpp.o
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/aggregate/aggregated_backend.cpp: In constructor ‘aggregate::AggregatedBackend::Fanout::Fanout(int, std::function<void()>)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/aggregate/aggregated_backend.cpp:94:9: warning: ‘aggregate::AggregatedBackend::Fanout::total’ will be initialized after [-Wreorder]
+   94 |     int total = 0;
+      |         ^~~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/aggregate/aggregated_backend.cpp:92:27: warning:   ‘std::function<void()> aggregate::AggregatedBackend::Fanout::done’ [-Wreorder]
+   92 |     std::function<void()> done;
+      |                           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/aggregate/aggregated_backend.cpp:97:5: warning:   when initialized here [-Wreorder]
+   97 |     Fanout(int n, std::function<void()> d) : remaining(n), total(n), done(std::move(d)) {}
+      |     ^~~~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/aggregate/aggregated_backend.cpp: At global scope:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/aggregate/aggregated_backend.cpp:47:13: warning: ‘std::string aggregate::{anonymous}::trimPrefix(const std::string&)’ defined but not used [-Wunused-function]
+   47 | std::string trimPrefix(const std::string& s) { return s.size() > 1 && s.back() == '/' ? s.substr(0, s.size() - 1) : s; }
+      |             ^~~~~~~~~~
+[174/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/jellyfin/backend.cpp.o
+[175/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/plex_auth.cpp.o
+[176/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/stremio/addons.cpp.o
+[177/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/plex/backend.cpp.o
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::listSections(media::Then<media::Container<media::Section> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:48:11: warning: unused variable ‘conf’ [-Wunused-variable]
+   48 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getHomeHubs(int, bool, media::Then<media::Container<media::Hub> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:54:11: warning: unused variable ‘conf’ [-Wunused-variable]
+   54 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getSectionHubs(const std::string&, int, media::Then<media::Container<media::Hub> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:62:11: warning: unused variable ‘conf’ [-Wunused-variable]
+   62 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getContinueWatching(int, media::Then<media::Container<media::Hub> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:68:11: warning: unused variable ‘conf’ [-Wunused-variable]
+   68 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getLibraryGrid(const std::string&, const media::GridQuery&, size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:75:11: warning: unused variable ‘conf’ [-Wunused-variable]
+   75 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getCollectionChildren(const std::string&, size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:101:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  101 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getHubPage(const std::string&, size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:110:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  110 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getItemDetail(const std::string&, bool, media::Then<media::Item>, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:121:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  121 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getChildren(const std::string&, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:143:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  143 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual std::optional<media::Item> plex::PlexBackend::getItemDetailSync(const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:148:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  148 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual std::vector<media::Item> plex::PlexBackend::getChildrenSync(const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:156:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  156 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getArtistTracks(const std::string&, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:165:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  165 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getAllEpisodes(const std::string&, bool, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:171:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  171 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getNextUp(const std::string&, std::function<void(media::Item, bool)>, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:182:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  182 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getExtras(const std::string&, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:220:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  220 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getRelated(const std::string&, int, media::Then<media::Container<media::Hub> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:226:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  226 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getPersonMedia(const std::string&, int, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:233:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  233 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::search(const std::string&, media::MediaKind, int, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:240:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  240 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getRecentlyAdded(size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:258:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  258 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getGenres(const std::string&, media::MediaKind, media::Then<media::Container<media::Section> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:267:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  267 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getCollections(const std::string&, size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:278:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  278 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getPlaylists(size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:287:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  287 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::getPlaylistItems(const std::string&, size_t, size_t, media::Then<media::Container<media::Item> >, media::OnError)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:300:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  300 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::markWatched(const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:310:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  310 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::markUnwatched(const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:315:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  315 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘media::PlaybackSource plex::PlexBackend::directSource(const media::Media&, int64_t, bool) const’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:322:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  322 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual std::string plex::PlexBackend::subtitleSidecarUrl(const std::string&) const’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:491:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  491 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual void plex::PlexBackend::reportProgress(const std::string&, media::PlayState, int64_t, int64_t, const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:497:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  497 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual std::string plex::PlexBackend::imageUrl(const std::string&, int, int) const’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:528:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  528 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual std::string plex::PlexBackend::imageUrlExternal(const std::string&, int, int) const’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:547:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  547 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp: In member function ‘virtual std::string plex::PlexBackend::downloadUrl(const std::string&) const’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/plex/backend.cpp:560:11: warning: unused variable ‘conf’ [-Wunused-variable]
+  560 |     auto& conf = AppConfig::instance();
+      |           ^~~~
+[178/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/stremio/auth.cpp.o
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/stremio/auth.cpp: In function ‘std::string stremio::nowIso()’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/stremio/auth.cpp:106:72: warning: ‘Z’ directive output may be truncated writing 1 byte into a region of size between 0 and 17 [-Wformat-truncation=]
+  106 |     std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", tm.tm_year + 1900, tm.tm_mon + 1,
+      |                                                                        ^
+In file included from /usr/include/stdio.h:974,
+                 from /usr/include/c++/15/cstdio:47,
+                 from /usr/include/c++/15/ext/string_conversions.h:47,
+                 from /usr/include/c++/15/bits/basic_string.h:4442,
+                 from /usr/include/c++/15/string:56,
+                 from /home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/include/api/stremio/auth.hpp:16,
+                 from /home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/stremio/auth.cpp:13:
+In function ‘int snprintf(char*, size_t, const char*, ...)’,
+    inlined from ‘std::string stremio::nowIso()’ at /home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/api/stremio/auth.cpp:106:18:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:68:35: note: ‘__builtin___snprintf_chk’ output between 25 and 78 bytes into a destination of size 40
+   68 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   69 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   70 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+[179/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/client/avio.cpp.o
+[180/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/client/apache.cpp.o
+[181/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/client/client.cpp.o
+[182/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/client/local.cpp.o
+[183/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/client/webdav.cpp.o
+[184/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/main.cpp.o
+[185/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/download_tab.cpp.o
+[186/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/home_tab.cpp.o
+[187/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/hub_view.cpp.o
+[188/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/jellyfin_add.cpp.o
+[189/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/api/stremio/backend.cpp.o
+[190/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/media_music.cpp.o
+[191/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/media_collection.cpp.o
+[192/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/media_person.cpp.o
+[193/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/media_movie.cpp.o
+[194/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/offline_collection.cpp.o
+[195/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/playlist_view.cpp.o
+[196/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/playlists_tab.cpp.o
+[197/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/media_series.cpp.o
+[198/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/plex_add.cpp.o
+[199/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/remote_add.cpp.o
+[200/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/remote_tab.cpp.o
+[201/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/search_result.cpp.o
+[202/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/remote_view.cpp.o
+[203/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/server_type_choose.cpp.o
+[204/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/search_tab.cpp.o
+[205/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/stremio_add.cpp.o
+[206/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/setting_tab.cpp.o
+[207/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/suggest_movie.cpp.o
+[208/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/dialog.cpp.o
+[209/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/suggest_show.cpp.o
+[210/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/genre_image.cpp.o
+[211/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/gesture.cpp.o
+[212/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/tab/watchlist_tab.cpp.o
+[213/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/image.cpp.o
+[214/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/config.cpp.o
+[215/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/download.cpp.o
+[216/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/keybind.cpp.o
+[217/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/image_cache.cpp.o
+[218/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/overclock.cpp.o
+[219/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/ps4_escape.cpp.o
+[220/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/ps4_self_update.cpp.o
+[221/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/ps4_system.cpp.o
+[222/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/offline_ui.cpp.o
+[223/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/theme_palette.cpp.o
+[224/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/ums.cpp.o
+[225/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/misc.cpp.o
+[226/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/vita_install.cpp.o
+[227/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/thread.cpp.o
+[228/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/audio_player.cpp.o
+[229/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/version.cpp.o
+[230/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/auto_tab_frame.cpp.o
+[231/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/utils/offline_library.cpp.o
+[232/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/button_close.cpp.o
+[233/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/disclosure_cell.cpp.o
+[234/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/custom_button.cpp.o
+[235/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/connection_switcher.cpp.o
+[236/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/icon_button.cpp.o
+[237/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/context_menu.cpp.o
+[238/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/gallery_view.cpp.o
+[239/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/h_recycling.cpp.o
+[240/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/long_press_gesture.cpp.o
+[241/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/load_status_bar.cpp.o
+[242/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/media_filter.cpp.o
+[243/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/library_manager.cpp.o
+[244/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/music_mini_bar.cpp.o
+[245/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/mpv_core.cpp.o
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/view/mpv_core.cpp: In member function ‘void MPVCore::setUrl(const std::string&, const std::string&, const std::string&, uint64_t)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/view/mpv_core.cpp:1138:9: warning: variable ‘submitRc’ set but not used [-Wunused-but-set-variable]
+ 1138 |     int submitRc;
+      |         ^~~~~~~~
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/view/mpv_core.cpp: In member function ‘void MPVCore::addSubtitle(const std::string&, const char*, const std::string&)’:
+/home/runner/work/gamepad-media-center-aggregator/gamepad-media-center-aggregator/app/src/view/mpv_core.cpp:1159:15: warning: unused variable ‘rc’ [-Wunused-variable]
+ 1159 |     const int rc = mpv_command_async(this->mpv, userdata, cmd);
+      |               ^~
+[246/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/people_source.cpp.o
+[247/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/presenter.cpp.o
+[248/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/music_now_playing.cpp.o
+[249/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/recycling_grid.cpp.o
+[250/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/player_setting.cpp.o
+[251/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/remote_filter.cpp.o
+[252/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/selector_cell.cpp.o
+[253/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/search_list.cpp.o
+[254/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/resume_source.cpp.o
+[255/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/svg_image.cpp.o
+[256/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/torrent_loading.cpp.o
+[257/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/recyling_video.cpp.o
+[258/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/text_box.cpp.o
+[259/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/video_progress_slider.cpp.o
+[260/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/video_card.cpp.o
+[261/267] Linking CXX static library lib/liblunasvg.a
+[262/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/video_profile.cpp.o
+[263/267] Linking CXX static library library/borealis/library/libborealis.a
+[264/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/video_source.cpp.o
+[265/267] Building CXX object CMakeFiles/GMCACinema.dir/app/src/view/video_view.cpp.o
+[266/267] Linking CXX executable GMCACinema

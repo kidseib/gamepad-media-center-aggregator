@@ -1,9 +1,10 @@
 # PS4flix degraded-source route — slow / hanging / unavailable servers.
 #
-# The waits are the point: 15 s after Home is requested sits past the aggregate
-# deadline (8 s) and past Home's own watchdog (12 s); 17 s on a library sits past
-# the grid watchdog (15 s). What the frames must show is either partial rows plus
-# a status line naming the stalled stage, or an error state — never a spinner.
+# The waits are the point: the `bt` step attaches while the load is still stalled
+# (inside the 8 s fan-out deadline and 12 s view watchdog) so a freeze is caught in
+# the act instead of being inferred afterwards. The later waits sit past the
+# deadlines, where the frames must show partial rows with a diagnostics line, or
+# an error state — never a spinner.
 #
 # `shot?` never aborts the route, so one run still walks Home → Movies → Shows
 # even when the first screen is degraded. The job's verification step decides.
@@ -11,7 +12,9 @@ launch
 sleep 3
 shot? 00-boot
 key a
-sleep 15
+sleep 8
+bt
+sleep 8
 shot? 01-home-after-deadline
 dump
 # A dialog may be open (error state); B dismisses it without leaving the screen.

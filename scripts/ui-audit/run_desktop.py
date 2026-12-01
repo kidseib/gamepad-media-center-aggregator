@@ -22,7 +22,7 @@ Hard-won details (each one cost a CI run):
 
 Usage:
   run_desktop.py run scenarios/ps4flix-desktop.txt
-  run_desktop.py launch | key down right a | shot home | sleep 2 | quit
+  run_desktop.py launch | key down right a | shot home | bt | sleep 2 | quit
 
 Environment: APP_BINARY (default build_desktop/GMCACinema), DISPLAY, SHOTS_DIR,
 KEY_DELAY, WINDOW_NAME.
@@ -196,6 +196,30 @@ def shot(name, required=True):
     sys.exit(f"shot: could not capture {name}")
 
 
+def backtrace():
+    """Backtrace the LIVE app, mid-scenario.
+
+    An end-of-run backtrace only shows where the app ended up; the interesting
+    moment for a stalled loader is while it is still stalled. `bt` in a scenario
+    attaches, dumps every thread, detaches (the app keeps running) and appends
+    to /tmp/backtrace.txt, which the job uploads.
+
+    Needs ptrace; CI sets kernel.yama.ptrace_scope=0 before driving the UI.
+    """
+    pid = None
+    if _proc is not None and _proc.poll() is None:
+        pid = _proc.pid
+    if not pid:
+        log("bt: no live app process")
+        return
+    r = _run(["gdb", "-p", str(pid), "-batch", "-ex", "set pagination off",
+              "-ex", "thread apply all bt", "-ex", "detach"], timeout=120)
+    header = f"\n===== backtrace at harness step, pid {pid}, rc {r.returncode} =====\n"
+    with open("/tmp/backtrace.txt", "a") as f:
+        f.write(header + r.stdout + r.stderr)
+    log(f"bt: {len(r.stdout.splitlines())} lines -> /tmp/backtrace.txt")
+
+
 def dump():
     """Window tree + current logs, so a failed run still explains itself."""
     os.makedirs(SHOTS_DIR, exist_ok=True)
@@ -259,6 +283,8 @@ def run_scenario(path):
                 focus()
             elif cmd == "dump":
                 dump()
+            elif cmd == "bt":
+                backtrace()
             else:
                 sys.exit(f"unknown command: {line}")
     quit_app()
@@ -282,6 +308,8 @@ if __name__ == "__main__":
         focus()
     elif action == "dump":
         dump()
+    elif action == "bt":
+        backtrace()
     elif action == "sleep":
         time.sleep(float(sys.argv[2]))
     else:

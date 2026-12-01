@@ -1,0 +1,14 @@
+10:16:46 GET /System/Info
+10:16:53 GET /System/Info/Public
+10:16:54 GET /Users/mock-user/Items/Resume?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&MediaTypes=Video&Limit=20
+10:16:54 GET /Shows/NextUp?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&userId=mock-user
+10:16:54 GET /Users/mock-user/Views
+10:16:54 GET /Users/mock-user/Items/Latest?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&ParentId=lib-movies
+10:16:54 GET /Users/mock-user/Items/Latest?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&ParentId=lib-shows
+10:16:54 GET /Users/mock-user/Views
+10:17:24 GET /Users/mock-user/Items/Latest?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=24
+10:17:24 GET /Items/mv-1/Images/Primary?tag=tagmv-1&maxWidth=325&api_key=mock-token
+10:17:24 GET /Items/mv-2/Images/Primary?tag=tagmv-2&maxWidth=325&api_key=mock-token
+10:17:24 GET /Items/mv-3/Images/Primary?tag=tagmv-3&maxWidth=325&api_key=mock-token
+10:17:24 GET /Items/mv-4/Images/Primary?tag=tagmv-4&maxWidth=325&api_key=mock-token
+10:17:42 GET /Users/mock-user/Items?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=60&StartIndex=0&IncludeItemTypes=Playlist&Recursive=true

@@ -1,0 +1,27 @@
+10:16:51.806[0;34m[INFO][0m Load config from: /home/runner/.config/GMCACinema/config.json
+10:16:51.806[0;34m[INFO][0m init Linux v2.2.2-e49c567 device PS4flix capture from /home/runner/.config/GMCACinema/config.json
+10:16:51.807[0;31m[ERROR][0m Failed to find an inhibitor service
+10:16:51.862[0;34m[INFO][0m Auto detect app locale: en-US
+10:16:51.862[0;34m[INFO][0m Using platform GLFW
+10:16:53.440[0;34m[INFO][0m glfw: GL Vendor: Mesa
+10:16:53.440[0;34m[INFO][0m glfw: GL Renderer: llvmpipe (LLVM 21.1.8, 256 bits)
+10:16:53.440[0;34m[INFO][0m glfw: GL Version: 3.3 (Core Profile) Mesa 26.0.8-1ubuntu0.3
+10:16:53.440[0;34m[INFO][0m glfw: GLFW Version: 3.6.0
+10:16:53.603[0;33m[WARNING][0m Cannot find custom gamepad db, (Searched at: /home/runner/.config/GMCACinema/gamecontrollerdb.txt)
+10:16:53.603[0;33m[WARNING][0m Cannot find custom font, (Searched at: /home/runner/.config/GMCACinema/font.ttf)
+10:16:53.603[0;34m[INFO][0m Trying to use internal font: ./resources/font/switch_font.ttf
+10:16:53.963[0;34m[INFO][0m MPV audio language: en,eng
+10:16:53.963[0;34m[INFO][0m set memory cache: 10MB
+10:16:53.963[0;34m[INFO][0m MPV hardware decode: auto-safe
+10:16:53.968[0;31m[ERROR][0m GLFW 65550: Wayland: Platform not initialized
+10:16:53.970[0;34m[INFO][0m version: mpv v0.41.0 ffmpeg 8.0.1-3ubuntu2
+10:16:53.970[0;34m[INFO][0m config: unified library over 2 sources
+10:16:53.970[0;34m[INFO][0m aggregate: source #0 Mock Jellyfin (jellyfin), 0 addon(s)
+10:16:53.970[0;34m[INFO][0m aggregate: source #1 Dead Server (jellyfin), 0 addon(s)
+10:16:53.974[0;31m[ERROR][0m [INSET] 0 -> 108 (frame=true footerVis=true thisY=0 saH=720 footerY=612)
+10:16:54.140[0;33m[WARNING][0m libmpv_render: Suspected software renderer or indirect context.
+10:16:54.140[0;34m[INFO][0m Window position changed to 320x180
+10:17:05.971[0;33m[WARNING][0m home: watchdog fired, hubs never delivered (12s, Mock Jellyfin + Dead Server)
+10:17:24.055[0;31m[ERROR][0m [INSET] 0 -> 108 (frame=true footerVis=true thisY=88 saH=632 footerY=612)
+10:17:24.384[0;34m[INFO][0m ThreadPool start 4
+10:17:42.081[0;31m[ERROR][0m [INSET] 0 -> 108 (frame=true footerVis=true thisY=0 saH=720 footerY=612)

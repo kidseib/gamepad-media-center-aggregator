@@ -1,0 +1,155 @@
+
+xwininfo: Window id: 0x21f (the root window) (has no name)
+
+  Root window id: 0x21f (the root window) (has no name)
+  Parent window id: 0x0 (none)
+     3 children:
+     0x400001 (has no name): ()  1x1+0+0  +0+0
+     0x200008 "PS4flix for Linux": ("PS4flix for Linux" "PS4flix for Linux")  1280x720+320+180  +320+180
+     0x200001 (has no name): ()  1x1+0+0  +0+0
+
+
+
+xwininfo: Window id: 0x200008 "PS4flix for Linux"
+
+  Root window id: 0x21f (the root window) (has no name)
+  Parent window id: 0x21f (the root window) (has no name)
+     0 children.
+
+  Absolute upper-left X:  320
+  Absolute upper-left Y:  180
+  Relative upper-left X:  320
+  Relative upper-left Y:  180
+  Width: 1280
+  Height: 720
+  Depth: 24
+  Visual: 0x21
+  Visual Class: TrueColor
+  Border width: 0
+  Class: InputOutput
+  Colormap: 0x200006 (not installed)
+  Bit Gravity State: ForgetGravity
+  Window Gravity State: NorthWestGravity
+  Backing Store State: NotUseful
+  Save Under State: no
+  Map State: IsViewable
+  Override Redirect State: no
+  Corners:  +320+180  -320+180  -320-180  +320-180
+  -geometry 1280x720+320+180
+
+  Bit gravity: ForgetGravity
+  Window gravity: NorthWestGravity
+  Backing-store hint: NotUseful
+  Backing-planes to be preserved: 0xffffffff
+  Backing pixel: 0
+  Save-unders: No
+
+  Someone wants these events:
+      KeyPress
+      KeyRelease
+      ButtonPress
+      ButtonRelease
+      EnterWindow
+      LeaveWindow
+      PointerMotion
+      Exposure
+      VisibilityChange
+      StructureNotify
+      FocusChange
+      PropertyChange
+  Do not propagate these events:
+  Override redirection?: No
+
+  Window manager hints:
+      Initial state is Normal State
+      Process id: 7064 on host runnervm3lb7s
+
+  Normal window size hints:
+      Program supplied minimum size: 640 by 360
+      Program supplied window gravity: StaticGravity
+  No zoom window size hints defined
+
+  No window shape defined
+  No border shape defined
+
+
+Window 2097160
+  Position: 320,180 (screen: 0)
+  Geometry: 1280x720
+
+--- app process: pid 7046 poll None ---
+
+--- app stdout ---
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/usr/lib/x86_64-linux-gnu/libthread_db.so.1".
+[New Thread 0x7fffe79ff6c0 (LWP 7068)]
+[New Thread 0x7fffdb3ff6c0 (LWP 7069)]
+[New Thread 0x7fffda3fe6c0 (LWP 7070)]
+[New Thread 0x7fffd93fd6c0 (LWP 7071)]
+[New Thread 0x7fffcbfff6c0 (LWP 7072)]
+[New Thread 0x7fffcaffe6c0 (LWP 7073)]
+[New Thread 0x7fffc9ffd6c0 (LWP 7074)]
+[New Thread 0x7fffbbfff6c0 (LWP 7075)]
+[New Thread 0x7fffb3fff6c0 (LWP 7076)]
+[New Thread 0x7fffbaffe6c0 (LWP 7081)]
+[New Thread 0x7fffb93ff6c0 (LWP 7087)]
+[New Thread 0x7fffb2ffe6c0 (LWP 7088)]
+[New Thread 0x7fffb1ffd6c0 (LWP 7089)]
+[New Thread 0x7fff9bfff6c0 (LWP 7090)]
+[New Thread 0x7fff9affe6c0 (LWP 7091)]
+[New Thread 0x7fff99ffd6c0 (LWP 7092)]
+[New Thread 0x7fff8bfff6c0 (LWP 7093)]
+[New Thread 0x7fff8affe6c0 (LWP 7094)]
+[New Thread 0x7fff89ffd6c0 (LWP 7095)]
+[Thread 0x7fff9bfff6c0 (LWP 7090) exited]
+[New Thread 0x7fff9bfff6c0 (LWP 7096)]
+[New Thread 0x7fff7bfff6c0 (LWP 7097)]
+[New Thread 0x7fff7affe6c0 (LWP 7098)]
+[Thread 0x7fff9bfff6c0 (LWP 7096) exited]
+[Thread 0x7fff7bfff6c0 (LWP 7097) exited]
+[Thread 0x7fff7affe6c0 (LWP 7098) exited]
+[New Thread 0x7fff7affe6c0 (LWP 7138)]
+[New Thread 0x7fff7bfff6c0 (LWP 7139)]
+[New Thread 0x7fff9bfff6c0 (LWP 7140)]
+[New Thread 0x7fff79ffd6c0 (LWP 7141)]
+
+--- app stderr ---
+Cannot load libcuda.so.1
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+
+  0      0   0      0   0      0      0      0                              0
+100     70 100     70   0      0  52750      0                              0
+100     70 100     70   0      0  50000      0                              0
+100     70 100     70   0      0  47522      0                              0
+  0      0   0      0   0      0      0      0                              0  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+
+  0      0   0      0   0      0      0      0                              0  % Total  
+100     70 100     70   0      0  43130      0      % Received %                           Xferd  0
+1Aver00  age Speed  Time    Tim   70 100     70   0      0  34982      0                          e        0Time   Curren
+100t
+                                 Dload  Upload  Total   Spent   Left   Speed
+
+  0          0    70 100      0   0      0      0      0                              00     70   0      0  31000      0                              0
+100     70 100     70   0      0  25353      0                              0
+100     70 100     70   0      0  24752      0                              0
+100     70 100     70   0      0  24221      0                              0
+100     70 100     70   0      0   1694      0                              0
+100     70 100     70   0      0   1691      0                              0
+100     70 100     70   0      0   1685      0                              0
+--- mock requests ---
+10:16:46 GET /System/Info
+10:16:53 GET /System/Info/Public
+10:16:54 GET /Users/mock-user/Items/Resume?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&MediaTypes=Video&Limit=20
+10:16:54 GET /Shows/NextUp?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&userId=mock-user
+10:16:54 GET /Users/mock-user/Views
+10:16:54 GET /Users/mock-user/Items/Latest?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&ParentId=lib-movies
+10:16:54 GET /Users/mock-user/Items/Latest?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&ParentId=lib-shows
+10:16:54 GET /Users/mock-user/Views
+10:17:24 GET /Users/mock-user/Items/Latest?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=24
+10:17:24 GET /Items/mv-1/Images/Primary?tag=tagmv-1&maxWidth=325&api_key=mock-token
+10:17:24 GET /Items/mv-2/Images/Primary?tag=tagmv-2&maxWidth=325&api_key=mock-token
+10:17:24 GET /Items/mv-3/Images/Primary?tag=tagmv-3&maxWidth=325&api_key=mock-token
+10:17:24 GET /Items/mv-4/Images/Primary?tag=tagmv-4&maxWidth=325&api_key=mock-token
+10:17:42 GET /Users/mock-user/Items?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=60&StartIndex=0&IncludeItemTypes=Playlist&Recursive=true

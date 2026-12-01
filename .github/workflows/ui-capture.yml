@@ -43,7 +43,9 @@ jobs:
             dead: ""
           - name: slow
             scenario: ps4flix-degraded.txt
-            delay: "3"
+            # Slow but still inside the client's own 3 s request budget, so the
+            # frames show real rows arriving late instead of a request timeout.
+            delay: "1.2"
             hang: ""
             dead: ""
           - name: hang
@@ -132,6 +134,11 @@ jobs:
             bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}"
           done
 
+      # The harness attaches gdb mid-run (scenario step `bt`) to catch a stall in
+      # the act; a non-ancestor attach needs ptrace relaxed.
+      - name: Allow gdb to attach mid-run
+        run: sudo sysctl -w kernel.yama.ptrace_scope=0 || echo "cannot change ptrace scope"
+
       - name: Drive the UI and capture frames
         env:
           DISPLAY: ":99"
@@ -141,7 +148,6 @@ jobs:
           APP_BINARY: ${{ github.workspace }}/build_desktop/GMCACinema
           SHOTS_DIR: ${{ github.workspace }}/shots
           KEY_DELAY: "0.5"
-          GDB_APP: "1"
         run: |
           set -x
           set +e
@@ -209,8 +215,13 @@ jobs:
             unavailable)
               # Both sources must be accounted for: the dead one fails, the live
               # one answers, and the row still renders.
-              grep -F "source(s) answered" "$log" >/dev/null || {
-                echo "aggregate fan-out never completed with two sources"; exit 1; }
+              grep -E "aggregate: Home rendered [1-9]" "$log" >/dev/null || {
+                echo "no partial Home rows from the reachable source: $(grep -F 'aggregate: Home' "$log" || echo none)"
+                exit 1; }
+              grep -F ", 1 failed" "$log" >/dev/null || {
+                echo "the dead source was not reported as failed"; exit 1; }
+              grep -F "hub row" "$log" >/dev/null || {
+                echo "Home never rendered the rows it had"; exit 1; }
               ;;
           esac
 

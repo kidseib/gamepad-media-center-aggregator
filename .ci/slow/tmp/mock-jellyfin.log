@@ -1,0 +1,7 @@
+10:13:41 GET /System/Info
+10:13:52 GET /System/Info/Public
+10:13:55 GET /Users/mock-user/Items/Resume?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&MediaTypes=Video&Limit=20
+10:13:58 GET /Shows/NextUp?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=20&userId=mock-user
+10:14:01 GET /Users/mock-user/Views
+10:14:22 GET /Users/mock-user/Items?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=60&StartIndex=0&IncludeItemTypes=Playlist&Recursive=true
+10:14:41 GET /Users/mock-user/Items?Fields=Overview%2CGenres%2CPeople%2CProviderIds%2CMediaSources%2CMediaStreams%2CChapters%2CDateCreated%2CParentId%2CSeriesPrimaryImage&Limit=60&StartIndex=0&IncludeItemTypes=Movie%2CSeries&Recursive=true&SortBy=SortName&Filters=IsFavorite

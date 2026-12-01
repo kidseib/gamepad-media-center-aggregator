@@ -12,6 +12,8 @@
 
 #include "api/aggregate/aggregated_backend.hpp"
 
+#include <atomic>
+
 #include "utils/load_status.hpp"
 #include "api/aggregate/match.hpp"
 #include "api/aggregate/merge.hpp"
@@ -97,11 +99,18 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
     Fanout(int n, std::function<void()> d) : remaining(n), total(n), done(std::move(d)) {}
 
     /// A per-child completion callback: call it on success AND on error.
+    ///
+    /// The closure keeps the fan-out ALIVE (strong reference). It used to hold a
+    /// weak_ptr, and nothing else owned the Fanout: the moment the calling method
+    /// returned, the object was destroyed, so no child callback could ever tick it
+    /// and the armed deadline lost its lock as well. A single configured source
+    /// never takes this path, which is why this only ever hung the unified library
+    /// — Home, Movies and Shows spinning forever with two or more sources even
+    /// though one of them answered. The closure lives exactly as long as the
+    /// request it belongs to, and tick() only acts once.
     std::function<void()> slot() {
-        std::weak_ptr<Fanout> weak = shared_from_this();
-        return [weak]() {
-            if (auto self = weak.lock()) self->tick();
-        };
+        std::shared_ptr<Fanout> self = shared_from_this();
+        return [self]() { self->tick(); };
     }
 
     void tick() {
@@ -133,10 +142,12 @@ struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBacken
 
     void arm(int ms) {
         if (ms <= 0) return;
-        std::weak_ptr<Fanout> weak = shared_from_this();
-        std::thread([weak, ms]() {
+        // Strong, for the same reason as slot(): the deadline must be able to fire
+        // even when no child ever answers and the caller has already returned.
+        std::shared_ptr<Fanout> self = shared_from_this();
+        std::thread([self, ms]() {
             std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-            if (auto self = weak.lock()) {
+            {
                 bool fire = false;
                 int missed = 0;
                 std::string label;
@@ -504,10 +515,14 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
     const size_t n = children.size();
     auto res = std::make_shared<Results<media::Container<media::Hub>>>(n);
     auto live = alive;
-    auto finish = [this, res, then, error, live, count]() {
+    // Sources that reported an error (dead, refused, timed out): the row still
+    // renders from the others, and both the log and the on-screen line say which
+    // fraction answered so "partial" is never mistaken for "complete".
+    auto failed = std::make_shared<std::atomic<int>>(0);
+    auto finish = [this, res, then, error, live, count, failed, n]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, count]() {
+        brls::sync([this, parts, then, error, live, count, failed, n]() {
             if (!live->load()) return;
             media::Container<media::Hub> out;
             std::vector<media::Hub> hubs;
@@ -547,6 +562,18 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
                 out.Items.push_back(std::move(hub));
             }
             out.TotalRecordCount = (long)out.Items.size();
+            // "answered" is the number of source parts that actually arrived, which
+            // is what the merged rows were built from; failures are counted where
+            // they happened, so a refused host is reported, not silently dropped.
+            const int bad = failed->load();
+            brls::Logger::info("aggregate: Home rendered {} hub(s) from {}/{} source(s), {} failed ({})",
+                out.Items.size(), parts.size(), n, bad, ui::sourceSummary());
+            if (bad > 0) {
+                // Sticky, so the success callback that follows cannot hide it.
+                ui::LoadStatus::instance().warn("Home",
+                    std::to_string(bad) + " of " + std::to_string(n) + " source(s) failed · " +
+                        ui::sourceSummary());
+            }
             if (then && (!out.Items.empty() || !error)) then(std::move(out));
             else if (error) error("no source answered");
         });
@@ -566,7 +593,10 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
                 tagged = std::move(c);
                 res->put(i, std::move(tagged));
                 slot();
-            }, [slot](const std::string&) { slot(); });
+            }, [slot, failed](const std::string&) {
+                ++*failed;
+                slot();
+            });
         });
     }
 }
