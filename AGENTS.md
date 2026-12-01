@@ -89,6 +89,11 @@ console, by a human.
 - **A screenshot is a desktop build's pixels.** Never present a mock-up as a screenshot, and never
   imply a console was used.
 - **Never fabricate console results.** No physical PS4 is attached to the dev environment; say so.
+- **Aggregation invariants (Alpha 2, `api/aggregate/`).** Merge a title only on provider ids that
+  agree, or on an identical normalized title with both years known and within one; a conflicting id
+  always vetoes. Never merge across kinds, seasons, specials or unknown episode numbers. Never
+  overwrite the preferred source's fields — merging only fills gaps and appends playback rows. Any
+  new source type must keep every provider's own rows and route follow-up calls by native id.
 - **Preserve every working feature.** Plex/Jellyfin/Emby/Stremio, add-on sync, torrent streaming,
   subtitles, downloads, offline library, watch history, connection switcher, player options. A UI
   change that breaks one of them is a regression, not a trade-off.
@@ -106,6 +111,7 @@ console, by a human.
 | `ROADMAP.md` | milestones and their real status |
 | `docs/BACKLOG.md` | prioritised work, next first |
 | `docs/TESTING.md` | what each verification level proves |
+| `docs/AGGREGATION.md` | unified library: identity, merging, ordering, routing, known limits |
 | `docs/RELEASING-CINEMA.md` | how a release is cut and checked |
 | `CHANGELOG-CINEMA.md` | Cinema's own history (GMCA's `CHANGELOG.md` is kept as inherited) |
 | `UI_REDESIGN.md` | GMCA's design system + verified borealis pitfalls (still accurate) |

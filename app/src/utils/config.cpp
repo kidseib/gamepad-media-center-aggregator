@@ -49,6 +49,8 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 #include "api/stremio/backend.hpp"
 #include "api/http.hpp"
 #include "utils/atomic_file.hpp"
+#include "api/aggregate/aggregated_backend.hpp"
+#include "api/aggregate/order.hpp"
 #include "utils/config.hpp"
 #include "utils/theme_palette.hpp"
 #include "utils/keybind.hpp"
@@ -571,6 +573,119 @@ void AppConfig::save() {
     }
 }
 
+
+namespace {
+
+/// BackendType -> the token used by the preference settings.
+std::string typeToken(media::BackendType t) {
+    switch (t) {
+        case media::BackendType::Jellyfin: return "jellyfin";
+        case media::BackendType::Emby: return "emby";
+        case media::BackendType::Stremio: return "stremio";
+        case media::BackendType::Plex: return "plex";
+    }
+    return "plex";
+}
+
+}  // namespace
+
+bool AppConfig::unifiedLibrary() const {
+    auto it = this->setting.find("cinema_unified");  // setting may still be null JSON
+    return it == this->setting.end() ? true : it->get<bool>();
+}
+
+void AppConfig::setUnifiedLibrary(bool on) {
+    this->setting["cinema_unified"] = on;
+    this->save();
+    this->resetBackend();
+}
+
+std::vector<std::string> AppConfig::sourcePreference() const {
+    std::vector<std::string> out;
+    auto it = this->setting.find("cinema_source_order");
+    if (it != this->setting.end() && it->is_array()) {
+        for (auto& e : *it)
+            if (e.is_string()) out.push_back(e.get<std::string>());
+    }
+    if (out.empty()) out = aggregate::defaultPreference();
+    return out;
+}
+
+void AppConfig::setSourcePreference(const std::vector<std::string>& order) {
+    this->setting["cinema_source_order"] = order;
+    this->save();
+    this->resetBackend();
+}
+
+std::vector<std::string> AppConfig::disabledSources() const {
+    std::vector<std::string> out;
+    auto it = this->setting.find("cinema_disabled_sources");
+    if (it != this->setting.end() && it->is_array()) {
+        for (auto& e : *it)
+            if (e.is_string()) out.push_back(e.get<std::string>());
+    }
+    return out;
+}
+
+void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
+    auto list = this->disabledSources();
+    auto it = std::find(list.begin(), list.end(), serverId);
+    if (disabled && it == list.end())
+        list.push_back(serverId);
+    else if (!disabled && it != list.end())
+        list.erase(it);
+    else
+        return;
+    this->setting["cinema_disabled_sources"] = list;
+    this->save();
+    this->resetBackend();
+}
+
+/// Every configured source the unified library should browse, in preference
+/// order (Jellyfin first, Stremio last by default). One entry per server; the
+/// profile whose id is `server_id` supplies the Jellyfin/Emby user id, and the
+/// server row supplies the token. Sources the user switched off are skipped.
+static std::vector<aggregate::Source> buildUnifiedSources(const AppConfig& conf) {
+    std::vector<aggregate::Source> found;
+    const auto disabled = conf.disabledSources();
+    for (const auto& s : conf.getServers()) {
+        if (std::find(disabled.begin(), disabled.end(), s.id) != disabled.end()) continue;
+        aggregate::Source src;
+        src.type = AppConfig::backendTypeFromString(s.type);
+        src.id = s.id;
+        src.name = s.name.empty() ? s.type : s.name;
+        src.addons = s.addons;
+        src.token = s.access_token;
+        if (src.type == media::BackendType::Stremio) {
+            // A Stremio account is usable once it has an auth key or addons; its
+            // catalogs need no server URL.
+            if (s.id.empty() && s.addons.empty()) continue;
+        } else {
+            if (s.urls.empty()) continue;
+            src.url = s.urls.front();
+            for (const auto& u : conf.getUsers(s.id)) {
+                src.userId = u.id;
+                if (src.token.empty()) src.token = u.access_token;
+                break;
+            }
+            if (src.token.empty()) continue;  // never browse a server we cannot authenticate to
+        }
+        found.push_back(std::move(src));
+    }
+    // Preference order decides which source owns a merged row and what automatic
+    // picks choose; the servers keep their relative order within a provider.
+    std::vector<std::string> types, ids;
+    for (const auto& s : found) {
+        types.push_back(typeToken(s.type));
+        ids.push_back(s.id);
+    }
+    const auto order = aggregate::sourceOrder(types, conf.sourcePreference(), ids);
+    std::vector<aggregate::Source> out;
+    out.reserve(found.size());
+    for (size_t i : order) out.push_back(std::move(found[i]));
+    return out;
+}
+
 AppConfig::~AppConfig() { delete this->activeBackend; }
 
 void AppConfig::resetBackend() {
@@ -597,6 +712,16 @@ media::Backend& AppConfig::backend() {
                 auto s = std::find_if(this->servers.begin(), this->servers.end(),
                     [&u](const AppServer& s) { return s.id == u->server_id; });
                 if (s != this->servers.end()) type = s->type;
+            }
+        }
+        // More than one configured source and the unified library on: browse them
+        // all at once (one row per title, every source's playback rows kept).
+        if (this->unifiedLibrary()) {
+            auto sources = buildUnifiedSources(*this);
+            if (sources.size() > 1) {
+                brls::Logger::info("config: unified library over {} sources", sources.size());
+                this->activeBackend = new aggregate::AggregatedBackend(std::move(sources));
+                return *this->activeBackend;
             }
         }
         switch (backendTypeFromString(type)) {

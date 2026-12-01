@@ -314,6 +314,13 @@ struct Item {
     std::string ratingKey;  // opaque id, backend-specific (Plex ratingKey, Jellyfin Id, Stremio tt...)
     std::string key;        // detail path (/library/metadata/{ratingKey})
     std::string guid;       // cross-source identity (plex://, ProviderIds, IMDB id)
+    /// Cross-source provider ids as "imdb:tt0111161|tmdb:278|tvdb:81189", one pair per
+    /// source, in that order. Distinct from `guid`, which stays a single opaque value
+    /// (Plex's watchlist depends on its "plex://…" form). Filled by each backend from
+    /// what its API exposes: Jellyfin/Emby ProviderIds, Plex Guid[]. The aggregator
+    /// (api/aggregate/match.hpp) matches titles on these before falling back to
+    /// title+year, so a missing value only costs precision, never correctness.
+    std::string providerIds;
     std::string type;       // movie | show | season | episode | clip | collection
     std::string title;
     std::string summary;
@@ -372,6 +379,21 @@ inline void from_json(const nlohmann::json& j, Item& r) {
     r.ratingKey = jstr(j, "ratingKey", jstr(j, "key"));
     r.key = jstr(j, "key");
     r.guid = jstr(j, "guid");
+    // Provider ids for cross-source matching: the top-level guid may already be one
+    // (search results), and Plex's Guid[] carries the rest (imdb://, tmdb://, tvdb://).
+    auto collectProviderId = [&r](const std::string& raw) {
+        for (const char* prefix : {"imdb://", "tmdb://", "tvdb://"}) {
+            const std::string p(prefix);
+            if (raw.rfind(p, 0) != 0) continue;
+            const std::string key = p.substr(0, p.size() - 3);
+            if (r.providerIds.find(key + ":") != std::string::npos) return;
+            r.providerIds += (r.providerIds.empty() ? "" : "|") + key + ":" + raw.substr(p.size());
+            return;
+        }
+    };
+    collectProviderId(r.guid);
+    if (j.contains("Guid") && j["Guid"].is_array())
+        for (auto& g : j["Guid"]) collectProviderId(jstr(g, "id"));
     r.type = jstr(j, "type");
     r.title = jstr(j, "title");
     r.summary = jstr(j, "summary");
@@ -510,6 +532,7 @@ inline void to_json(nlohmann::json& j, const Item& r) {
     j["ratingKey"] = r.ratingKey;
     j["key"] = r.key;
     j["guid"] = r.guid;
+    if (!r.providerIds.empty()) j["providerIds"] = r.providerIds;
     j["type"] = r.type;
     j["title"] = r.title;
     j["summary"] = r.summary;

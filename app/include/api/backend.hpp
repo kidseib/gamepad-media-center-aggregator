@@ -124,6 +124,12 @@ public:
     virtual BackendType type() const = 0;
     virtual const Capabilities& caps() const = 0;
 
+    /// Binds this instance to ONE configured source when several are live at once
+    /// (the unified library). Only Stremio needs it: its addon list and account key
+    /// are per-source, whereas Plex/Jellyfin read the thread-local
+    /// media::ScopedSource (api/aggregate/binding.hpp). Default: no-op.
+    virtual void bindSource(const std::string& token, const std::vector<std::string>& addons) {}
+
     // ---- navigation ----------------------------------------------------------
     virtual void listSections(Then<Container<Section>> then, OnError error) = 0;
     /// Optional backend-provided sub-tabs for a library section, as

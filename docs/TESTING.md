@@ -17,6 +17,24 @@ On Linux, compile the files you touched directly; that is still a real run.
 
 **Proves:** the pure logic behaves as asserted. **Does not prove:** anything about the UI.
 
+### Aggregation (Alpha 2)
+
+`tests/test_aggregate_match.cpp` and `tests/test_aggregate_merge.cpp` cover the unified library's
+pure logic: provider-id extraction, title normalization, the conservative match/veto rules, episode
+slot matching, merging (preferred source keeps its fields, every source's files appended once) and
+source ordering.
+
+```sh
+g++ -std=gnu++17 -Wall -Iapp/include -Ilibrary/borealis/library/include/borealis/extern \
+    tests/test_aggregate_match.cpp -o /tmp/tam && /tmp/tam
+g++ -std=gnu++17 -Wall -Iapp/include -Ilibrary/borealis/library/include/borealis/extern \
+    tests/test_aggregate_merge.cpp -o /tmp/tam2 && /tmp/tam2
+```
+
+A `-fsyntax-only` pass with stubbed third-party headers (`curl`, `fmt`, `nanovg`, `tweeny`) is a
+cheap way to catch typos in the API/aggregation sources on a machine without libmpv/SDL: it is
+**not** L1 and never proves a build.
+
 ## L1 — Compile (the gate)
 
 `cmake -B build -DPLATFORM_PS4=ON && make` in the pacbrew container is Cinema's authoritative

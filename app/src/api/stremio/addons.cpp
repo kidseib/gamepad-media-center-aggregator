@@ -12,6 +12,15 @@
 
 namespace stremio {
 
+void AddonEngine::bindSources(const std::string& authKey, const std::vector<std::string>& transports) {
+    std::lock_guard<std::mutex> lock(mtx);
+    bound = true;
+    boundAuthKey = authKey;
+    boundTransports = transports;
+    addons.clear();
+    loaded = false;  // manifests are fetched for this account on first use
+}
+
 void AddonEngine::ensureLoaded() {
     std::lock_guard<std::mutex> lock(mtx);
     if (loaded) return;
@@ -24,8 +33,10 @@ void AddonEngine::ensureLoaded() {
     // failure (offline, expired key) keep the stored list; an empty collection
     // is ignored too (a live account always has the default addons) rather
     // than wiping a working list.
-    const std::string& authKey = AppConfig::instance().getToken();
-    if (!authKey.empty()) {
+    const std::string authKey = bound ? boundAuthKey : AppConfig::instance().getToken();
+    // Only the ACTIVE account re-syncs: a bound engine belongs to another account,
+    // and writing its collection into the config would corrupt the active one.
+    if (!authKey.empty() && !bound) {
         try {
             std::vector<std::string> fresh = fetchAddonCollection(authKey);
             if (!fresh.empty()) AppConfig::instance().setStremioAddons(fresh);
@@ -36,7 +47,7 @@ void AddonEngine::ensureLoaded() {
 
     // AppConfig::instance().getStremioAddons() returns the configured list of
     // transportUrls (each ending in /manifest.json). Provided by the config layer.
-    const std::vector<std::string>& transports = AppConfig::instance().getStremioAddons();
+    const std::vector<std::string> transports = bound ? boundTransports : AppConfig::instance().getStremioAddons();
     addons.clear();
     addons.reserve(transports.size());
     for (const auto& transport : transports) {

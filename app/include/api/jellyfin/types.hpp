@@ -307,6 +307,16 @@ inline media::Item parseItem(const nlohmann::json& j) {
     // provider ids -> guid (best-effort, for cross-source identity)
     auto pid = j.find("ProviderIds");
     if (pid != j.end() && pid->is_object()) {
+        auto addId = [&it, &pid](const char* key, const char* field) {
+            std::string v = jstr(*pid, field);
+            if (v.empty()) return;
+            if (it.providerIds.find(std::string(key) + ":") != std::string::npos) return;
+            // Emby prints Tvdb as "Tvdb", Jellyfin as "Tvdb" too; TMDb may be "Tmdb".
+            it.providerIds += (it.providerIds.empty() ? "" : "|") + std::string(key) + ":" + v;
+        };
+        addId("imdb", "Imdb");
+        addId("tmdb", "Tmdb");
+        addId("tvdb", "Tvdb");
         std::string imdb = jstr(*pid, "Imdb");
         if (!imdb.empty()) it.guid = "imdb://" + imdb;
     }

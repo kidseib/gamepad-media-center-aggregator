@@ -7,6 +7,7 @@
     download paths are best-effort and need checking against a live server.
 */
 
+#include "api/aggregate/binding.hpp"
 #include "api/jellyfin/backend.hpp"
 #include "api/jellyfin/types.hpp"
 #include "api/media/resolution.hpp"
@@ -22,9 +23,20 @@ namespace jellyfin {
 
 namespace {
 
-std::string userId() { return AppConfig::instance().getUserId(); }
-std::string base() { return AppConfig::instance().getUrl(); }
-std::string token() { return AppConfig::instance().getToken(); }
+/// Connection details of the source in force: the binding installed by the
+/// aggregator (one of several servers) or, outside any binding, the active server.
+std::string userId() {
+    if (auto* b = media::boundSourceFor(media::BackendType::Jellyfin); b && !b->userId.empty()) return b->userId;
+    return AppConfig::instance().getUserId();
+}
+std::string base() {
+    if (auto* b = media::boundSourceFor(media::BackendType::Jellyfin); b && !b->url.empty()) return b->url;
+    return AppConfig::instance().getUrl();
+}
+std::string token() {
+    if (auto* b = media::boundSourceFor(media::BackendType::Jellyfin)) return b->token;
+    return AppConfig::instance().getToken();
+}
 
 /// Plex-style sort token -> Jellyfin SortBy field
 std::string mapSort(const std::string& f) {

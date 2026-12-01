@@ -12,15 +12,23 @@ Work in small verified increments. The goal is a complete unified media center; 
 
 ## P1 — Core unified architecture and Cinema shell
 
-- [ ] BL-005 Connection registry and capability-aware provider adapters; preserve native Jellyfin server login and Stremio account/add-on sync. Done: independent simultaneous connections, no forced source switch.
-- [ ] BL-006 Async aggregation, paging, cancellation, timeout and bounded metadata/artwork cache. Done: slow/offline provider cannot block first paint or other results.
-- [ ] BL-007 Unified catalog identity and conservative deduplication. Done: matching IDs merge while distinct titles, episodes and versions stay correct.
-- [ ] BL-008 Combined Home, Movies, Shows and universal search, optional source filters. Done: two Jellyfin servers and Stremio visible together, search covers all available sources.
-- [ ] BL-009 Combined Continue Watching and details with source chooser. Done: provider-aware resume, next episode, playback, watch state and existing actions preserved.
+- [x] BL-005 Connection registry and capability-aware provider adapters; preserve native Jellyfin server login and Stremio account/add-on sync. Done (alpha.2): every configured server/account runs concurrently, each bound to its own credentials; Stremio keeps account login + add-on sync. Console check pending.
+- [x] BL-006 Async aggregation, paging, cancellation, timeout and bounded metadata/artwork cache. Done (alpha.2): per-call 8 s deadline with partial results, bounded route/member/row caches, in-flight callbacks cancelled on rebuild. Paging of a *combined* section is a merged window (see BL-017).
+- [x] BL-007 Unified catalog identity and conservative deduplication. Done (alpha.2): provider ids first (IMDB/TMDB/TVDB), identical title + year (±1) without ids, conflicting ids veto, episodes only on an exact (season, episode) slot.
+- [ ] BL-008 Combined Home, Movies, Shows and universal search, optional source filters. Home/Continue Watching/search/All movies/All shows done (alpha.2); **source filters in the UI missing** (config keys exist). Two-server + Stremio acceptance must still be run on hardware.
+- [x] BL-009 Combined Continue Watching and details with source chooser. Done (alpha.2): one CW row across sources, one row per title listing every source's files labelled by provider, playback/progress/subtitles routed to the owning source.
 - [ ] BL-010 Persist Classic/Cinema switch, dark/light/OLED theme and accent; Classic unchanged.
 - [ ] BL-011 Controller shell, hero, lazy horizontal rows, continuous vertical scroll and focus restoration. Done: controller-only navigation without dead ends, fallback art and no blocking requests.
 - [ ] BL-012 Details/season/episode UI and Library/Sources management. Done: all inherited features reachable, provider-specific browse remains available.
 - [ ] BL-013 Performance and UX acceptance: stress test large catalogs, measure memory/frame times and verify on PS4 where possible.
+
+### Known gaps introduced by aggregation (alpha.2)
+
+- [ ] BL-017 Combined-section pagination: each source is asked for `[0, start+size)` and the merged list is sliced, so `TotalRecordCount` is a sum of sources (an upper bound, dedupe can make it larger than reality) and very deep pages are capped at 300 rows per request.
+- [ ] BL-018 Downloading a file that belongs to a NON-preferred source uses that source's `downloadUrl` but the preferred source's auth headers (`authHeaders()` is per-request). Needs a header-per-source call path before cross-source downloads are trustworthy.
+- [ ] BL-019 Person pages, collections and playlists stay scoped to the preferred source (routed, never merged).
+- [ ] BL-020 Settings UI for aggregation: `cinema_unified`, `cinema_source_order`, `cinema_disabled_sources` are config-only today.
+- [ ] BL-021 Provider badge/section label localization: the combined sections are titled "All movies"/"All shows" in English for now.
 
 ## P2 — Live TV
 

@@ -34,6 +34,10 @@ public:
     media::BackendType type() const override { return media::BackendType::Stremio; }
     const media::Capabilities& caps() const override { return caps_; }
 
+    /// The unified library runs one instance per Stremio account: pin this one to
+    /// its addon list + auth key (the engine stops following the active account).
+    void bindSource(const std::string& token, const std::vector<std::string>& addons) override;
+
     // ---- navigation ----------------------------------------------------------
     void listSections(media::Then<media::Container<media::Section>> then, media::OnError error) override;
     std::vector<std::pair<std::string, std::string>> sectionTabs(const std::string& sectionId) override;

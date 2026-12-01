@@ -18,6 +18,7 @@
     these surface a hard error to the UI.
 */
 
+#include "api/aggregate/binding.hpp"
 #include "api/stremio/backend.hpp"
 #include "api/stremio/types.hpp"
 #include "api/stremio/auth.hpp"
@@ -68,7 +69,10 @@ void emptyContainer(media::Then<media::Container<T>> then) {
 // ---- account datastore helpers (library = watchlist + playback state) ----------
 
 /// authKey of the connected account (empty when navigating without one).
-std::string accountKey() { return AppConfig::instance().getToken(); }
+std::string accountKey() {
+    if (auto* b = media::boundSourceFor(media::BackendType::Stremio)) return b->token;
+    return AppConfig::instance().getToken();
+}
 
 /// A datastore libraryItem JSON -> media::Item (movie/show row). ratingKey is the
 /// opaque "{type}:{_id}"; resume offset/watched come from state.
@@ -431,6 +435,10 @@ StremioBackend::StremioBackend() {
     caps_.multiProfile = false;
     episodes = std::make_shared<cache::SessionCache<std::vector<media::Item>>>(
         [this](const std::string& seriesId) { this->fetchEpisodes(seriesId); });
+}
+
+void StremioBackend::bindSource(const std::string& token, const std::vector<std::string>& addons) {
+    engine.bindSources(token, addons);
 }
 
 // ---- navigation ----------------------------------------------------------------

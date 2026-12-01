@@ -28,6 +28,13 @@ public:
     /// Force a reload on the next ensureLoaded() (e.g. after the addon list changed).
     void invalidate();
 
+    /// Pins the engine to one account's addon list + auth key, so several Stremio
+    /// accounts can be queried at once from the unified library. A bound engine
+    /// never re-syncs (that would overwrite the stored collection of the ACTIVE
+    /// account with another account's) and reads no AppConfig. Empty transports
+    /// binds nothing: the engine keeps following the active account.
+    void bindSources(const std::string& authKey, const std::vector<std::string>& transports);
+
     /// Addons advertising `resource` for the given Stremio `type` (and `id`).
     std::vector<Addon> addonsFor(const std::string& resource, const std::string& type, const std::string& id = "");
 
@@ -58,6 +65,11 @@ private:
     mutable std::mutex mtx;
     bool loaded = false;
     std::vector<Addon> addons;
+
+    // set by bindSources(): this engine serves one specific account, not the active one
+    bool bound = false;
+    std::string boundAuthKey;
+    std::vector<std::string> boundTransports;
 };
 
 }  // namespace stremio

@@ -9,7 +9,8 @@ Status: **CI verified** means an actual build succeeded; **console verified** re
 - [x] Separate title `GMCX00000`, updater `GMCU00001`, data `/data/GMCACinema`, version and update channel.
 - [x] PS4 compile, package, checksum and artifact upload succeeded ([build 2](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46579202083)).
 - [ ] Publish tagged Cinema release; verify its assets and updater prerelease behavior.
-- [ ] Test on GoldHEN PS4 14.02: coexistence with GMCA, launch, login, playback, subtitles, downloads, settings persistence and updater isolation.
+- [x] Tester report (GoldHEN PS4 14.02): Alpha 1 installed, launched, and Jellyfin + Stremio account login work.
+- [ ] Still to confirm on hardware: coexistence with GMCA packages, playback, subtitles, downloads, settings persistence and updater isolation as a written checklist.
 - [ ] Reproduce and fix any regressions before declaring a stable baseline.
 
 ## M2 — Appearance and controller-first Cinema shell (next)
@@ -20,15 +21,19 @@ Status: **CI verified** means an actual build succeeded; **console verified** re
 - [ ] Rich details, season/episode browser, progress, playback and existing context actions; restore focus and scroll position.
 - [ ] Controller-only setup and browsing, readable text and accessible focus indicators.
 
-## M3 — Unified library and universal search (core, alongside M2)
+## M3 — Unified library and universal search (implemented; console verification pending)
 
-- [ ] Model independent provider connections and their capabilities; multiple Jellyfin servers and Stremio account/add-on sync are mandatory.
-- [ ] Build asynchronous, cancellable catalog queries across all enabled connections; support pagination, per-provider timeouts and partial results.
-- [ ] Combined Home, Movies, Shows, Search and Continue Watching with optional provider filters; no active-provider switch required.
-- [ ] Deduplicate only on reliable IDs or conservative verified mappings; preserve seasons, episodes, versions and provider-specific metadata.
-- [ ] Single details screen listing all available authorized playback sources; keep provider choice, progress sync, resume and native playback behavior.
-- [ ] Keep Plex, Emby, Jellyfin and Stremio provider-specific browse and management as first-class options.
-- [ ] Acceptance: two connected Jellyfin libraries and Stremio catalogs appear concurrently; one unavailable source does not block the others; one search returns results from all available sources.
+Implemented in `2.0.0-alpha.2` (`api/aggregate/`), on top of the existing backend interface:
+
+- [x] Independent provider connections: every configured Jellyfin/Emby server, the Plex connection and each Stremio account run concurrently, each bound to its own url/token/user (Stremio to its own add-on list and auth key).
+- [x] Asynchronous fan-out with per-call deadline, partial results and cancellation; one offline source cannot block a row.
+- [x] Combined Home rows, Continue Watching, search, and `All movies`/`All shows` sections, plus per-source sections kept intact.
+- [x] Conservative deduplication: provider ids first, identical title + year (±1) without ids, conflicting ids veto, movies never match series.
+- [x] Episodes merged on an exact (season, episode) slot; specials and unknown numbering never cross; every merged row lists each source's playback files, labelled by provider.
+- [x] Source preference (Jellyfin → Emby → Plex → Stremio, configurable) drives row ownership and automatic picks; manual selection preserved.
+- [ ] Provider filters in the UI (per-source toggles exist in the config, not in Settings yet).
+- [ ] Acceptance on hardware: two Jellyfin libraries + Stremio catalogs visible together, one source offline, one search covering all of them — **not yet verified on a console**.
+- [ ] Cinema shell (M2) still to come; the unified library is the release priority for Alpha 2.
 
 ## M4 — Live TV and IPTV (planned)
 

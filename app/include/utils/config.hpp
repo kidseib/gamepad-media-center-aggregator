@@ -258,9 +258,23 @@ public:
     /// Stremio only: replace the active server's addon list (after an account
     /// collection re-sync) and persist. No-op when unchanged or not logged in.
     void setStremioAddons(const std::vector<std::string>& addons);
-    /// Active media backend (built lazily from the active server's type).
-    /// The UI talks to this; it never formats a provider URL itself.
+    /// Active media backend (built lazily). With more than one configured source
+    /// this is the unified library (api/aggregate/aggregated_backend.hpp): every
+    /// source is browsed at once, one row per title. Otherwise it is the active
+    /// server's own backend, exactly as before.
     media::Backend& backend();
+
+    // ---- unified library (Settings ▸ Aggregation) ---------------------------
+    /// On by default. Off = the single active source, as in Alpha 1.
+    bool unifiedLibrary() const;
+    void setUnifiedLibrary(bool on);
+    /// Provider preference for merged rows and automatic picks, e.g.
+    /// {"jellyfin","emby","plex","stremio"} (the default). See aggregate/order.hpp.
+    std::vector<std::string> sourcePreference() const;
+    void setSourcePreference(const std::vector<std::string>& order);
+    /// Server ids the user switched off in Settings ▸ Aggregation ▸ Sources.
+    std::vector<std::string> disabledSources() const;
+    void setSourceDisabled(const std::string& serverId, bool disabled);
     const std::vector<AppRemote>& getRemotes() const { return this->remotes; }
     void addRemote(const AppRemote& r);
     void updateRemote(size_t index, const AppRemote& r);

@@ -1,0 +1,1097 @@
+/*
+    GMCA Cinema — unified library backend (see aggregate/aggregated_backend.hpp).
+
+    Threading: the UI thread calls a verb; every child backend then captures its
+    request details synchronously and does its own HTTP on brls::async, calling
+    back on the UI thread. This class adds one thing: a per-call deadline. It is
+    armed on a short-lived thread; whichever comes first — every child answering
+    or the deadline — delivers the results collected so far, exactly once.
+    Cancellation is by the backend's own lifetime flag, so a row rebuilt during a
+    slow request cannot be filled twice.
+*/
+
+#include "api/aggregate/aggregated_backend.hpp"
+#include "api/aggregate/match.hpp"
+#include "api/aggregate/merge.hpp"
+#include "api/jellyfin/backend.hpp"
+#include "api/plex/backend.hpp"
+#include "api/stremio/backend.hpp"
+#include "utils/config.hpp"
+#include <borealis/core/logger.hpp>
+#include <borealis/core/thread.hpp>
+#include <algorithm>
+#include <condition_variable>
+#include <mutex>
+#include <optional>
+#include <thread>
+
+namespace aggregate {
+
+namespace {
+
+constexpr size_t kMaxRoutes = 8192;   // playback rows remembered (one per source file)
+constexpr size_t kMaxMembers = 1024;  // merged show members remembered
+constexpr size_t kMaxDetail = 256;    // last merged rows kept for detail opens
+
+/// Combined-section keys ("agg:all:movie"), distinct from the per-source ones
+/// ("agg:<child>:<native section key>").
+const char* kAllPrefix = "agg:all:";
+const char* kIdPrefix = "agg:";
+
+std::string trimPrefix(const std::string& s) { return s.size() > 1 && s.back() == '/' ? s.substr(0, s.size() - 1) : s; }
+
+/// Results of one fan-out, written from whichever thread answers, read once.
+template <typename T>
+struct Results {
+    std::mutex m;
+    std::vector<std::optional<T>> slots;
+    explicit Results(size_t n) : slots(n) {}
+    void put(size_t i, T v) {
+        std::lock_guard<std::mutex> lock(m);
+        if (i < slots.size()) slots[i] = std::move(v);
+    }
+    /// Answers so far, each with the index (child / task) it came from.
+    std::vector<std::pair<size_t, T>> entries() {
+        std::lock_guard<std::mutex> lock(m);
+        std::vector<std::pair<size_t, T>> out;
+        for (size_t i = 0; i < slots.size(); ++i)
+            if (slots[i]) out.emplace_back(i, std::move(*slots[i]));
+        return out;
+    }
+    std::vector<T> take() {
+        std::lock_guard<std::mutex> lock(m);
+        std::vector<T> out;
+        for (auto& s : slots)
+            if (s) out.push_back(std::move(*s));
+        return out;
+    }
+};
+
+}  // namespace
+
+// ---- child + fan-out ---------------------------------------------------------
+
+struct AggregatedBackend::Child {
+    Source src;
+    media::SourceBinding bind;
+    std::unique_ptr<media::Backend> backend;
+};
+
+/// One-shot completion counter with a deadline. `done` runs exactly once, on
+/// whichever thread finishes last (the caller re-posts it to the UI thread).
+struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBackend::Fanout> {
+    std::mutex m;
+    int remaining = 0;
+    bool fired = false;
+    std::function<void()> done;
+
+    Fanout(int n, std::function<void()> d) : remaining(n), done(std::move(d)) {}
+
+    /// A per-child completion callback: call it on success AND on error.
+    std::function<void()> slot() {
+        std::weak_ptr<Fanout> weak = shared_from_this();
+        return [weak]() {
+            if (auto self = weak.lock()) self->tick();
+        };
+    }
+
+    void tick() {
+        bool fire = false;
+        {
+            std::lock_guard<std::mutex> lock(m);
+            if (!fired && --remaining <= 0) {
+                fired = true;
+                fire = true;
+            }
+        }
+        if (fire) done();
+    }
+
+    void arm(int ms) {
+        if (ms <= 0) return;
+        std::weak_ptr<Fanout> weak = shared_from_this();
+        std::thread([weak, ms]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            if (auto self = weak.lock()) {
+                bool fire = false;
+                {
+                    std::lock_guard<std::mutex> lock(self->m);
+                    if (!self->fired) {
+                        self->fired = true;
+                        fire = true;
+                    }
+                }
+                if (fire) self->done();
+            }
+        }).detach();
+    }
+};
+
+// ---- construction -----------------------------------------------------------
+
+AggregatedBackend::AggregatedBackend(std::vector<Source> sources, int deadlineMs) : sourceList(std::move(sources)) {
+    this->deadlineMs = deadlineMs;
+    for (const auto& s : sourceList) {
+        auto child = std::make_unique<Child>();
+        child->src = s;
+        child->bind.type = s.type;
+        child->bind.id = s.id;
+        child->bind.name = s.name;
+        child->bind.url = s.url;
+        child->bind.token = s.token;
+        child->bind.userId = s.userId;
+        child->bind.addons = s.addons;
+        switch (s.type) {
+            case media::BackendType::Jellyfin:
+                child->backend.reset(new jellyfin::JellyfinBackend(media::BackendType::Jellyfin));
+                break;
+            case media::BackendType::Emby:
+                child->backend.reset(new jellyfin::JellyfinBackend(media::BackendType::Emby));
+                break;
+            case media::BackendType::Stremio:
+                child->backend.reset(new stremio::StremioBackend());
+                break;
+            case media::BackendType::Plex:
+                child->backend.reset(new plex::PlexBackend());
+                break;
+        }
+        child->backend->bindSource(s.token, s.addons);
+        brls::Logger::info("aggregate: source #{} {} ({}), {} addon(s)", children.size(), s.name,
+            s.type == media::BackendType::Stremio ? "stremio" : s.type == media::BackendType::Plex ? "plex" : "jellyfin",
+            s.addons.size());
+        children.push_back(std::move(child));
+    }
+}
+
+AggregatedBackend::~AggregatedBackend() { alive->store(false); }
+
+// ---- small helpers ----------------------------------------------------------
+
+std::string AggregatedBackend::encodeId(int child, const std::string& native) {
+    return std::string(kIdPrefix) + std::to_string(child) + ":" + native;
+}
+
+bool AggregatedBackend::decodeId(const std::string& id, int& child, std::string& native) {
+    const std::string prefix(kIdPrefix);
+    if (id.rfind(prefix, 0) != 0) return false;
+    const size_t colon = id.find(':', prefix.size());
+    if (colon == std::string::npos) return false;
+    const std::string digits = id.substr(prefix.size(), colon - prefix.size());
+    if (digits.empty()) return false;
+    for (char c : digits)
+        if (!std::isdigit((unsigned char)c)) return false;  // "agg:all:movie" lands here
+    child = std::atoi(digits.c_str());
+    native = id.substr(colon + 1);
+    return true;
+}
+
+media::BackendType AggregatedBackend::primaryType() const {
+    for (const auto& c : children)
+        if (c->backend) return c->backend->type();
+    return media::BackendType::Plex;
+}
+
+media::Backend* AggregatedBackend::childAt(int index) const {
+    if (index < 0 || (size_t)index >= children.size()) return nullptr;
+    return children[index]->backend.get();
+}
+
+void AggregatedBackend::withBinding(int index, const std::function<void(media::Backend&)>& fn) const {
+    media::Backend* b = childAt(index);
+    if (!b) return;
+    media::ScopedSource scope(&children[index]->bind);
+    fn(*b);
+}
+
+int AggregatedBackend::childOf(const std::string& id, std::string& native) const {
+    int child = 0;
+    if (decodeId(id, child, native) && child >= 0 && (size_t)child < children.size()) return child;
+    native = id;  // not ours (offline cache, saved link): the preferred source has it
+    return 0;
+}
+
+std::string AggregatedBackend::nameOf(int child) const {
+    if (child < 0 || (size_t)child >= children.size()) return "";
+    return children[child]->src.name;
+}
+
+void AggregatedBackend::rememberRoute(const std::string& partKey, int child, const std::string& nativeItemId) {
+    if (partKey.empty()) return;
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    if (routes.size() > kMaxRoutes) routes.clear();
+    routes[partKey] = Route{child, nativeItemId};
+}
+
+void AggregatedBackend::rememberMembers(const std::string& aggId, const std::vector<Route>& memberRoutes) {
+    if (aggId.empty() || memberRoutes.size() < 2) return;
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    if (members.size() > kMaxMembers) members.clear();
+    members[aggId] = memberRoutes;
+}
+
+std::vector<Route> AggregatedBackend::membersOf(const std::string& aggId) const {
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    auto it = members.find(aggId);
+    if (it != members.end()) return it->second;
+    int child = 0;
+    std::string native;
+    if (decodeId(aggId, child, native)) return {Route{child, native}};
+    return {Route{0, aggId}};
+}
+
+void AggregatedBackend::absolutize(int child, media::Item& item) const {
+    withBinding(child, [&](media::Backend& b) {
+        if (!item.thumb.empty() && item.thumb.rfind("http", 0) != 0) item.thumb = b.imageUrl(item.thumb);
+        if (!item.art.empty() && item.art.rfind("http", 0) != 0) item.art = b.imageUrl(item.art);
+        if (!item.clearLogo.empty() && item.clearLogo.rfind("http", 0) != 0) item.clearLogo = b.imageUrl(item.clearLogo);
+        if (!item.parentThumb.empty() && item.parentThumb.rfind("http", 0) != 0)
+            item.parentThumb = b.imageUrl(item.parentThumb);
+        if (!item.grandparentThumb.empty() && item.grandparentThumb.rfind("http", 0) != 0)
+            item.grandparentThumb = b.imageUrl(item.grandparentThumb);
+        if (!item.grandparentArt.empty() && item.grandparentArt.rfind("http", 0) != 0)
+            item.grandparentArt = b.imageUrl(item.grandparentArt);
+        if (!item.composite.empty() && item.composite.rfind("http", 0) != 0) item.composite = b.imageUrl(item.composite);
+    });
+}
+
+void AggregatedBackend::absolutize(int child, media::Hub& hub) const {
+    for (auto& item : hub.items) absolutize(child, item);
+}
+
+namespace {
+
+/// Provider labels, indexed by child, for the merged rows' source text.
+std::vector<std::string> namesOf(const std::vector<Source>& srcs) {
+    std::vector<std::string> out;
+    out.reserve(srcs.size());
+    for (const auto& s : srcs) out.push_back(s.name);
+    return out;
+}
+
+/// Builds a single merged Continue Watching row from whatever sources answered.
+media::Container<media::Hub> combineContinueWatching(const std::vector<std::pair<size_t, media::Container<media::Hub>>>& parts,
+    const std::vector<std::string>& names, int count) {
+    std::vector<std::pair<int, media::Item>> sightings;
+    std::string title;
+    for (const auto& [idx, container] : parts) {
+        for (const auto& hub : container.Items) {
+            if (title.empty()) title = hub.title;
+            for (const auto& item : hub.items) sightings.emplace_back((int)idx, item);
+        }
+    }
+    auto rows = mergeGroups(sightings, names, /*episodes=*/false);
+    std::vector<media::Item> items;
+    for (auto& g : rows) items.push_back(std::move(g.item));
+    std::stable_sort(items.begin(), items.end(), [](const media::Item& a, const media::Item& b) {
+        if (a.lastViewedAt != b.lastViewedAt) return a.lastViewedAt > b.lastViewedAt;
+        return a.viewOffset > b.viewOffset;
+    });
+    media::Hub row;
+    row.key = "home.continue:all";
+    row.hubIdentifier = "home.continue";
+    row.title = title;
+    row.type = media::mediaTypeClip;
+    for (auto& it : items) {
+        if ((int)row.items.size() >= count) break;
+        row.items.push_back(std::move(it));
+    }
+    media::Container<media::Hub> out;
+    out.Items.push_back(std::move(row));
+    out.TotalRecordCount = 1;
+    return out;
+}
+
+}  // namespace
+
+// ---- helpers ----------------------------------------------------------------
+
+void AggregatedBackend::encodeRows(int child, std::vector<media::Item>& items) {
+    for (auto& it : items) {
+        const std::string native = it.ratingKey.empty() ? it.key : it.ratingKey;
+        for (const auto& m : it.media)
+            if (!m.parts.empty()) rememberRoute(m.parts.front().key, child, native);
+        it.ratingKey = encodeId(child, native);
+        it.key = it.ratingKey;
+    }
+}
+
+void AggregatedBackend::encodeHub(int child, media::Hub& hub) {
+    encodeRows(child, hub.items);
+    if (!hub.key.empty() && hub.key.rfind(kIdPrefix, 0) != 0) hub.key = encodeId(child, hub.key);
+}
+
+void AggregatedBackend::rememberRow(const media::Item& row) {
+    if (row.ratingKey.empty()) return;
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    if (detailCache.size() > kMaxDetail) detailCache.clear();
+    detailCache[row.ratingKey] = row;
+}
+
+// ---- capabilities -----------------------------------------------------------
+
+const media::Capabilities& AggregatedBackend::caps() const {
+    static const media::Capabilities fallback = [] {
+        media::Capabilities c;
+        c.listKind = media::ListKind::None;
+        return c;
+    }();
+    if (children.empty() || !children.front()->backend) return fallback;
+    return children.front()->backend->caps();
+}
+
+// ---- sections ---------------------------------------------------------------
+
+void AggregatedBackend::listSections(media::Then<media::Container<media::Section>> then, media::OnError error) {
+    const size_t n = children.size();
+    auto res = std::make_shared<Results<media::Container<media::Section>>>(n);
+    auto live = alive;
+    auto finish = [this, res, then, error, live, n]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, n]() {
+            if (!live->load()) return;
+            media::Container<media::Section> out;
+            bool hasMovies = false, hasShows = false;
+            for (const auto& [idx, container] : parts) {
+                std::vector<media::Section> own;
+                for (auto& sec : container.Items) {
+                    if (sec.type == media::mediaTypeMovie) hasMovies = true;
+                    if (sec.type == media::mediaTypeShow) hasShows = true;
+                    media::Section tagged = sec;
+                    tagged.key = encodeId((int)idx, sec.key);
+                    own.push_back(tagged);
+                }
+                {
+                    std::lock_guard<std::mutex> lock(cacheMutex);
+                    sectionsByChild[(int)idx] = own;
+                }
+            }
+            // Combined rows first: the unified library is the default place to be.
+            if (n > 1 && hasMovies) {
+                media::Section s;
+                s.key = std::string(kAllPrefix) + media::mediaTypeMovie;
+                s.type = media::mediaTypeMovie;
+                s.title = "All movies";
+                out.Items.push_back(s);
+            }
+            if (n > 1 && hasShows) {
+                media::Section s;
+                s.key = std::string(kAllPrefix) + media::mediaTypeShow;
+                s.type = media::mediaTypeShow;
+                s.title = "All shows";
+                out.Items.push_back(s);
+            }
+            for (const auto& [idx, container] : parts) {
+                for (auto& sec : container.Items) {
+                    media::Section tagged = sec;
+                    tagged.key = encodeId((int)idx, sec.key);
+                    // name the source so two "Movies" libraries stay distinguishable
+                    tagged.title = sec.title + " · " + nameOf((int)idx);
+                    out.Items.push_back(tagged);
+                }
+            }
+            if (out.Items.empty() && error) {
+                error("no source answered");
+                return;
+            }
+            out.TotalRecordCount = (long)out.Items.size();
+            if (then) then(std::move(out));
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)n, finish);
+    fan->arm(deadlineMs);
+    for (size_t i = 0; i < n; ++i) {
+        auto slot = fan->slot();
+        auto bad = [slot](const std::string&) { slot(); };
+        withBinding((int)i, [&](media::Backend& b) {
+            b.listSections([res, i, slot](media::Container<media::Section> c) {
+                res->put(i, std::move(c));
+                slot();
+            }, bad);
+        });
+    }
+}
+
+std::vector<std::pair<std::string, std::string>> AggregatedBackend::sectionTabs(const std::string& sectionId) {
+    int child = 0;
+    std::string native;
+    if (decodeId(sectionId, child, native)) {
+        std::vector<std::pair<std::string, std::string>> out;
+        std::string prefix = encodeId(child, "");
+        prefix.pop_back();  // "agg:<child>"
+        withBinding(child, [&](media::Backend& b) {
+            for (auto& tab : b.sectionTabs(native)) out.emplace_back(prefix + ":" + tab.first, tab.second);
+        });
+        return out;
+    }
+    return {};  // combined section: the UI's own Suggestions/Collections/Genres
+}
+
+void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
+    media::Then<media::Container<media::Hub>> then, media::OnError error) {
+    const size_t n = children.size();
+    auto res = std::make_shared<Results<media::Container<media::Hub>>>(n);
+    auto live = alive;
+    auto finish = [this, res, then, error, live, count]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, count]() {
+            if (!live->load()) return;
+            media::Container<media::Hub> out;
+            std::vector<media::Hub> hubs;
+            for (const auto& [idx, container] : parts) {
+                for (const auto& hub : container.Items) {
+                    auto same = std::find_if(hubs.begin(), hubs.end(), [&hub](const media::Hub& h) {
+                        return !h.title.empty() && h.title == hub.title;
+                    });
+                    if (same == hubs.end()) {
+                        hubs.push_back(hub);
+                    } else {
+                        for (const auto& it : hub.items) same->items.push_back(it);
+                    }
+                }
+            }
+            const auto names = namesOf(sourceList);
+            for (auto& hub : hubs) {
+                if ((int)out.Items.size() >= count) break;
+                std::vector<std::pair<int, media::Item>> sightings;
+                for (auto& it : hub.items) {
+                    int child = 0;
+                    std::string native;
+                    if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
+                    else sightings.emplace_back(0, it);
+                }
+                auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+                hub.items.clear();
+                for (auto& g : groups) {
+                    if ((int)hub.items.size() >= count) break;
+                    rememberRow(g.item);
+                    hub.items.push_back(std::move(g.item));
+                }
+                out.Items.push_back(std::move(hub));
+            }
+            out.TotalRecordCount = (long)out.Items.size();
+            if (then && (!out.Items.empty() || !error)) then(std::move(out));
+            else if (error) error("no source answered");
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)n, finish);
+    fan->arm(deadlineMs);
+    for (size_t i = 0; i < n; ++i) {
+        auto slot = fan->slot();
+        withBinding((int)i, [&, res, slot, i](media::Backend& b) {
+            b.getHomeHubs(count, excludeContinueWatching, [this, res, slot, i](media::Container<media::Hub> c) {
+                media::Container<media::Hub> tagged;
+                for (auto& hub : c.Items) {
+                    encodeHub((int)i, hub);
+                    for (auto& it : hub.items) absolutize((int)i, it);
+                }
+                tagged = std::move(c);
+                res->put(i, std::move(tagged));
+                slot();
+            }, [slot](const std::string&) { slot(); });
+        });
+    }
+}
+
+void AggregatedBackend::getSectionHubs(const std::string& sectionId, int count,
+    media::Then<media::Container<media::Hub>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    if (!decodeId(sectionId, child, native)) {
+        if (error) error("not a source section");
+        return;
+    }
+    withBinding(child, [&](media::Backend& b) {
+        b.getSectionHubs(native, count, [then](media::Container<media::Hub> c) {
+            if (then) then(std::move(c));
+        }, error);
+    });
+}
+
+void AggregatedBackend::getContinueWatching(int count, media::Then<media::Container<media::Hub>> then,
+    media::OnError error) {
+    const size_t n = children.size();
+    auto res = std::make_shared<Results<media::Container<media::Hub>>>(n);
+    auto live = alive;
+    auto names = namesOf(sourceList);
+    auto finish = [this, res, then, error, live, count, names]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, count, names]() {
+            if (!live->load()) return;
+            auto out = combineContinueWatching(parts, names, count);
+            if (then) then(std::move(out));
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)n, finish);
+    fan->arm(deadlineMs);
+    for (size_t i = 0; i < n; ++i) {
+        auto slot = fan->slot();
+        withBinding((int)i, [&, res, slot, i](media::Backend& b) {
+            b.getContinueWatching(count, [this, res, slot, i](media::Container<media::Hub> c) {
+                for (auto& hub : c.Items) {
+                    encodeHub((int)i, hub);
+                    for (auto& it : hub.items) absolutize((int)i, it);
+                }
+                res->put(i, std::move(c));
+                slot();
+            }, [slot](const std::string&) { slot(); });
+        });
+    }
+}
+
+void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media::GridQuery& q, size_t start,
+    size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    // a source's own library: straight through
+    int child = 0;
+    std::string native;
+    if (decodeId(sectionId, child, native)) {
+        withBinding(child, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, then, error); });
+        return;
+    }
+    // combined section: every source carrying that kind, merged then paginated
+    std::string kind;
+    const std::string allPrefix(kAllPrefix);
+    if (sectionId.rfind(allPrefix, 0) == 0) kind = sectionId.substr(allPrefix.size());
+    std::vector<std::pair<int, std::string>> tasks;  // (child, native section key)
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        for (const auto& [idx, secs] : sectionsByChild)
+            for (const auto& sec : secs)
+                if (kind.empty() || sec.type == kind) {
+                    int c = 0;
+                    std::string s;
+                    if (decodeId(sec.key, c, s)) tasks.emplace_back(c, s);
+                }
+    }
+    if (tasks.empty()) {  // nothing cached yet: the preferred source's own section
+        withBinding(0, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, then, error); });
+        return;
+    }
+    const size_t want = std::min<size_t>(start + size, 300);
+    auto res = std::make_shared<Results<media::Container<media::Item>>>(tasks.size());
+    auto live = alive;
+    auto names = namesOf(sourceList);
+    auto finish = [this, res, then, error, live, start, size, names]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, start, size, names]() {
+            if (!live->load()) return;
+            std::vector<std::pair<int, media::Item>> sightings;
+            long total = 0;
+            for (const auto& [taskIdx, container] : parts) {
+                total += container.TotalRecordCount;
+                for (const auto& it : container.Items) {
+                    int child = 0;
+                    std::string native;
+                    if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
+                }
+            }
+            auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+            media::Container<media::Item> out;
+            size_t i = 0;
+            for (auto& g : groups) {
+                rememberRow(g.item);
+                if (i >= start && i < start + size) out.Items.push_back(std::move(g.item));
+                ++i;
+            }
+            out.StartIndex = (long)start;
+            out.TotalRecordCount = total;
+            if (then) then(std::move(out));
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)tasks.size(), finish);
+    fan->arm(deadlineMs);
+    for (size_t t = 0; t < tasks.size(); ++t) {
+        auto slot = fan->slot();
+        const int c = tasks[t].first;
+        const std::string key = tasks[t].second;
+        withBinding(c, [&, res, slot, t, c, key](media::Backend& b) {
+            b.getLibraryGrid(key, q, 0, want, [this, res, slot, t, c](media::Container<media::Item> cont) {
+                encodeRows(c, cont.Items);
+                for (auto& it : cont.Items) absolutize(c, it);
+                res->put(t, std::move(cont));
+                slot();
+            }, [slot](const std::string&) { slot(); });
+        });
+    }
+}
+
+void AggregatedBackend::getCollectionChildren(const std::string& collectionId, size_t start, size_t size,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(collectionId, native);
+    decodeId(collectionId, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getCollectionChildren(native, start, size, then, error); });
+}
+
+void AggregatedBackend::getHubPage(const std::string& hubKey, size_t start, size_t size,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    if (!decodeId(hubKey, child, native)) {
+        withBinding(0, [&](media::Backend& b) { b.getHubPage(hubKey, start, size, then, error); });
+        return;
+    }
+    withBinding(child, [&](media::Backend& b) { b.getHubPage(native, start, size, then, error); });
+}
+
+// ---- detail, children, episodes ---------------------------------------------
+
+void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::Then<media::Item> then,
+    media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    std::optional<media::Item> cached;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = detailCache.find(id);
+        if (it != detailCache.end()) cached = it->second;
+    }
+    auto live = alive;
+    withBinding(child, [&, id, child, native, cached, then, error, live, full](media::Backend& b) {
+        b.getItemDetail(native, full, [this, id, child, native, cached, then, live](media::Item fresh) {
+            if (!live->load()) return;
+            for (const auto& m : fresh.media)
+                if (!m.parts.empty()) this->rememberRoute(m.parts.front().key, child, native);
+            brls::sync([this, id, cached, fresh, then, live]() {
+                if (!live->load()) return;
+                media::Item row = cached ? *cached : fresh;
+                if (cached) mergeInto(row, fresh, "");  // fresh detail adds, never erases sources
+                row.ratingKey = id;
+                row.key = id;
+                rememberRow(row);
+                if (then) then(std::move(row));
+            });
+        }, error);
+    });
+}
+
+media::Section AggregatedBackend::sectionOfSync(const std::string& id) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    media::Section out;
+    withBinding(child, [&](media::Backend& b) { out = b.sectionOfSync(native); });
+    return out;
+}
+
+std::optional<media::Item> AggregatedBackend::getItemDetailSync(const std::string& id) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    std::optional<media::Item> out;
+    withBinding(child, [&](media::Backend& b) { out = b.getItemDetailSync(native); });
+    return out;
+}
+
+std::vector<media::Item> AggregatedBackend::getChildrenSync(const std::string& id) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    std::vector<media::Item> out;
+    withBinding(child, [&](media::Backend& b) { out = b.getChildrenSync(native); });
+    return out;
+}
+
+void AggregatedBackend::getChildren(
+    const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getChildren(native, then, error); });
+}
+
+void AggregatedBackend::getArtistAlbums(
+    const std::string& artistId, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(artistId, native);
+    decodeId(artistId, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getArtistAlbums(native, then, error); });
+}
+
+void AggregatedBackend::getArtistTracks(
+    const std::string& artistId, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(artistId, native);
+    decodeId(artistId, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getArtistTracks(native, then, error); });
+}
+
+void AggregatedBackend::getAllEpisodes(const std::string& showId, bool includeStreams,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    const std::vector<Route> routes = membersOf(showId);
+    if (routes.size() < 2) {
+        const Route r = routes.empty() ? Route{0, showId} : routes.front();
+        withBinding(r.child, [&](media::Backend& b) { b.getAllEpisodes(r.itemId, includeStreams, then, error); });
+        return;
+    }
+    // The same show on several servers: one row per (season, episode), every
+    // server's availability merged onto it.
+    auto res = std::make_shared<Results<media::Container<media::Item>>>(routes.size());
+    auto live = alive;
+    auto names = namesOf(sourceList);
+    auto finish = [this, res, then, error, live, routes, names, showId]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, routes, names, showId]() {
+            if (!live->load()) return;
+            std::vector<std::pair<int, media::Item>> sightings;
+            for (const auto& [idx, container] : parts) {
+                if (idx >= routes.size()) continue;
+                for (const auto& ep : container.Items) sightings.emplace_back(routes[idx].child, ep);
+            }
+            auto groups = mergeGroups(sightings, names, /*episodes=*/true);
+            for (auto& g : groups) {
+                std::vector<Route> membersForRow;
+                for (size_t k = 0; k < g.providers.size(); ++k)
+                    membersForRow.push_back(Route{g.providers[k], k < g.natives.size() ? g.natives[k] : g.item.ratingKey});
+                rememberMembers(g.item.ratingKey, membersForRow);
+            }
+            media::Container<media::Item> out;
+            for (auto& g : groups) out.Items.push_back(std::move(g.item));
+            out.TotalRecordCount = (long)out.Items.size();
+            if (then) then(std::move(out));
+            (void)showId;
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)routes.size(), finish);
+    fan->arm(deadlineMs);
+    for (size_t i = 0; i < routes.size(); ++i) {
+        auto slot = fan->slot();
+        const Route r = routes[i];
+        withBinding(r.child, [&, res, slot, i, r](media::Backend& b) {
+            b.getAllEpisodes(r.itemId, includeStreams, [this, res, slot, i, r](media::Container<media::Item> c) {
+                encodeRows(r.child, c.Items);
+                for (auto& it : c.Items) absolutize(r.child, it);
+                res->put(i, std::move(c));
+                slot();
+            }, [slot](const std::string&) { slot(); });
+        });
+    }
+}
+
+const std::vector<media::Item>* AggregatedBackend::keptEpisodes(const std::string& showId) const {
+    int child = 0;
+    std::string native;
+    childOf(showId, native);
+    decodeId(showId, child, native);
+    const std::vector<media::Item>* out = nullptr;
+    withBinding(child, [&](media::Backend& b) { out = b.keptEpisodes(native); });
+    return out;
+}
+
+void AggregatedBackend::getNextUp(
+    const std::string& showId, std::function<void(media::Item, bool)> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(showId, native);
+    decodeId(showId, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getNextUp(native, then, error); });
+}
+
+void AggregatedBackend::getExtras(
+    const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getExtras(native, then, error); });
+}
+
+void AggregatedBackend::getRelated(
+    const std::string& id, int count, media::Then<media::Container<media::Hub>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getRelated(native, count, then, error); });
+}
+
+void AggregatedBackend::getPersonMedia(const std::string& personId, int count,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(personId, native);
+    decodeId(personId, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getPersonMedia(native, count, then, error); });
+}
+
+// ---- search -----------------------------------------------------------------
+
+void AggregatedBackend::search(const std::string& query, media::MediaKind kind, int limit,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    const size_t n = children.size();
+    auto res = std::make_shared<Results<media::Container<media::Item>>>(n);
+    auto live = alive;
+    auto names = namesOf(sourceList);
+    auto finish = [this, res, then, error, live, limit, names]() {
+        if (!live->load()) return;
+        auto parts = res->entries();
+        brls::sync([this, parts, then, error, live, limit, names]() {
+            if (!live->load()) return;
+            std::vector<std::pair<int, media::Item>> sightings;
+            for (const auto& [idx, container] : parts)
+                for (const auto& it : container.Items) {
+                    int child = 0;
+                    std::string native;
+                    if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
+                }
+            auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+            media::Container<media::Item> out;
+            for (auto& g : groups) {
+                if ((int)out.Items.size() >= limit) break;
+                rememberRow(g.item);
+                out.Items.push_back(std::move(g.item));
+            }
+            out.TotalRecordCount = (long)out.Items.size();
+            if (then) then(std::move(out));
+        });
+    };
+    auto fan = std::make_shared<Fanout>((int)n, finish);
+    fan->arm(deadlineMs);
+    for (size_t i = 0; i < n; ++i) {
+        auto slot = fan->slot();
+        withBinding((int)i, [&, res, slot, i](media::Backend& b) {
+            b.search(query, kind, limit, [this, res, slot, i](media::Container<media::Item> c) {
+                encodeRows((int)i, c.Items);
+                for (auto& it : c.Items) absolutize((int)i, it);
+                res->put(i, std::move(c));
+                slot();
+            }, [slot](const std::string&) { slot(); });
+        });
+    }
+}
+
+// ---- recently added / genres / collections / playlists (preferred source) ----
+
+void AggregatedBackend::getRecentlyAdded(
+    size_t start, size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    withBinding(0, [&](media::Backend& b) { b.getRecentlyAdded(start, size, then, error); });
+}
+
+void AggregatedBackend::getGenres(const std::string& sectionId, media::MediaKind kind,
+    media::Then<media::Container<media::Section>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    if (!decodeId(sectionId, child, native)) {
+        withBinding(0, [&](media::Backend& b) { b.getGenres("", kind, then, error); });
+        return;
+    }
+    withBinding(child, [&](media::Backend& b) { b.getGenres(native, kind, then, error); });
+}
+
+void AggregatedBackend::getCollections(const std::string& sectionId, size_t start, size_t size,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    if (!decodeId(sectionId, child, native)) {
+        withBinding(0, [&](media::Backend& b) { b.getCollections("", start, size, then, error); });
+        return;
+    }
+    withBinding(child, [&](media::Backend& b) { b.getCollections(native, start, size, then, error); });
+}
+
+void AggregatedBackend::getPlaylists(
+    size_t start, size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    withBinding(0, [&](media::Backend& b) { b.getPlaylists(start, size, then, error); });
+}
+
+void AggregatedBackend::getPlaylistItems(const std::string& playlistId, size_t start, size_t size,
+    media::Then<media::Container<media::Item>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(playlistId, native);
+    decodeId(playlistId, child, native);
+    withBinding(child, [&](media::Backend& b) { b.getPlaylistItems(native, start, size, then, error); });
+}
+
+// ---- item actions -----------------------------------------------------------
+
+void AggregatedBackend::markWatched(const std::string& id) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.markWatched(native); });
+}
+
+void AggregatedBackend::markUnwatched(const std::string& id) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.markUnwatched(native); });
+}
+
+void AggregatedBackend::clearProgress(const std::string& id) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.clearProgress(native); });
+}
+
+// ---- playback ---------------------------------------------------------------
+
+media::PlaybackSource AggregatedBackend::resolvePlayback(
+    const media::Item& item, const media::Media& version, const media::PlaybackOptions& opts) {
+    // Which source owns the file being played? The route was recorded while the
+    // row was merged; a file we have never seen falls back to the row's source.
+    int child = -1;
+    std::string native;
+    const std::string key = version.parts.empty() ? std::string() : version.parts.front().key;
+    if (!key.empty()) {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = routes.find(key);
+        if (it != routes.end()) {
+            child = it->second.child;
+            native = it->second.itemId;
+        }
+    }
+    int idChild = 0;
+    std::string idNative;
+    childOf(item.ratingKey, idNative);
+    decodeId(item.ratingKey, idChild, idNative);
+    if (child < 0) {
+        child = idChild;
+        native = idNative.empty() ? item.ratingKey : idNative;
+    }
+    media::Item copy = item;
+    copy.ratingKey = native;
+    copy.key = native;
+    media::PlaybackSource out;
+    withBinding(child, [&](media::Backend& b) { out = b.resolvePlayback(copy, version, opts); });
+    lastPlayed = {child, native};
+    brls::Logger::info("aggregate: playing '{}' from source #{}", copy.title, child);
+    return out;
+}
+
+std::string AggregatedBackend::subtitleSidecarUrl(const std::string& streamKey) const {
+    const int child = lastPlayed.first >= 0 ? lastPlayed.first : 0;
+    std::string out;
+    withBinding(child, [&](media::Backend& b) { out = b.subtitleSidecarUrl(streamKey); });
+    return out;
+}
+
+void AggregatedBackend::getSubtitles(
+    const media::Item& item, media::Then<std::vector<media::Stream>> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(item.ratingKey, native);
+    decodeId(item.ratingKey, child, native);
+    media::Item copy = item;
+    copy.ratingKey = native;
+    copy.key = native;
+    withBinding(child, [&](media::Backend& b) { b.getSubtitles(copy, then, error); });
+}
+
+std::string AggregatedBackend::subtitleMenuHint() const {
+    std::string out;
+    withBinding(0, [&](media::Backend& b) { out = b.subtitleMenuHint(); });
+    return out;
+}
+
+void AggregatedBackend::reportProgress(
+    const std::string& id, media::PlayState state, int64_t posMs, int64_t durMs, const std::string& sessionId) {
+    int child = 0;
+    std::string native;
+    childOf(id, native);
+    decodeId(id, child, native);
+    withBinding(child, [&](media::Backend& b) { b.reportProgress(native, state, posMs, durMs, sessionId); });
+    // A merged row played from another source: that source keeps its own progress
+    // too, so both servers offer the right resume position next time.
+    if (lastPlayed.first >= 0 && lastPlayed.first != child && lastPlayed.second == native) {
+        withBinding(lastPlayed.first,
+            [&](media::Backend& b) { b.reportProgress(native, state, posMs, durMs, sessionId); });
+    }
+}
+
+// ---- url helpers ------------------------------------------------------------
+
+std::string AggregatedBackend::imageUrl(const std::string& path, int width, int height) const {
+    if (path.rfind("http", 0) == 0) return path;  // already absolute (Stremio, or resolved at merge time)
+    std::string out;
+    withBinding(0, [&](media::Backend& b) { out = b.imageUrl(path, width, height); });
+    return out;
+}
+
+std::string AggregatedBackend::imageUrlExternal(const std::string& absoluteUrl, int width, int height) const {
+    std::string out;
+    withBinding(0, [&](media::Backend& b) { out = b.imageUrlExternal(absoluteUrl, width, height); });
+    return out;
+}
+
+std::string AggregatedBackend::downloadUrl(const std::string& partKey) const {
+    int child = 0;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = routes.find(partKey);
+        if (it != routes.end()) child = it->second.child;
+    }
+    std::string out;
+    withBinding(child, [&](media::Backend& b) { out = b.downloadUrl(partKey); });
+    return out;
+}
+
+HTTP::Header AggregatedBackend::authHeaders() const {
+    HTTP::Header out;
+    withBinding(0, [&](media::Backend& b) { out = b.authHeaders(); });
+    return out;
+}
+
+// ---- personal list: the preferred source's -----------------------------------
+
+bool AggregatedBackend::canList(const media::Item& item) const {
+    int child = 0;
+    std::string native;
+    childOf(item.ratingKey, native);
+    decodeId(item.ratingKey, child, native);
+    media::Item copy = item;
+    copy.ratingKey = native;
+    bool out = false;
+    withBinding(child, [&](media::Backend& b) { out = b.canList(copy); });
+    return out;
+}
+
+void AggregatedBackend::listWatchlist(const std::string& sortField, media::MediaKind kind, size_t start,
+    size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) {
+    withBinding(0, [&](media::Backend& b) { b.listWatchlist(sortField, kind, start, size, then, error); });
+}
+
+void AggregatedBackend::getWatchlistState(const media::Item& item, media::Then<bool> then, media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(item.ratingKey, native);
+    decodeId(item.ratingKey, child, native);
+    media::Item copy = item;
+    copy.ratingKey = native;
+    withBinding(child, [&](media::Backend& b) { b.getWatchlistState(copy, then, error); });
+}
+
+void AggregatedBackend::setWatchlisted(const media::Item& item, bool add, std::function<void()> then,
+    media::OnError error) {
+    int child = 0;
+    std::string native;
+    childOf(item.ratingKey, native);
+    decodeId(item.ratingKey, child, native);
+    media::Item copy = item;
+    copy.ratingKey = native;
+    withBinding(child, [&](media::Backend& b) { b.setWatchlisted(copy, add, then, error); });
+}
+
+void AggregatedBackend::matchInLibrary(const std::string& guid, media::Then<media::Item> then, media::OnError error) {
+    withBinding(0, [&](media::Backend& b) { b.matchInLibrary(guid, then, error); });
+}
+
+}  // namespace aggregate

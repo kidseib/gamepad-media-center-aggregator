@@ -4,6 +4,7 @@
     at the UI call sites. Reads the active server/token from AppConfig live.
 */
 
+#include "api/aggregate/binding.hpp"
 #include "api/plex/backend.hpp"
 #include "api/plex.hpp"
 #include "api/plex/watchlist.hpp"
@@ -15,6 +16,21 @@
 using namespace brls::literals;  // for _i18n
 
 namespace plex {
+
+namespace {
+
+/// Server URL / token of the source in force: the binding installed by the
+/// aggregator when several servers are configured, else the active server.
+std::string sourceBase() {
+    if (auto* b = media::boundSourceFor(media::BackendType::Plex); b && !b->url.empty()) return b->url;
+    return AppConfig::instance().getUrl();
+}
+std::string sourceToken() {
+    if (auto* b = media::boundSourceFor(media::BackendType::Plex)) return b->token;
+    return AppConfig::instance().getToken();
+}
+
+}  // namespace
 
 const media::Capabilities& PlexBackend::caps() const {
     static const media::Capabilities c = []() {
@@ -30,7 +46,7 @@ const media::Capabilities& PlexBackend::caps() const {
 
 void PlexBackend::listSections(media::Then<media::Container<media::Section>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
-    getJSON<media::Container<media::Section>>(conf.getUrl(), conf.getToken(), then, error, apiSections);
+    getJSON<media::Container<media::Section>>(sourceBase(), sourceToken(), then, error, apiSections);
 }
 
 void PlexBackend::getHomeHubs(
@@ -38,20 +54,20 @@ void PlexBackend::getHomeHubs(
     auto& conf = AppConfig::instance();
     HTTP::Form form = {{"count", std::to_string(count)}};
     if (excludeContinueWatching) form["excludeContinueWatching"] = "1";
-    getJSON<media::Container<media::Hub>>(conf.getUrl(), conf.getToken(), then, error, apiHubs, HTTP::encode_form(form));
+    getJSON<media::Container<media::Hub>>(sourceBase(), sourceToken(), then, error, apiHubs, HTTP::encode_form(form));
 }
 
 void PlexBackend::getSectionHubs(
     const std::string& sectionId, int count, media::Then<media::Container<media::Hub>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
     std::string query = HTTP::encode_form({{"count", std::to_string(count)}});
-    getJSON<media::Container<media::Hub>>(conf.getUrl(), conf.getToken(), then, error, apiHubsSection, sectionId, query);
+    getJSON<media::Container<media::Hub>>(sourceBase(), sourceToken(), then, error, apiHubsSection, sectionId, query);
 }
 
 void PlexBackend::getContinueWatching(int count, media::Then<media::Container<media::Hub>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
     std::string query = HTTP::encode_form({{"count", std::to_string(count)}});
-    getJSON<media::Container<media::Hub>>(conf.getUrl(), conf.getToken(), then, error, apiHubContinue, query);
+    getJSON<media::Container<media::Hub>>(sourceBase(), sourceToken(), then, error, apiHubContinue, query);
 }
 
 void PlexBackend::getLibraryGrid(const std::string& sectionId, const media::GridQuery& q, size_t start, size_t size,
@@ -77,7 +93,7 @@ void PlexBackend::getLibraryGrid(const std::string& sectionId, const media::Grid
         query["type"] = std::to_string(typeTrack);
     addPagination(query, start, size);
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(), then, error, apiSectionAll, sectionId, HTTP::encode_form(query));
+        sourceBase(), sourceToken(), then, error, apiSectionAll, sectionId, HTTP::encode_form(query));
 }
 
 void PlexBackend::getCollectionChildren(const std::string& collectionId, size_t start, size_t size,
@@ -86,7 +102,7 @@ void PlexBackend::getCollectionChildren(const std::string& collectionId, size_t 
     HTTP::Form query;
     addPagination(query, start, size);
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(), then, error, apiCollectionChildren, collectionId, HTTP::encode_form(query));
+        sourceBase(), sourceToken(), then, error, apiCollectionChildren, collectionId, HTTP::encode_form(query));
 }
 
 void PlexBackend::getHubPage(const std::string& hubKey, size_t start, size_t size,
@@ -97,7 +113,7 @@ void PlexBackend::getHubPage(const std::string& hubKey, size_t start, size_t siz
     // hub order = server order: no sort; the key may already carry parameters
     std::string sep = hubKey.find('?') == std::string::npos ? "?" : "&";
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(), then, error, "{}{}{}", hubKey, sep, HTTP::encode_form(query));
+        sourceBase(), sourceToken(), then, error, "{}{}{}", hubKey, sep, HTTP::encode_form(query));
 }
 
 void PlexBackend::getItemDetail(
@@ -111,7 +127,7 @@ void PlexBackend::getItemDetail(
                                })
                              : "";
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(),
+        sourceBase(), sourceToken(),
         [then, error](const media::Container<media::Item>& r) {
             if (r.Items.empty()) {
                 if (error) error("main/plex/unreachable"_i18n);
@@ -125,21 +141,21 @@ void PlexBackend::getItemDetail(
 void PlexBackend::getChildren(
     const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
-    getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiChildren, id, "");
+    getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiChildren, id, "");
 }
 
 std::optional<media::Item> PlexBackend::getItemDetailSync(const std::string& id) {
     auto& conf = AppConfig::instance();
-    std::string url = conf.getUrl() + fmt::format(fmt::runtime(apiMetadata), id, "");
-    auto c = getSync(url, conf.getToken()).get<media::Container<media::Item>>();
+    std::string url = sourceBase() + fmt::format(fmt::runtime(apiMetadata), id, "");
+    auto c = getSync(url, sourceToken()).get<media::Container<media::Item>>();
     if (c.Items.empty()) return std::nullopt;
     return c.Items.front();
 }
 
 std::vector<media::Item> PlexBackend::getChildrenSync(const std::string& id) {
     auto& conf = AppConfig::instance();
-    std::string url = conf.getUrl() + fmt::format(fmt::runtime(apiChildren), id, "");
-    return getSync(url, conf.getToken()).get<media::Container<media::Item>>().Items;
+    std::string url = sourceBase() + fmt::format(fmt::runtime(apiChildren), id, "");
+    return getSync(url, sourceToken()).get<media::Container<media::Item>>().Items;
 }
 
 void PlexBackend::getArtistTracks(
@@ -147,7 +163,7 @@ void PlexBackend::getArtistTracks(
     // all tracks of an artist (across albums): Plex exposes them via allLeaves,
     // like a show's episodes (issue #11).
     auto& conf = AppConfig::instance();
-    getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiAllLeaves, artistId);
+    getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiAllLeaves, artistId);
 }
 
 void PlexBackend::getAllEpisodes(const std::string& showId, bool includeStreams,
@@ -156,21 +172,21 @@ void PlexBackend::getAllEpisodes(const std::string& showId, bool includeStreams,
     if (includeStreams) {
         std::string query = HTTP::encode_form({{"includeStreams", "1"}});
         getJSON<media::Container<media::Item>>(
-            conf.getUrl(), conf.getToken(), then, error, apiGrandchildren, showId, query);
+            sourceBase(), sourceToken(), then, error, apiGrandchildren, showId, query);
     } else {
-        getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiAllLeaves, showId);
+        getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiAllLeaves, showId);
     }
 }
 
 void PlexBackend::getNextUp(const std::string& showId, std::function<void(media::Item, bool)> then, media::OnError) {
     auto& conf = AppConfig::instance();
-    std::string url = conf.getUrl() + fmt::format("/library/metadata/{}?includeOnDeck=1", showId);
+    std::string url = sourceBase() + fmt::format("/library/metadata/{}?includeOnDeck=1", showId);
     // fully watched show (no OnDeck): first episode via allLeaves paginated 0-1
     HTTP::Form firstQuery;
     addPagination(firstQuery, 0, 1);
     std::string firstUrl =
-        conf.getUrl() + fmt::format(fmt::runtime(apiAllLeaves), showId) + "?" + HTTP::encode_form(firstQuery);
-    std::string token = conf.getToken();
+        sourceBase() + fmt::format(fmt::runtime(apiAllLeaves), showId) + "?" + HTTP::encode_form(firstQuery);
+    std::string token = sourceToken();
     brls::async([url, firstUrl, token, then]() {
         std::vector<media::Item> items;
         bool fromStart = false;
@@ -202,21 +218,21 @@ void PlexBackend::getNextUp(const std::string& showId, std::function<void(media:
 void PlexBackend::getExtras(
     const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
-    getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiExtras, id);
+    getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiExtras, id);
 }
 
 void PlexBackend::getRelated(
     const std::string& id, int count, media::Then<media::Container<media::Hub>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
     std::string query = HTTP::encode_form({{"count", std::to_string(count)}});
-    getJSON<media::Container<media::Hub>>(conf.getUrl(), conf.getToken(), then, error, apiHubRelated, id, query);
+    getJSON<media::Container<media::Hub>>(sourceBase(), sourceToken(), then, error, apiHubRelated, id, query);
 }
 
 void PlexBackend::getPersonMedia(const std::string& personId, int count,
     media::Then<media::Container<media::Item>> then, media::OnError error) {
     auto& conf = AppConfig::instance();
     std::string query = HTTP::encode_form({{"count", std::to_string(count)}});
-    getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiPersonMedia, personId, query);
+    getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiPersonMedia, personId, query);
 }
 
 void PlexBackend::search(const std::string& query, media::MediaKind kind, int limit,
@@ -234,7 +250,7 @@ void PlexBackend::search(const std::string& query, media::MediaKind kind, int li
         {"searchTypes", searchTypes},
         {"includeCollections", "1"},
     });
-    getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiSearch, q);
+    getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiSearch, q);
 }
 
 void PlexBackend::getRecentlyAdded(
@@ -243,7 +259,7 @@ void PlexBackend::getRecentlyAdded(
     HTTP::Form form;
     addPagination(form, start, size);
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(), then, error, "/library/recentlyAdded?{}", HTTP::encode_form(form));
+        sourceBase(), sourceToken(), then, error, "/library/recentlyAdded?{}", HTTP::encode_form(form));
 }
 
 void PlexBackend::getGenres(const std::string& sectionId, media::MediaKind kind,
@@ -254,7 +270,7 @@ void PlexBackend::getGenres(const std::string& sectionId, media::MediaKind kind,
                      kind == media::MediaKind::Track)
                    ? typeArtist
                    : typeMovie;
-    getJSON<media::Container<media::Section>>(conf.getUrl(), conf.getToken(), then, error, apiSectionGenres, sectionId, type);
+    getJSON<media::Container<media::Section>>(sourceBase(), sourceToken(), then, error, apiSectionGenres, sectionId, type);
 }
 
 void PlexBackend::getCollections(const std::string& sectionId, size_t start, size_t size,
@@ -263,7 +279,7 @@ void PlexBackend::getCollections(const std::string& sectionId, size_t start, siz
     HTTP::Form query;
     addPagination(query, start, size);
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(), then, error, apiCollections, sectionId, HTTP::encode_form(query));
+        sourceBase(), sourceToken(), then, error, apiCollections, sectionId, HTTP::encode_form(query));
 }
 
 void PlexBackend::getPlaylists(
@@ -276,7 +292,7 @@ void PlexBackend::getPlaylists(
     // Music playlists added for issue #11; video playlists keep working. Photo
     // playlists, if any, fall through to the video grid harmlessly.
     addPagination(query, start, size);
-    getJSON<media::Container<media::Item>>(conf.getUrl(), conf.getToken(), then, error, apiPlaylists, HTTP::encode_form(query));
+    getJSON<media::Container<media::Item>>(sourceBase(), sourceToken(), then, error, apiPlaylists, HTTP::encode_form(query));
 }
 
 void PlexBackend::getPlaylistItems(const std::string& playlistId, size_t start, size_t size,
@@ -285,19 +301,19 @@ void PlexBackend::getPlaylistItems(const std::string& playlistId, size_t start, 
     HTTP::Form query;
     addPagination(query, start, size);
     getJSON<media::Container<media::Item>>(
-        conf.getUrl(), conf.getToken(), then, error, apiPlaylistItems, playlistId, HTTP::encode_form(query));
+        sourceBase(), sourceToken(), then, error, apiPlaylistItems, playlistId, HTTP::encode_form(query));
 }
 
 // ---- item actions --------------------------------------------------------------
 
 void PlexBackend::markWatched(const std::string& id) {
     auto& conf = AppConfig::instance();
-    getAction(conf.getUrl(), conf.getToken(), nullptr, apiScrobble, id);
+    getAction(sourceBase(), sourceToken(), nullptr, apiScrobble, id);
 }
 
 void PlexBackend::markUnwatched(const std::string& id) {
     auto& conf = AppConfig::instance();
-    getAction(conf.getUrl(), conf.getToken(), nullptr, apiUnscrobble, id);
+    getAction(sourceBase(), sourceToken(), nullptr, apiUnscrobble, id);
 }
 
 // ---- playback ------------------------------------------------------------------
@@ -311,7 +327,7 @@ media::PlaybackSource PlexBackend::directSource(const media::Media& version, int
     const media::Part& part = version.parts.front();
     // the download URL: Plex Relay answers the bare part GET with HTTP 500 but
     // serves ?download=1, with the same bytes and Range support
-    std::string url = download ? this->downloadUrl(part.key) : withToken(conf.getUrl() + part.key, conf.getToken());
+    std::string url = download ? this->downloadUrl(part.key) : withToken(sourceBase() + part.key, sourceToken());
     return {url, ssextra.str(), false, "directplay"};
 }
 
@@ -355,7 +371,7 @@ media::PlaybackSource PlexBackend::resolvePlayback(
             {"X-Plex-Client-Identifier", conf.getDeviceId()},
             {"X-Plex-Product", AppVersion::getPackageName()},
             {"X-Plex-Version", AppVersion::getVersion()},
-            {"X-Plex-Token", conf.getToken()},
+            {"X-Plex-Token", sourceToken()},
         };
         if (opts.seekMs > 0) aform["offset"] = std::to_string(opts.seekMs / 1000);  // whole seconds
         std::string aquery = HTTP::encode_form(aform);
@@ -363,7 +379,7 @@ media::PlaybackSource PlexBackend::resolvePlayback(
         // decision (same gating as video): >= 2000 = failure, 1000 = direct only.
         // Any exception (endpoint absent/unreachable) -> conservative direct play.
         try {
-            std::string decUrl = conf.getUrl() + fmt::format(fmt::runtime(apiMusicTranscodeDecision), aquery);
+            std::string decUrl = sourceBase() + fmt::format(fmt::runtime(apiMusicTranscodeDecision), aquery);
             nlohmann::json decision = getSync(decUrl, "", 10000);
             const nlohmann::json& mc = decision.contains("MediaContainer") ? decision.at("MediaContainer") : decision;
             int64_t general = media::jint(mc, "generalDecisionCode");
@@ -379,7 +395,7 @@ media::PlaybackSource PlexBackend::resolvePlayback(
 
         std::string aextra = fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
         if (HTTP::PROXY_STATUS) aextra += fmt::format(",http-proxy=\"{}\"", HTTP::PROXY);
-        std::string aplay = conf.getUrl() + fmt::format(fmt::runtime(apiMusicTranscodeStart), aquery);
+        std::string aplay = sourceBase() + fmt::format(fmt::runtime(apiMusicTranscodeStart), aquery);
         return {aplay, aextra, true, "transcode", audioSession};
     }
 
@@ -407,7 +423,7 @@ media::PlaybackSource PlexBackend::resolvePlayback(
         {"X-Plex-Client-Identifier", conf.getDeviceId()},
         {"X-Plex-Product", AppVersion::getPackageName()},
         {"X-Plex-Version", AppVersion::getVersion()},
-        {"X-Plex-Token", conf.getToken()},
+        {"X-Plex-Token", sourceToken()},
     };
     if (opts.audioStreamId > 0) form["audioStreamID"] = std::to_string(opts.audioStreamId);
     if (opts.subtitleStreamId > 0) {
@@ -446,7 +462,7 @@ media::PlaybackSource PlexBackend::resolvePlayback(
     std::string query = HTTP::encode_form(form) + "&X-Plex-Client-Profile-Extra=" + profile;
 
     // decision: codes >= 2000 = failure, 1000 = direct play only
-    std::string url = conf.getUrl() + fmt::format(fmt::runtime(apiTranscodeDecision), query);
+    std::string url = sourceBase() + fmt::format(fmt::runtime(apiTranscodeDecision), query);
     nlohmann::json decision = getSync(url, "", 10000);
     const nlohmann::json& mc = decision.contains("MediaContainer") ? decision.at("MediaContainer") : decision;
     int64_t general = media::jint(mc, "generalDecisionCode");
@@ -467,13 +483,13 @@ media::PlaybackSource PlexBackend::resolvePlayback(
     std::string extra = fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
     if (opts.seekMs > 0) extra += ",start=" + misc::sec2Time(opts.seekMs / 1000);
     if (HTTP::PROXY_STATUS) extra += fmt::format(",http-proxy=\"{}\"", HTTP::PROXY);
-    std::string play = conf.getUrl() + "/video/:/transcode/universal/start.m3u8?" + query;
+    std::string play = sourceBase() + "/video/:/transcode/universal/start.m3u8?" + query;
     return {play, extra, true, "transcode", session};
 }
 
 std::string PlexBackend::subtitleSidecarUrl(const std::string& streamKey) const {
     auto& conf = AppConfig::instance();
-    return fmt::format("{}{}?encoding=utf-8&X-Plex-Token={}", conf.getUrl(), streamKey, conf.getToken());
+    return fmt::format("{}{}?encoding=utf-8&X-Plex-Token={}", sourceBase(), streamKey, sourceToken());
 }
 
 void PlexBackend::reportProgress(
@@ -490,8 +506,8 @@ void PlexBackend::reportProgress(
     };
     if (durMs > 0) form["duration"] = std::to_string(durMs);
 
-    std::string url = conf.getUrl() + fmt::format(fmt::runtime(apiTimeline), HTTP::encode_form(form));
-    std::string token = conf.getToken();
+    std::string url = sourceBase() + fmt::format(fmt::runtime(apiTimeline), HTTP::encode_form(form));
+    std::string token = sourceToken();
     brls::async([url, token]() {
         try {
             postSync(url, token);  // POST, parameters in query, empty body
@@ -516,14 +532,14 @@ std::string PlexBackend::imageUrl(const std::string& path, int width, int height
         HTTP::Form form = {
             {"minSize", "1"},
             {"upscale", "1"},
-            {"url", path + "?X-Plex-Token=" + conf.getToken()},
-            {"X-Plex-Token", conf.getToken()},
+            {"url", path + "?X-Plex-Token=" + sourceToken()},
+            {"X-Plex-Token", sourceToken()},
             {"width", std::to_string(width)},
             {"height", std::to_string(height)},
         };
-        return conf.getUrl() + "/photo/:/transcode?" + HTTP::encode_form(form);
+        return sourceBase() + "/photo/:/transcode?" + HTTP::encode_form(form);
     }
-    return withToken(conf.getUrl() + path, conf.getToken());
+    return withToken(sourceBase() + path, sourceToken());
 }
 
 std::string PlexBackend::imageUrlExternal(const std::string& absoluteUrl, int width, int height) const {
@@ -533,17 +549,17 @@ std::string PlexBackend::imageUrlExternal(const std::string& absoluteUrl, int wi
         {"minSize", "1"},
         {"upscale", "1"},
         {"url", absoluteUrl},
-        {"X-Plex-Token", conf.getToken()},
+        {"X-Plex-Token", sourceToken()},
         {"width", std::to_string(width)},
         {"height", std::to_string(height)},
     };
-    return conf.getUrl() + "/photo/:/transcode?" + HTTP::encode_form(form);
+    return sourceBase() + "/photo/:/transcode?" + HTTP::encode_form(form);
 }
 
 std::string PlexBackend::downloadUrl(const std::string& partKey) const {
     auto& conf = AppConfig::instance();
     // original file: {base}{Part.key}?download=1&X-Plex-Token=... (PLEX_MIGRATION D2)
-    return withToken(conf.getUrl() + partKey + "?download=1", conf.getToken());
+    return withToken(sourceBase() + partKey + "?download=1", sourceToken());
 }
 
 HTTP::Header PlexBackend::authHeaders() const {

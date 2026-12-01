@@ -1,0 +1,211 @@
+/*
+    GMCA Cinema — the unified library: every configured source, browsed at once.
+
+    This is a media::Backend like any other, so the whole existing UI (Home,
+    Movies, Shows, Continue Watching, search, detail pages, player) talks to it
+    unchanged. Underneath it owns ONE child backend per configured source —
+    every Jellyfin/Emby server, the Plex connection and every Stremio account —
+    and:
+
+      * fans each request out to all of them at once, each under its own
+        media::ScopedSource binding, with an independent deadline: a source that
+        is offline, slow or broken contributes nothing and never blocks the row
+        (partial results are delivered the moment every source answered, or when
+        the deadline expires, whichever comes first);
+      * merges what comes back into one row per title (api/aggregate/match.hpp,
+        merge.hpp), so a film on Jellyfin and Stremio appears once with both
+        playback sources, the preferred source's artwork and wording;
+      * keeps every source's own sections browsable, plus combined "All movies"
+        and "All shows" sections, so nothing that worked before is lost;
+      * routes every follow-up call (detail, seasons, episodes, playback,
+        progress) back to the source that owns the item, through the opaque
+        "agg:<child>:<native id>" item id.
+
+    Item ids of rows the aggregator did NOT produce (offline cache, an old
+    screenshots' saved link) carry no prefix and route to the preferred source,
+    exactly as a single-source install would.
+
+    Ordering: children are built in preference order (Settings ▸ Aggregation ▸
+    Source order, Jellyfin first and Stremio last by default), and merging visits
+    them in that order — so the preferred source owns the row, and automatic
+    picks (next episode, autoplay) take its file. Manual source selection stays:
+    every provider's rows are on the title's source list, labelled by provider.
+*/
+
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include "api/aggregate/binding.hpp"
+#include "api/backend.hpp"
+
+namespace aggregate {
+
+/// One configured source, as the aggregator needs it (derived from AppServer).
+struct Source {
+    media::BackendType type = media::BackendType::Plex;
+    std::string id;
+    std::string name;
+    std::string url;
+    std::string token;
+    std::string userId;
+    std::vector<std::string> addons;
+};
+
+/// Identity of the source behind one playback row: which child, and the item id
+/// that child knows it by. Built while merging, consumed by resolvePlayback().
+struct Route {
+    int child = 0;
+    std::string itemId;
+};
+
+class AggregatedBackend : public media::Backend {
+public:
+    /// `sources` must already be in preference order (aggregate/order.hpp).
+    /// `deadlineMs` bounds how long a row waits for slow sources.
+    explicit AggregatedBackend(std::vector<Source> sources, int deadlineMs = 8000);
+    ~AggregatedBackend() override;
+
+    media::BackendType type() const override { return primaryType(); }
+    const media::Capabilities& caps() const override;
+
+    // ---- navigation ----------------------------------------------------------
+    void listSections(media::Then<media::Container<media::Section>> then, media::OnError error) override;
+    std::vector<std::pair<std::string, std::string>> sectionTabs(const std::string& sectionId) override;
+    void getHomeHubs(int count, bool excludeContinueWatching, media::Then<media::Container<media::Hub>> then,
+        media::OnError error) override;
+    void getSectionHubs(const std::string& sectionId, int count, media::Then<media::Container<media::Hub>> then,
+        media::OnError error) override;
+    void getContinueWatching(int count, media::Then<media::Container<media::Hub>> then, media::OnError error) override;
+    void getLibraryGrid(const std::string& sectionId, const media::GridQuery& q, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getCollectionChildren(const std::string& collectionId, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getHubPage(const std::string& hubKey, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getItemDetail(const std::string& id, bool full, media::Then<media::Item> then, media::OnError error) override;
+    media::Section sectionOfSync(const std::string& id) override;
+    std::optional<media::Item> getItemDetailSync(const std::string& id) override;
+    std::vector<media::Item> getChildrenSync(const std::string& id) override;
+    void getChildren(
+        const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getArtistAlbums(
+        const std::string& artistId, media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getArtistTracks(
+        const std::string& artistId, media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getAllEpisodes(const std::string& showId, bool includeStreams,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    const std::vector<media::Item>* keptEpisodes(const std::string& showId) const override;
+    void getNextUp(
+        const std::string& showId, std::function<void(media::Item, bool)> then, media::OnError error) override;
+    void getExtras(const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getRelated(
+        const std::string& id, int count, media::Then<media::Container<media::Hub>> then, media::OnError error) override;
+    void getPersonMedia(const std::string& personId, int count, media::Then<media::Container<media::Item>> then,
+        media::OnError error) override;
+    void search(const std::string& query, media::MediaKind kind, int limit,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getRecentlyAdded(
+        size_t start, size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getGenres(const std::string& sectionId, media::MediaKind kind,
+        media::Then<media::Container<media::Section>> then, media::OnError error) override;
+    void getCollections(const std::string& sectionId, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getPlaylists(size_t start, size_t size, media::Then<media::Container<media::Item>> then,
+        media::OnError error) override;
+    void getPlaylistItems(const std::string& playlistId, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+
+    // ---- item actions --------------------------------------------------------
+    void markWatched(const std::string& id) override;
+    void markUnwatched(const std::string& id) override;
+    void clearProgress(const std::string& id) override;
+
+    // ---- playback ------------------------------------------------------------
+    media::PlaybackSource resolvePlayback(
+        const media::Item& item, const media::Media& version, const media::PlaybackOptions& opts) override;
+    std::string subtitleSidecarUrl(const std::string& streamKey) const override;
+    void getSubtitles(const media::Item& item, media::Then<std::vector<media::Stream>> then,
+        media::OnError error) override;
+    std::string subtitleMenuHint() const override;
+    void reportProgress(const std::string& id, media::PlayState state, int64_t posMs, int64_t durMs,
+        const std::string& sessionId) override;
+
+    // ---- url helpers ---------------------------------------------------------
+    std::string imageUrl(const std::string& path, int width = 0, int height = 0) const override;
+    std::string imageUrlExternal(const std::string& absoluteUrl, int width, int height) const override;
+    std::string downloadUrl(const std::string& partKey) const override;
+    HTTP::Header authHeaders() const override;
+
+    // ---- personal list (the preferred source's) -------------------------------
+    bool canList(const media::Item& item) const override;
+    void listWatchlist(const std::string& sortField, media::MediaKind kind, size_t start, size_t size,
+        media::Then<media::Container<media::Item>> then, media::OnError error) override;
+    void getWatchlistState(const media::Item& item, media::Then<bool> then, media::OnError error) override;
+    void setWatchlisted(const media::Item& item, bool add, std::function<void()> then, media::OnError error) override;
+    void matchInLibrary(const std::string& guid, media::Then<media::Item> then, media::OnError error) override;
+
+    // ---- introspection (settings, tests, diagnostics) -------------------------
+    size_t sourceCount() const { return children.size(); }
+    const std::vector<Source>& sources() const { return sourceList; }
+    /// The source index a row belongs to (0 = preferred) and its native id.
+    static bool decodeId(const std::string& id, int& child, std::string& native);
+    static std::string encodeId(int child, const std::string& native);
+
+private:
+    struct Child;
+    struct Fanout;
+
+    media::BackendType primaryType() const;
+    media::Backend* childAt(int index) const;
+    /// Runs `fn(child)` under that child's binding (its URL/token/user for the
+    /// duration of the synchronous entry).
+    void withBinding(int index, const std::function<void(media::Backend&)>& fn) const;
+    /// Absolute image URL for an item coming from `child` (relative paths are
+    /// resolved against that child's server, so merged rows keep working art).
+    void absolutize(int child, media::Item& item) const;
+    void absolutize(int child, media::Hub& hub) const;
+    /// Child index owning `id` (falls back to the preferred source).
+    int childOf(const std::string& id, std::string& native) const;
+    /// Label of a child for the source picker ("Jellyfin · NAS").
+    std::string nameOf(int child) const;
+    /// Rewrites rows from `child` with the aggregator's id codec and remembers
+    /// how to play each of their files (which child, which native item).
+    void encodeRows(int child, std::vector<media::Item>& items);
+    void encodeHub(int child, media::Hub& hub);
+    /// Remembers how to play a merged row's source, and which children carry it.
+    void rememberRoute(const std::string& partKey, int child, const std::string& nativeItemId);
+    void rememberMembers(const std::string& aggId, const std::vector<Route>& members);
+    std::vector<Route> membersOf(const std::string& aggId) const;
+    /// Keeps a merged row so opening its detail page keeps every source it had.
+    void rememberRow(const media::Item& row);
+
+    /// Boundary between the UI thread and the callbacks: `then` always runs on
+    /// the UI thread, once, even when the deadline fired first.
+    template <typename T>
+    struct Job;
+
+    std::vector<Source> sourceList;
+    std::vector<std::unique_ptr<Child>> children;
+    int deadlineMs = 8000;
+
+    // In-flight requests die with the backend: callbacks check this first.
+    std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);
+
+    // Routes and members: bounded, rebuilt as rows are merged. `mutable` because
+    // imageUrl()/downloadUrl() are const but the caches they read are shared.
+    mutable std::map<std::string, Route> routes;
+    mutable std::map<std::string, std::vector<Route>> members;
+    mutable std::map<std::string, media::Item> detailCache;  // agg id -> last merged row
+    mutable std::map<int, std::vector<media::Section>> sectionsByChild;  // last listSections(), per child
+    mutable std::pair<int, std::string> lastPlayed{-1, ""};             // source of the last resolved play
+    mutable std::mutex cacheMutex;
+};
+
+}  // namespace aggregate
