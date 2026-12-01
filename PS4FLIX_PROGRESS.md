@@ -216,3 +216,38 @@ from the healthy provider could disappear when the merged row selected the stall
 preferred artwork. Final Home cards now retain an already-cached provisional poster for the
 same conservatively matched title when the preferred poster is absent from the texture cache.
 This changes only the displayed card artwork. The capture now asserts the cached fallback.
+
+
+## Handoff at session close
+
+- Repo `kidseib/gamepad-media-center-aggregator`, branch `cinema-development`. The latest code
+  commit is `b4123796f09cf46381dca3dc3a90099bed18c72e`. No uncommitted code remains.
+- Recovered all five original commits through `0760175`. The recovered tree is
+  `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. The verified release uses `5145f508`.
+  `torrent-engine` remains at `ab0618fe8c88d7de969f1ed849c3add0fa7fdfdc`.
+- [Download PS4flix 2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
+  The release contains exactly `PS4flix-PS4-2.2.3.pkg` and `SHA256SUMS.txt`. Both were downloaded
+  and verified. Package title is PS4flix and title ID is GMCX00000. Console verification remains open.
+- The development branch includes cancellation guards, progressive Home, synthetic capture
+  artwork, and configured server names in the version picker. The artwork fix retains valid
+  cached posters across the final merge. Its latest validation status is below.
+
+- Published tag native build and release, success. [Run 46770482632](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46770482632)
+- Release-candidate desktop happy, slow, hang, unavailable, success. [Run 46769210843](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46769210843)
+- Progressive Home desktop validation, success. [Run 46771195381](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46771195381)
+- Provider attribution branch native build, success. [Run 46771710809](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46771710809)
+- Latest development artwork fix native build, in progress. [Run 46772449573](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46772449573)
+- Latest development artwork fix desktop validation, in progress. [Run 46772449555](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46772449555)
+
+### Resume here
+
+1. Check the latest two development runs above. Open the hang artifact and confirm the log
+   reports provisional Home rows before the final merge and retained cached posters afterward.
+   Compare the boot and final Home frames. Read job logs before retrying a failure.
+2. On a physical PS4, install the published package and test Home, Movies, Shows and playback
+   with one responsive and one stalled authorized source. Record first row, final merge, focus,
+   and whether playback and settings persistence work. Use the same console and library data
+   for a controlled JoPlay timing comparison.
+3. Continue SRC-01/SRC-02/SRC-03. Before the source filter and preference controls are exposed,
+   verify selector labels and playback with two same-provider servers that reuse a relative
+   media path. Aggregate route lookup currently keys on the part path. Keep the release tag fixed.
