@@ -1,30 +1,35 @@
 # PS4flix desktop capture route — headless Linux, mock Jellyfin.
 # Sidebar order with one server: Home, Movies, TV Shows, Search, Downloads, Settings.
-# Down/Up move the sidebar, Right enters the content, Enter opens an item.
+# Down/Up move the sidebar, Right enters the content, Enter opens/confirms.
 launch
-sleep 10
-shot 00-home
+sleep 3
+shot 00-boot
+key a
+sleep 9
+shot 01-home
+dump
 key right
-sleep 2
-shot 01-home-row-focus
+sleep 3
+shot 02-home-row
 key left
 sleep 1
 key down
-sleep 5
-shot 02-movies
+sleep 7
+shot 03-movies
 key right
-sleep 4
-shot 03-movies-grid
+sleep 5
+shot 04-movies-grid
 key left
 sleep 1
 key down
-sleep 5
-shot 04-shows
+sleep 7
+shot 05-shows
 key right
-sleep 4
-shot 05-shows-grid
+sleep 5
+shot 06-shows-grid
 key left
 sleep 1
 key up
-sleep 3
-shot 06-home-again
+sleep 6
+shot 07-home-again
+quit

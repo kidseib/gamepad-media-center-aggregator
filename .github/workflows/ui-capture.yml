@@ -76,7 +76,7 @@ jobs:
 
       - name: Start Xvfb, mock Jellyfin and seed config
         run: |
-          Xvfb :99 -screen 0 1280x720x24 -nolisten tcp &
+          Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
           sleep 2
           export DISPLAY=:99
           xdpyinfo >/dev/null && echo "Xvfb ready"
@@ -100,10 +100,11 @@ jobs:
         run: |
           set -x
           set +e
-          timeout 300 python3 scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/ps4flix-desktop.txt
+          timeout 300 python3 -u scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/ps4flix-desktop.txt
           rc=$?
           echo "scenario exit=$rc"
           ls -l shots 2>/dev/null
+          [ -f shots/diagnostics.txt ] && cat shots/diagnostics.txt
           echo "--- app stdout"; tail -n 40 /tmp/app-stdout.log 2>/dev/null
           echo "--- app stderr"; tail -n 60 /tmp/app-stderr.log 2>/dev/null
           echo "--- requests the UI made"; tail -n 40 /tmp/mock-jellyfin.log 2>/dev/null

@@ -3,18 +3,29 @@
 
 `ctl.py` drives the app on macOS with osascript + screencapture. This is the same
 harness (same scenario file format, same key names) for a headless Linux session:
-xdotool for keyboard input and ImageMagick's `import` for the frame, which works
-under Xvfb with Mesa's llvmpipe software renderer.
+xdotool for keyboard input and ImageMagick for the frame, which works under Xvfb
+with Mesa's llvmpipe software renderer.
 
 Why a sibling instead of a flag in ctl.py: the macOS path depends on Quartz and
 System Events, and rewriting it to branch on platform would risk the harness that
 already works. Both read the same scenarios and write the same SHOTS_DIR layout.
 
+Hard-won details (each one cost a CI run):
+  * There is no window manager under Xvfb, so `xdotool windowactivate --sync`
+    never returns: it waits for a WM reply that will never come. Every external
+    call therefore runs with a timeout, and focus uses plain `windowfocus`.
+  * A GLX window's pixels live in the screen framebuffer, so the root window is
+    the reliable capture target. `import -window <id>` on a client window can
+    come back empty; we try root first and verify the file has real content.
+  * The app's stdout is a pipe when redirected, so borealis logs are block
+    buffered and vanish if the process is killed. Launch through stdbuf.
+
 Usage:
   run_desktop.py run scenarios/ps4flix-desktop.txt
   run_desktop.py launch | key down right a | shot home | sleep 2 | quit
 
-Environment: APP_BINARY (default build_desktop/GMCACinema), DISPLAY, SHOTS_DIR.
+Environment: APP_BINARY (default build_desktop/GMCACinema), DISPLAY, SHOTS_DIR,
+KEY_DELAY, WINDOW_NAME.
 """
 
 import os
@@ -27,6 +38,7 @@ BINARY = os.environ.get("APP_BINARY", "build_desktop/GMCACinema")
 SHOTS_DIR = os.environ.get("SHOTS_DIR", "/tmp/ps4flix-shots")
 KEY_DELAY = float(os.environ.get("KEY_DELAY", "0.45"))
 WINDOW_NAME = os.environ.get("WINDOW_NAME", "PS4flix")
+CMD_TIMEOUT = float(os.environ.get("CMD_TIMEOUT", "20"))
 _proc = None
 _wid = None
 
@@ -37,8 +49,21 @@ KEYS = {
 }
 
 
-def _run(args, **kw):
-    return subprocess.run(args, capture_output=True, text=True, **kw)
+def log(msg):
+    print(f"[harness] {msg}", flush=True)
+
+
+def _run(args, timeout=None):
+    """Never let one X call take the whole job down."""
+    try:
+        return subprocess.run(args, capture_output=True, text=True,
+                              timeout=timeout or CMD_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        log(f"timeout after {timeout or CMD_TIMEOUT}s: {' '.join(args)}")
+        return subprocess.CompletedProcess(args, returncode=124, stdout="", stderr="timeout")
+    except FileNotFoundError as ex:
+        log(f"missing tool: {ex}")
+        return subprocess.CompletedProcess(args, returncode=127, stdout="", stderr=str(ex))
 
 
 def _find_window():
@@ -58,26 +83,33 @@ def launch():
     global _proc, _wid
     if _proc is not None:
         return
-    _proc = subprocess.Popen([BINARY], cwd=os.getcwd(),
-                             stdout=open("/tmp/app-stdout.log", "w"),
-                             stderr=open("/tmp/app-stderr.log", "w"))
-    for _ in range(60):  # window + first network load
+    out = open("/tmp/app-stdout.log", "w")
+    err = open("/tmp/app-stderr.log", "w")
+    # -oL: line buffered, so a killed process still leaves its log behind.
+    _proc = subprocess.Popen(["stdbuf", "-oL", "-eL", BINARY], cwd=os.getcwd(),
+                             stdout=out, stderr=err)
+    for i in range(60):  # window + first network load
         if _find_window():
+            log(f"window {_wid} after {i}s")
             break
+        if _proc.poll() is not None:
+            sys.exit(f"launch: app exited with {_proc.returncode} (see /tmp/app-stderr.log)")
         time.sleep(1)
     else:
+        dump()
         sys.exit("launch: no X window after 60 s (see /tmp/app-stderr.log)")
     time.sleep(2)
     focus()
 
 
 def focus():
+    global _wid
     wid = _wid or _find_window()
     if not wid:
         return
-    # windowactivate needs a WM; windowfocus is enough to receive key events.
-    if _run(["xdotool", "windowactivate", "--sync", wid]).returncode != 0:
-        _run(["xdotool", "windowfocus", "--sync", wid])
+    # No WM: XSetInputFocus is all that is needed, and --sync would hang.
+    if _run(["xdotool", "windowfocus", wid]).returncode != 0:
+        log(f"windowfocus {wid} failed")
     time.sleep(0.2)
 
 
@@ -89,28 +121,73 @@ def key(names):
             sys.exit(f"unknown key: {name}")
         wid = _wid or _find_window()
         if wid:
-            _run(["xdotool", "key", "--window", wid, "--clearmodifiers", sym])
+            r = _run(["xdotool", "key", "--window", wid, "--clearmodifiers", sym])
         else:
-            _run(["xdotool", "key", "--clearmodifiers", sym])
+            r = _run(["xdotool", "key", "--clearmodifiers", sym])
+        if r.returncode != 0:
+            log(f"key {name} ({sym}) rc={r.returncode} {r.stderr.strip()}")
         time.sleep(KEY_DELAY)
+
+
+def _frame_ok(path):
+    r = _run(["identify", "-format", "%w %h %[fx:standard_deviation]", path])
+    if r.returncode != 0:
+        return False
+    parts = r.stdout.split()
+    if len(parts) < 3:
+        return False
+    try:
+        return int(parts[0]) > 0 and int(parts[1]) > 0 and float(parts[2]) > 0.02
+    except ValueError:
+        return False
 
 
 def shot(name):
     os.makedirs(SHOTS_DIR, exist_ok=True)
     path = os.path.join(SHOTS_DIR, f"{name}.png")
+    if os.path.exists(path):
+        os.remove(path)
     wid = _wid or _find_window()
-    if wid and _run(["import", "-window", wid, path]).returncode == 0:
-        print(path)
-        return
-    if _run(["import", "-window", "root", path]).returncode != 0:
-        # xwd is in x11-apps and always present in the Xvfb image
-        if _run(["bash", "-c", f"xwd -root -silent | convert xwd:- {path}"]).returncode != 0:
-            sys.exit("shot: could not capture the frame")
-    print(path)
+    attempts = [["import", "-window", "root", path]]
+    if wid:
+        attempts.append(["import", "-window", wid, path])
+    attempts.append(["bash", "-c", f"xwd -root -silent | convert xwd:- {path}"])
+    for args in attempts:
+        r = _run(args, timeout=30)
+        if r.returncode == 0 and os.path.exists(path) and _frame_ok(path):
+            log(f"shot {name} via {' '.join(args[:3])}")
+            print(path, flush=True)
+            return
+        log(f"shot {name} attempt failed rc={r.returncode}: {' '.join(args[:3])}")
+    log(f"shot {name} produced no usable frame")
+    sys.exit(f"shot: could not capture {name}")
+
+
+def dump():
+    """Window tree + current logs, so a failed run still explains itself."""
+    os.makedirs(SHOTS_DIR, exist_ok=True)
+    path = os.path.join(SHOTS_DIR, "diagnostics.txt")
+    chunks = []
+    chunks.append(_run(["xwininfo", "-root", "-tree"]).stdout)
+    chunks.append("--- app stdout ---\n" + _tail("/tmp/app-stdout.log"))
+    chunks.append("--- app stderr ---\n" + _tail("/tmp/app-stderr.log"))
+    chunks.append("--- mock requests ---\n" + _tail("/tmp/mock-jellyfin.log"))
+    with open(path, "w") as f:
+        f.write("\n".join(chunks))
+    log(f"diagnostics -> {path}")
+
+
+def _tail(path, n=80):
+    try:
+        with open(path, errors="replace") as f:
+            return "".join(f.readlines()[-n:])
+    except OSError:
+        return "(missing)\n"
 
 
 def quit_app():
     global _proc
+    dump()
     if _proc is not None:
         _proc.terminate()
         try:
@@ -127,6 +204,7 @@ def run_scenario(path):
             if not line:
                 continue
             cmd, *args = line.split()
+            log(f"> {line}")
             if cmd == "launch":
                 launch()
             elif cmd == "quit":
@@ -139,8 +217,11 @@ def run_scenario(path):
                 time.sleep(float(args[0]))
             elif cmd == "focus":
                 focus()
+            elif cmd == "dump":
+                dump()
             else:
                 sys.exit(f"unknown command: {line}")
+    quit_app()
 
 
 if __name__ == "__main__":
@@ -159,6 +240,8 @@ if __name__ == "__main__":
         quit_app()
     elif action == "focus":
         focus()
+    elif action == "dump":
+        dump()
     elif action == "sleep":
         time.sleep(float(sys.argv[2]))
     else:
