@@ -14,9 +14,13 @@
 #include "utils/config.hpp"
 #include "utils/load_status.hpp"
 #include "utils/misc.hpp"
+#include "utils/thread.hpp"
 #include <borealis/core/logger.hpp>
 #include <borealis/core/i18n.hpp>
+#include <algorithm>
+#include <chrono>
 #include <sstream>
+#include <stdexcept>
 
 using namespace brls::literals;  // hub titles localized like the rest of the UI
 
@@ -62,7 +66,7 @@ std::string kindTypes(media::MediaKind k) {
 template <typename T, typename Fn>
 void fetchContainer(const std::string& url, Fn parse, media::Then<media::Container<T>> then, media::OnError error) {
     std::string tok = token();
-    brls::async([url, tok, parse, then, error]() {
+    ThreadPool::instance().submit([url, tok, parse, then, error](HTTP&) {
         try {
             auto j = getSync(url, tok);
             auto c = parseContainer<T>(j, parse);
@@ -91,7 +95,7 @@ void fetchItem(const std::string& url, media::Then<media::Item> then, media::OnE
 void fetchHub(const std::string& url, const std::string& title, const std::string& hubId,
     media::Then<media::Container<media::Hub>> then, media::OnError error) {
     std::string tok = token();
-    brls::async([url, tok, title, hubId, then, error]() {
+    ThreadPool::instance().submit([url, tok, title, hubId, then, error](HTTP&) {
         try {
             auto items = parseContainer<media::Item>(getSync(url, tok), parseItem);
             media::Container<media::Hub> c;
@@ -168,7 +172,16 @@ void JellyfinBackend::getHomeHubs(
     // titles resolved on the UI thread (i18n map lookup) before going async
     std::string nextupTitle = "main/home/nextup"_i18n;
     std::string latestLabel = "main/home/latest"_i18n;
-    brls::async([b, tok, uid, cnt, nextupTitle, latestLabel, then, error]() {
+    // Borealis has one background worker. Keep a slow Home source off that queue
+    // so it cannot delay a healthy provider or the next Movies/Shows request.
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + std::chrono::seconds(7);
+    ThreadPool::instance().submit([b, tok, uid, cnt, nextupTitle, latestLabel, then, error, deadline](HTTP&) {
+        auto request = [&](const std::string& url) {
+            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now());
+            if (remaining.count() <= 0) throw std::runtime_error("Home source request budget exhausted");
+            return getSync(url, tok, std::min(HTTP::TIMEOUT, static_cast<long>(remaining.count())));
+        };
         media::Container<media::Hub> out;
         // One library that is slow, half-configured or offline used to throw and
         // discard every row already built — Next Up included, which had already
@@ -182,7 +195,7 @@ void JellyfinBackend::getHomeHubs(
         try {
             HTTP::Form f = {{"userId", uid}, {"Limit", std::to_string(cnt)}, {"Fields", itemFieldsValue}};
             auto c = parseContainer<media::Item>(
-                getSync(b + fmt::format(fmt::runtime(apiNextUp), HTTP::encode_form(f)), tok), parseItem);
+                request(b + fmt::format(fmt::runtime(apiNextUp), HTTP::encode_form(f))), parseItem);
             if (!c.Items.empty()) {
                 media::Hub h;
                 h.title = nextupTitle;
@@ -198,7 +211,7 @@ void JellyfinBackend::getHomeHubs(
         // Recently Added, one row per movie/show/music/mixed library
         media::Container<media::Section> views;
         try {
-            views = parseContainer<media::Section>(getSync(b + fmt::format(fmt::runtime(apiViews), uid), tok), parseSection);
+            views = parseContainer<media::Section>(request(b + fmt::format(fmt::runtime(apiViews), uid)), parseSection);
         } catch (const std::exception& ex) {
             ++failed;
             if (firstError.empty()) firstError = ex.what();
@@ -210,7 +223,7 @@ void JellyfinBackend::getHomeHubs(
             try {
                 HTTP::Form f = {{"ParentId", v.key}, {"Limit", std::to_string(cnt)}, {"Fields", itemFieldsValue}};
                 auto c = parseContainer<media::Item>(
-                    getSync(b + fmt::format(fmt::runtime(apiLatest), uid, HTTP::encode_form(f)), tok), parseItem);
+                    request(b + fmt::format(fmt::runtime(apiLatest), uid, HTTP::encode_form(f))), parseItem);
                 if (c.Items.empty()) continue;
                 media::Hub h;
                 h.title = fmt::format("{} · {}", latestLabel, v.title);

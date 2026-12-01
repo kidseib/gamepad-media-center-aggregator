@@ -148,3 +148,12 @@ failed library requests in the hanging scenario.
    failed`, `aggregate: Home rendered …`, `aggregate: grid rendered …`.
 3. Then continue with SRC-01/SRC-03 (Sources screen, provider attribution) — the next user-facing
    milestone.
+
+## Browsing worker contention
+
+Borealis processes `brls::async` tasks on one worker. A stalled Jellyfin Resume request and
+two sequential library timeouts can occupy that worker for nine seconds before a healthy
+provider runs. That exceeds the aggregate Home deadline. Jellyfin Home, section enumeration,
+grid pages and individual hubs now use the existing parallel HTTP pool. Each Home provider has
+a seven-second budget shared by its sequential requests. The modified source passed syntax
+checking with Borealis and system libcurl headers. Native and desktop verification are pending.
