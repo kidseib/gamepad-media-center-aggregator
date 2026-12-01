@@ -13,7 +13,7 @@ job was skipped, and the repository has no GitHub release. Those packages exist 
 artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
 with its package and checksums.
 
-## [2.2.3] - 2026-12-01 (CI-built, not published)
+## [2.2.3] - 2026-12-01 (logic-tested and syntax-checked here; **not** built, not published)
 
 ### Home degrades instead of emptying when one library is slow
 
@@ -58,6 +58,33 @@ route now asks it — Home rows, Continue Watching, the merged library grid and 
 
 `tests/test_profile_policy.cpp` pins all of it (58 checks). The profile selector and the PIN screen
 that would set a non-default policy are not built yet.
+
+### Every route that can show a title now asks the profile
+
+`ProfilePolicy` was consulted by Home, Continue Watching, the merged grid and search. Everything
+else bypassed it, including the two obvious ways round a Kids profile: opening a source's own
+library in the sidebar, and playing an item straight from a deep link. A source's own grid and
+section rows, episodes, My List, details and playback resolution are all gated now; playback refuses
+a blocked item with a visible error rather than a silent no-op. A gated page stops reporting a
+`TotalRecordCount` larger than what it returned, so the UI cannot page towards titles it will never
+see. Still open before any parental-control claim: the profile model and selector that install a
+non-default policy, PIN protection and per-profile history.
+
+### The release job could not have published a 2.2.3 tag
+
+Four defects in `cinema-ps4.yml`'s `release` job, each fatal at tag time:
+
+- the release-notes step referenced `${version}`, which that step never sets, and `set -u` makes an
+  unset variable fatal — the job died before publishing;
+- the asset check asserted three assets ("2 packages + SHA256SUMS") while the build stages exactly
+  one package and its checksums, so the job failed *after* the release had gone out;
+- `prerelease: contains(ref_name, '-')` is true for every tag (`cinema-v2.2.3` contains a dash), so
+  every release would have been marked a prerelease;
+- the release was titled "GMCA Cinema" rather than this product's name.
+
+The check now names the expected asset (`PS4flix-PS4-<cmake version>.pkg`), requires
+`SHA256SUMS.txt`, and rejects a second `.pkg` — the duplicate-package ambiguity the old releases
+suffered from.
 
 ### The `hang` capture scenario now tests the unified path
 

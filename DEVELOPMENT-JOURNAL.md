@@ -84,6 +84,38 @@ refusals, the inclusive age boundary, and the "an item of unknown origin cannot 
 case. `applyPolicy`/`applyPolicyToHubs` short-circuit on `unrestricted()`, so with today's default
 policy the merged output is byte-for-byte what it was.
 
+### Third increment: closing the bypasses, and a release job that could not run
+
+Two findings, both from reading rather than guessing.
+
+**Access checks.** The policy was wired into four routes; a Kids profile could still reach anything
+through "open this source's own library" or a deep link into details, and could still *play* a
+blocked title. All of those are gated now, playback included (it throws, which the player already
+turns into a visible error). The `gated()`/`gatedHubs()` wrappers are identity functions when the
+policy is unrestricted, so the cost on today's default path is one `if`.
+
+**The release job.** `cinema-ps4.yml`'s `release` job could not have published a 2.2.3 tag at all:
+`${version}` is unset in the notes step and `set -u` kills the job there. Even past that, the asset
+check demanded three assets while the build stages two, and `contains(ref_name, '-')` marked every
+tag a prerelease because the tag itself contains a dash. I ran the rewritten shell locally — the
+notes step exits 0 and names the right file; the check passes for one package and fails for two or
+for a missing checksum file. This is the difference between "CI is green" and "the release works",
+and it is exactly the kind of thing a green branch build never exercises, because the `release` job
+only runs on a tag.
+
+### Verification without CI: how far this box can actually go
+
+No cmake, ninja, SDL2, libmpv, Xvfb or docker here, and the GitHub credential is read-only, so no
+CI run and no package are possible. What *is* possible, and was done:
+
+- **a full type-check sweep** of all 106 `app/src` sources against the real borealis + lunasvg
+  headers: 85 pass; the other 21 stop only at headers this container lacks (`mpv/client.h` ×15,
+  `curl/curl.h` ×5, `libtorrent` ×1). Zero code errors. (The sweep also proves the borealis patches
+  matter: without `scripts/patches/borealis-fixes.patch` four files fail on methods the patch adds.)
+- **a clean-room replay**: fresh `git clone --depth 1` of `origin/cinema-development`, `git am` the
+  delivery patch, run every L0 test — 46/46 pass, and the resulting tree hash equals this
+  workspace's. The bundle reproduces the work exactly.
+
 ### Blocked: no write access to the remote
 
 `git push` returns `403` for every available credential (`GITHUB_TOKEN` has `contents: read`; the two

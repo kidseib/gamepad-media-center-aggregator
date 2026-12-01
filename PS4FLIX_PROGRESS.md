@@ -107,6 +107,29 @@ not built.
 `../ps4flix-2.2.3-delivery/` — `0001-*.patch` (apply with `git am`), `changed-files.txt`,
 `ps4flix-2.2.3-source.zip`, `SHA256SUMS.txt`. Regenerate after any further commit.
 
+## Third increment (same session): access checks + a release job that could not run
+
+- Every route that can show a title now consults the policy: a source's own grid and section rows,
+  episodes (both paths), My List (both paths), details (deep links), and playback (throws).
+  `gated()`/`gatedHubs()` are identity functions when unrestricted, so default behaviour is intact.
+- `cinema-ps4.yml`'s `release` job fixed: unset `${version}` (fatal under `set -u`), a three-asset
+  assertion while only two are staged, `prerelease: contains(ref_name,'-')` true for every tag, and
+  the release title. The rewritten shell was executed locally: notes step exits 0 and names
+  `PS4flix-PS4-2.2.3.pkg`; the asset check passes for one package, fails for two or a missing sums file.
+
+## Verification this session actually ran
+
+| Check | Result |
+|---|---|
+| L0 tests (`tests/test_*.cpp`) | **46/46** pass |
+| Type-check sweep, all 106 `app/src` sources | 85 pass; 21 blocked only by `mpv/client.h`, `curl/curl.h`, `libtorrent` (absent here). Zero code errors |
+| Workflow YAML parse | `ui-capture.yml`, `cinema-ps4.yml` parse |
+| `bash -n seed-config.sh`, `py_compile run_desktop.py` | ok |
+| Release-job shell, executed locally | notes step exit 0; asset check pass/fail as intended |
+| Clean-room replay (fresh clone + `git am` + tests) | 46/46, tree hash identical |
+
+**Not done, and not claimed:** no CI run, no `.pkg`, no screenshots, no console verification.
+
 ## Exact next action
 
 0. A maintainer with write scope pushes `cinema-development`; then watch `ui-capture` (all four
