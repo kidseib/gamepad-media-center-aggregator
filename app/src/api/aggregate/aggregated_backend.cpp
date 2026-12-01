@@ -317,6 +317,28 @@ size_t AggregatedBackend::applyPolicy(std::vector<media::Item>& items) const {
     return hidden;
 }
 
+media::Then<media::Container<media::Item>> AggregatedBackend::gated(
+    media::Then<media::Container<media::Item>> then) const {
+    if (policy.unrestricted()) return then;
+    return [this, then](media::Container<media::Item> c) {
+        applyPolicy(c.Items);
+        // A total that counts titles the profile cannot see is a lie the UI would
+        // page on forever; report what is actually visible.
+        if (c.TotalRecordCount > (long)c.Items.size()) c.TotalRecordCount = (long)c.Items.size();
+        if (then) then(std::move(c));
+    };
+}
+
+media::Then<media::Container<media::Hub>> AggregatedBackend::gatedHubs(
+    media::Then<media::Container<media::Hub>> then) const {
+    if (policy.unrestricted()) return then;
+    return [this, then](media::Container<media::Hub> c) {
+        applyPolicyToHubs(c.Items);
+        if (c.TotalRecordCount > (long)c.Items.size()) c.TotalRecordCount = (long)c.Items.size();
+        if (then) then(std::move(c));
+    };
+}
+
 size_t AggregatedBackend::applyPolicyToHubs(std::vector<media::Hub>& hubs) const {
     if (policy.unrestricted()) return 0;
     size_t hidden = 0;
@@ -575,9 +597,10 @@ void AggregatedBackend::getSectionHubs(const std::string& sectionId, int count,
         if (error) error("not a source section");
         return;
     }
+    const auto gatedThen = gatedHubs(then);
     withBinding(child, [&](media::Backend& b) {
-        b.getSectionHubs(native, count, [then](media::Container<media::Hub> c) {
-            if (then) then(std::move(c));
+        b.getSectionHubs(native, count, [gatedThen](media::Container<media::Hub> c) {
+            if (gatedThen) gatedThen(std::move(c));
         }, error);
     });
 }
@@ -635,7 +658,9 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
     int child = 0;
     std::string native;
     if (decodeId(sectionId, child, native)) {
-        withBinding(child, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, then, error); });
+        // "Open Mock Jellyfin -> Movies" is the obvious way round a Kids profile if
+        // this branch skipped the policy, so it is gated like the merged one.
+        withBinding(child, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, gated(then), error); });
         return;
     }
     // combined section: every source carrying that kind, merged then paginated
@@ -834,17 +859,25 @@ void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::T
     }
     auto live = alive;
     withBinding(child, [&, id, child, native, cached, then, error, live, full](media::Backend& b) {
-        b.getItemDetail(native, full, [this, id, child, native, cached, then, live](media::Item fresh) {
+        b.getItemDetail(native, full, [this, id, child, native, cached, then, error, live](media::Item fresh) {
             if (!live->load()) return;
             for (const auto& m : fresh.media)
                 if (!m.parts.empty()) this->rememberRoute(m.parts.front().key, child, native);
-            brls::sync([this, id, cached, fresh, then, live]() {
+            brls::sync([this, id, child, cached, fresh, then, error, live]() {
                 if (!live->load()) return;
                 media::Item row = cached ? *cached : fresh;
                 if (cached) mergeInto(row, fresh, "");  // fresh detail adds, never erases sources
                 row.ratingKey = id;
                 row.key = id;
                 rememberRow(row);
+                // Details are reachable by deep link, not only from a row the
+                // profile already passed, so they are gated on their own.
+                const auto verdict = policy.admit(row.contentRating, nameOf(child));
+                if (!verdict.allowed) {
+                    brls::Logger::warning("aggregate: '{}' refused for this profile: {}", row.title, verdict.reason);
+                    if (error) error("blocked by the active profile: " + verdict.reason);
+                    return;
+                }
                 if (then) then(std::move(row));
             });
         }, error);
@@ -913,7 +946,8 @@ void AggregatedBackend::getAllEpisodes(const std::string& showId, bool includeSt
     const std::vector<Route> routes = membersOf(showId);
     if (routes.size() < 2) {
         const Route r = routes.empty() ? Route{0, showId} : routes.front();
-        withBinding(r.child, [&](media::Backend& b) { b.getAllEpisodes(r.itemId, includeStreams, then, error); });
+        withBinding(r.child,
+            [&](media::Backend& b) { b.getAllEpisodes(r.itemId, includeStreams, gated(then), error); });
         return;
     }
     // The same show on several servers: one row per (season, episode), every
@@ -941,6 +975,7 @@ void AggregatedBackend::getAllEpisodes(const std::string& showId, bool includeSt
             media::Container<media::Item> out;
             for (auto& g : groups) out.Items.push_back(std::move(g.item));
             out.TotalRecordCount = (long)out.Items.size();
+            applyPolicy(out.Items);  // an episode of a blocked show is blocked too
             if (then) then(std::move(out));
             (void)showId;
         });
@@ -1148,6 +1183,13 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
         child = idChild;
         native = idNative.empty() ? item.ratingKey : idNative;
     }
+    // Defence in depth: every browsing route already filters, but playback is the
+    // one place where a miss is unrecoverable, and it is reachable without them.
+    const auto verdict = policy.admit(item.contentRating, nameOf(child));
+    if (!verdict.allowed) {
+        brls::Logger::warning("aggregate: playback of '{}' refused: {}", item.title, verdict.reason);
+        throw std::runtime_error("blocked by the active profile: " + verdict.reason);
+    }
     media::Item copy = item;
     copy.ratingKey = native;
     copy.key = native;
@@ -1261,7 +1303,7 @@ void AggregatedBackend::listWatchlist(const std::string& sortField, media::Media
     size_t size, media::Then<media::Container<media::Item>> then, media::OnError error) {
     const size_t n = children.size();
     if (n <= 1) {
-        withBinding(0, [&](media::Backend& b) { b.listWatchlist(sortField, kind, start, size, then, error); });
+        withBinding(0, [&](media::Backend& b) { b.listWatchlist(sortField, kind, start, size, gated(then), error); });
         return;
     }
     // The household's personal list is the union of every source's own list, not
@@ -1297,6 +1339,7 @@ void AggregatedBackend::listWatchlist(const std::string& sortField, media::Media
             }
             out.StartIndex = (long)start;
             out.TotalRecordCount = combinedTotal(exhausted, total, (long)groups.size());
+            applyPolicy(out.Items);
             if (then) then(std::move(out));
         });
     };

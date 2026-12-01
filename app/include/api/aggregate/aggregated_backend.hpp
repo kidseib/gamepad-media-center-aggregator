@@ -183,6 +183,11 @@ private:
     /// Drops the items the active profile may not see; returns how many it hid.
     /// Called on the merged output of every route that can show a title.
     size_t applyPolicy(std::vector<media::Item>& items) const;
+    /// Wraps a page callback so a route that hands the caller's callback straight
+    /// to a child still goes through the policy. Identity when unrestricted, so
+    /// the unrestricted path costs nothing.
+    media::Then<media::Container<media::Item>> gated(media::Then<media::Container<media::Item>> then) const;
+    media::Then<media::Container<media::Hub>> gatedHubs(media::Then<media::Container<media::Hub>> then) const;
     /// Same, for the items inside a list of hubs (Home, Continue Watching).
     size_t applyPolicyToHubs(std::vector<media::Hub>& hubs) const;
     cinema::ProfilePolicy policy;
