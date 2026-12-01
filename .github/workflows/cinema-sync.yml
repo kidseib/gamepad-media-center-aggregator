@@ -1,0 +1,44 @@
+name: cinema-sync
+
+# One-shot applier. This environment can write repository files through the GitHub API but has
+# no shell push credentials, so the Alpha 1 commits are queued as patches under docs/_sync and
+# replayed here as real commits (messages and authorship preserved), then the Alpha tag is cut.
+# Delete this workflow once a push path with git credentials exists.
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Replay the queued commits
+        run: |
+          set -eu
+          git config user.name "kidseib"
+          git config user.email "kidseib@users.noreply.github.com"
+          shopt -s nullglob
+          for p in docs/_sync/*.patch; do
+            echo "== $p"
+            git am --3way --keep-cr "$p"
+          done
+          git log --oneline -6
+          git push origin HEAD:cinema-development
+
+      - name: Cut the Alpha 1 tag
+        if: ${{ hashFiles('CHANGELOG-CINEMA.md') != '' }}
+        run: |
+          set -eu
+          tag="cinema-v2.0.0-alpha.1"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists, not retagging"
+            exit 0
+          fi
+          git tag -a "$tag" -m "GMCA Cinema 2.0.0-alpha.1"
+          git push origin "$tag"
