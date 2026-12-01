@@ -125,7 +125,7 @@ bool handOver(const std::string& pkgPath, const std::string& label, std::string&
     lg(log, "SystemService: load 0x%08x, %d of 3 functions", loaded, resolved);
     if (resolved < 3) lg(log, "modules: %s", ps4::loadedModules().c_str());
 
-    mkdir("/data/GMCA", 0777);
+    mkdir(GMCA_PS4_DATA_DIR, 0777);
     mkdir(dir, 0777);
     unlink(statusFile);
     const std::string request = std::string("title=") + GMCA_PS4_TITLE_ID + "\npkg=/user" + pkgPath +

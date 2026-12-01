@@ -1,0 +1,165 @@
+name: cinema-ps4
+
+# GMCA Cinema's own pipeline. PS4 only, on purpose: this fork ships one deliverable, the
+# installable .pkg. The other platforms GMCA builds stay upstream's business (and are not
+# what Cinema is verified on).
+#
+# Builds on every push to cinema-development, and publishes a GitHub prerelease/ release when
+# a "cinema-v*" tag is pushed. Nothing here can publish under an upstream "v*" tag: the release
+# job only runs for the cinema-v prefix, so GMCA's releases are never touched.
+
+on:
+  push:
+    branches: [cinema-development]
+    tags: ["cinema-v*"]
+  pull_request:
+    branches: [cinema-development]
+  workflow_dispatch:
+
+env:
+  # Prebuilt PS4 dependencies, public and pinned by name (same set the GMCA PS4 build uses).
+  DEPS_URL: https://github.com/thcolin/gamepad-media-center-aggregator/releases/download/ci-deps
+  # The torrent line's two extra packages (boost headers, libtorrent for OpenOrbis).
+  TORRENT_DEPS_URL: https://github.com/amansingh909/gamepad-media-center-aggregator/releases/download/ci-deps
+
+jobs:
+  build-ps4:
+    runs-on: ubuntu-latest
+    container:
+      image: xfangfang/pacbrew:250221
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Apply borealis patches
+        run: |
+          git config --global --add safe.directory '*'
+          git -C library/borealis apply --verbose ../../scripts/patches/borealis-fixes.patch
+
+      - name: Install PS4 dependencies
+        run: |
+          for pkg in musl-1.5-3 mbedtls-2.28.10-2 sdl2-2.0.18-19 libcurl-7.80.0-5 dav1d-1.5.4-1 ffmpeg-7.1.5-3 libmpv-0.36.0-2; do
+            pacman --noconfirm -U $DEPS_URL/ps4-openorbis-${pkg}-any.pkg.tar.gz
+          done
+          # torrent engine: installed only if the bytes match the pinned SHA-256
+          for dep in "boost-headers-1.83.0-1 a3ae84500b4b9d28cef9a2af324f8760d6f97aaba0faf2840e8e3760b2519166" \
+                     "libtorrent-2.0.15-1 052600d00ab7af897e0fca43b03464086e9a7f0b7a80f60ef4d2221ed3443dfd"; do
+            set -- $dep
+            curl -fsSLo /tmp/$1.pkg.tar.gz $TORRENT_DEPS_URL/ps4-openorbis-$1-any.pkg.tar.gz
+            echo "$2  /tmp/$1.pkg.tar.gz" | sha256sum -c -
+            pacman --noconfirm -U /tmp/$1.pkg.tar.gz
+          done
+          git config --system --add safe.directory $GITHUB_WORKSPACE
+
+      - name: Build PS4 package
+        env:
+          OPENORBIS: /opt/pacbrew/ps4/openorbis
+        run: |
+          cmake -B build -DPLATFORM_PS4=ON -DVERSION_BUILD=${{ github.run_number }}
+          make -C build -j$(nproc)
+          echo "--- produced packages ---"
+          ls -l build/*.pkg
+          ls -l build/*.oelf 2>/dev/null || true
+
+      - name: Stage release assets
+        run: |
+          set -eu
+          version="$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|ALTER) "([0-9]+)"\)$/\2/p' CMakeLists.txt | paste -sd. -)"
+          pkg="$(ls build/*.pkg | head -1)"
+          mkdir -p dist
+          # Keep the toolchain's content-id filename (installers care about the id inside, not the
+          # name) AND a human-readable copy, so a release page is unambiguous.
+          cp "$pkg" dist/
+          cp "$pkg" "dist/GMCA-Cinema-PS4-${version}.pkg"
+          (cd dist && sha256sum *.pkg | tee SHA256SUMS.txt)
+          file dist/*.pkg
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: GMCA-Cinema-PS4-${{ github.run_number }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build-ps4
+    if: startsWith(github.ref, 'refs/tags/cinema-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v6
+        with:
+          path: assets
+
+      - name: Verify the tag matches the CMakeLists version
+        run: |
+          set -eu
+          ver="${GITHUB_REF_NAME#cinema-v}"
+          cmake_ver="$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|ALTER) "([0-9]+)"\)$/\2/p' CMakeLists.txt | paste -sd. -)"
+          case "$ver" in
+            "$cmake_ver"|"$cmake_ver"-*) ;;
+            *) echo "::error::tag $GITHUB_REF_NAME does not match CMakeLists.txt version $cmake_ver"; exit 1 ;;
+          esac
+          echo "tag version $ver matches CMakeLists $cmake_ver"
+
+      - name: Release notes from CHANGELOG-CINEMA.md
+        run: |
+          set -eu
+          ver="${GITHUB_REF_NAME#cinema-v}"
+          awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {f=1; next} f && /^## \[/ {exit} f {print}' \
+            CHANGELOG-CINEMA.md > notes.md
+          if ! [ -s notes.md ]; then
+            echo "::error::no '## [$ver]' section in CHANGELOG-CINEMA.md"
+            exit 1
+          fi
+          {
+            cat notes.md
+            echo
+            echo "## Install (PS4, GoldHEN)"
+            echo
+            echo "1. Download the \`.pkg\` below (any of the two names: same file) and verify it against \`SHA256SUMS.txt\`."
+            echo "2. Copy it to the root of a USB drive (exFAT or FAT32), plug it into the PS4."
+            echo "3. Settings › Debug Settings › Game › Package Installer, pick the file."
+            echo
+            echo "Cinema installs as its own application (title \`GMCX00000\`, own data folder) and"
+            echo "coexists with GMCA. It does not read, migrate or overwrite GMCA's settings."
+            echo
+            echo "## What was verified"
+            echo
+            echo "Built and packaged by GitHub Actions from this tag (see the run linked on this"
+            echo "release). The package has **not** been installed or run on a physical console as"
+            echo "part of this release: treat it as an untested-on-hardware build, and report what"
+            echo "you see."
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: GMCA Cinema ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body_path: release-notes.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: false
+          files: |
+            assets/**/*.pkg
+            assets/**/SHA256SUMS.txt
+
+      - name: Verify the release carries its assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,isPrerelease,assets \
+            --jq '.tagName, .isPrerelease, (.assets[] | "\(.name) \(.size) bytes")'
+          count="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')"
+          if [ "$count" -lt 3 ]; then
+            echo "::error::expected 2 packages + SHA256SUMS on the release, found $count assets"
+            exit 1
+          fi

@@ -1,0 +1,72 @@
+# Testing standards
+
+Every claim in a commit, changelog or release note must map to one of the levels below. Say which
+one you used. Levels are not interchangeable.
+
+## L0 — Logic tests (fast, run anywhere)
+
+`tests/test_*.cpp`, compiled standalone by g++ with `-Iapp/include` (no Borealis, no GPU, no
+network). Used for parsing, sorting, layout maths, channel rules, state machines.
+
+```sh
+g++ -std=gnu++17 -Wall -Iapp/include tests/test_cinema_channel.cpp -o /tmp/t && /tmp/t
+```
+
+`tests/run.sh` runs them all, but passes `-arch x86_64`, so as written it only works on macOS.
+On Linux, compile the files you touched directly; that is still a real run.
+
+**Proves:** the pure logic behaves as asserted. **Does not prove:** anything about the UI.
+
+## L1 — Compile (the gate)
+
+`cmake -B build -DPLATFORM_PS4=ON && make` in the pacbrew container is Cinema's authoritative
+compile. `PLATFORM_DESKTOP=ON` is a useful, faster variant that catches most C++ errors; it is not
+a PS4 build.
+
+**Proves:** the code compiles and links for the target. **Does not prove:** it runs.
+
+## L2 — Package (the deliverable)
+
+The CI produces `GMCA-Cinema-PS4-<version>.pkg` and `SHA256SUMS.txt`. A package existing proves
+the toolchain, the identity strings and the resources all lined up.
+
+**Proves:** an installable artefact exists and is reproducible from the tag.
+**Does not prove:** that it installs cleanly, launches, or plays video.
+
+## L3 — Desktop run (pixels and interaction)
+
+Running the desktop build (`PLATFORM_DESKTOP=ON`) is how layout, spacing, typography, focus order
+and animations get reviewed. Screenshots **must** come from a real run of that build.
+
+- Say plainly that a screenshot is a desktop build.
+- Never present a mock-up, a design sketch or a generated image as a screenshot.
+- Desktop behaviour (mouse, windowed GL, no memory ceiling) is not console behaviour.
+
+**Proves:** the layout renders and responds as a desktop app. **Does not prove:** PS4 frame
+rate, memory headroom, controller feel or decoder behaviour.
+
+## L4 — Physical PS4 (the only console evidence)
+
+Install the package on a GoldHEN 14.02 console, then check: installation beside GMCA, launch,
+navigation, playback (direct play and transcode), subtitles, downloads, torrent streaming,
+offline mode, connection switching, and the layout/theme settings.
+
+This environment has **no console attached**. L4 is a human report, not something an agent can
+produce. Never write "verified on PS4" without a report that says so.
+
+## What to run for a change
+
+| Change | Minimum |
+|---|---|
+| Pure logic / parsing / settings keys | L0 test + L1 |
+| UI layout, theme, text | L1 + L2 + L3 (screenshot) |
+| Playback, torrent, downloads, auth | L1 + L2, then L4 before it is called working |
+| Identity, packaging, updater | L1 + L2 + release-asset check + L4 when possible |
+
+## Release-blocking failures
+
+- A crash or hang on launch, tab switch, details open/close, or playback start.
+- A settings, download or login regression versus the previous Cinema release.
+- Credentials, tokens or full private URLs printed in logs or shown on screen.
+- Any change that makes Cinema installable over GMCA, or makes a GMCA package installable over
+  Cinema.

@@ -25,6 +25,7 @@ extern "C" int sceSystemServiceLoadExec(const char* path, const char* args[]);
 #include <algorithm>
 #include <cstdio>
 #include <thread>
+#include "utils/release_channel.hpp"
 #include "utils/config.hpp"
 #include "utils/dialog.hpp"
 #include "utils/thread.hpp"
@@ -125,15 +126,9 @@ std::string AppVersion::getDeviceName() {
 }
 
 bool AppVersion::needUpdate(std::string latestVersion) {
-    // Release tags are "vX.Y.Z" while APP_VERSION is "X.Y.Z": strip the prefix and compare numerically
-    auto parse = [](const std::string& s, int out[3]) {
-        size_t start = (!s.empty() && (s[0] == 'v' || s[0] == 'V')) ? 1 : 0;
-        return std::sscanf(s.c_str() + start, "%d.%d.%d", &out[0], &out[1], &out[2]) == 3;
-    };
-    int latest[3], current[3];
-    if (!parse(latestVersion, latest) || !parse(getVersion(), current))
-        return latestVersion.compare(getVersion()) > 0;
-    return std::lexicographical_compare(current, current + 3, latest, latest + 3);
+    // One rule for the whole update path, unit-tested in tests/test_cinema_channel.cpp:
+    // numerical X.Y.Z comparison with the channel prefix ignored.
+    return release_channel::isNewer(latestVersion, getVersion());
 }
 
 #ifdef __SWITCH__
@@ -489,15 +484,47 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
         // at startup, give priority to login requests
         if (delay > 0) std::this_thread::sleep_for(std::chrono::milliseconds(delay));
         try {
-            std::string url = fmt::format("https://api.github.com/repos/{}/releases/latest", git_repo);
+            // Pick from the release LIST rather than /releases/latest: the channel is defined by the
+            // "cinema-v*" tag (latest would happily resolve an upstream GMCA tag), and a prerelease
+            // is only offered to a build that is itself a prerelease.
+            std::string url = fmt::format("https://api.github.com/repos/{}/releases?per_page=30", git_repo);
             auto resp = HTTP::get(url, HTTP::Timeout{});
-            nlohmann::json j = nlohmann::json::parse(resp);
-            std::string latest_ver = j.at("tag_name").get<std::string>();
+            nlohmann::json list = nlohmann::json::parse(resp);
+            if (!list.is_array()) throw std::runtime_error("unexpected releases payload");
+
+            const bool onPrerelease = release_channel::isPrerelease(getVersion());
+            auto pickTag = [&list](bool allowPrerelease) -> std::string {
+                for (auto& rel : list) {
+                    if (rel.value("draft", false)) continue;
+                    const std::string candidate = rel.value("tag_name", std::string());
+                    if (!release_channel::isCinemaTag(candidate)) continue;  // not a Cinema release
+                    if (!allowPrerelease && rel.value("prerelease", false)) continue;
+                    return candidate;
+                }
+                return {};
+            };
+            std::string tag = pickTag(false);
+            if (tag.empty() && onPrerelease) tag = pickTag(true);
+            if (tag.empty()) {
+                brls::Logger::info("checkUpdate: no Cinema release on {}", git_repo);
+                if (showUpToDateDialog) brls::sync([]() { Dialog::show("main/setting/others/up2date"_i18n); });
+                return;
+            }
+
+            const std::string latest_ver = release_channel::versionOfTag(tag);
             if (!needUpdate(latest_ver)) {
                 brls::Logger::info("App is up to date");
                 if (showUpToDateDialog) brls::sync([]() { Dialog::show("main/setting/others/up2date"_i18n); });
                 return;
             }
+
+            // The chosen release's notes and assets (same list, matched by the tag we picked).
+            nlohmann::json j;
+            for (auto& rel : list)
+                if (rel.value("tag_name", std::string()) == tag) {
+                    j = rel;
+                    break;
+                }
 
             // release notes shown in the popup (only this version's changelog)
             std::string release_body = j.value("body", std::string());
@@ -549,7 +576,7 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
                     auto& conf = AppConfig::instance();
                     conf.setItem(AppConfig::APP_UPDATE, getVersion());
                 });
-                std::string url = fmt::format("https://github.com/{}/releases/tag/{}", git_repo, latest_ver);
+                std::string url = fmt::format("https://github.com/{}/releases/tag/{}", git_repo, tag);
                 dialog->addButton("hints/ok"_i18n, [url] { brls::Application::getPlatform()->openBrowser(url); });
                 openUpdateDialog(dialog);
             });

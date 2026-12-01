@@ -31,3 +31,18 @@ PS Vita in-app self-update (app/src/utils/vita_install.cpp, issue #14)
   already a GPL combined work; reusing this GPLv3-derived material in that binary
   is licence-compatible. This attribution is provided in recognition of that
   origin.
+
+---------------------------------------------------------------------------
+GMCA Cinema (this fork)
+
+GMCA Cinema is a derivative of GMCA — Gamepad Media Center Aggregator, which is
+Apache-2.0 licensed and itself a fork of pleNx, itself a fork of Switchfin.
+Cinema keeps that licence and the attribution above, and adds:
+
+  * its own product identity (package name GMCACinema, PS4 title GMCX00000,
+    update-helper title GMCU00001, /data/GMCACinema),
+  * a Cinema browsing layout and theme set (in progress),
+  * a fork-only update channel (releases tagged "cinema-v*").
+
+It remains an independent third-party project, not affiliated with or endorsed
+by Plex, Jellyfin, Emby or Stremio.

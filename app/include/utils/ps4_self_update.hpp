@@ -14,20 +14,27 @@
 
 namespace ps4::update {
 
-/// The folder the app and the helper share. BGFT reads it as /user/data/GMCA/update.
-constexpr const char* dir = "/data/GMCA/update";
+// Cinema and GMCA run side by side on one console: every path below lives under the app's own
+// package folder (CMake: GMCA_PS4_DATA_DIR="/data/<package name>"), so the two products never
+// share a staging package, a request file or a status file.
+#ifndef GMCA_PS4_DATA_DIR
+#define GMCA_PS4_DATA_DIR "/data/GMCA"
+#endif
+
+/// The folder the app and the helper share. BGFT reads it as /user/data/<package>/update.
+constexpr const char* dir = GMCA_PS4_DATA_DIR "/update";
 /// Where the app stages the package it hands over.
-constexpr const char* stagedPkg = "/data/GMCA/update/update.pkg";
+constexpr const char* stagedPkg = GMCA_PS4_DATA_DIR "/update/update.pkg";
 /// app -> helper: key=value lines (title, pkg, name, label).
-constexpr const char* requestFile = "/data/GMCA/update/request.txt";
+constexpr const char* requestFile = GMCA_PS4_DATA_DIR "/update/request.txt";
 /// helper -> app, one line: "<state> <time> <detail>" (utils/ps4_update_status.hpp).
-constexpr const char* statusFile = "/data/GMCA/update/status.txt";
+constexpr const char* statusFile = GMCA_PS4_DATA_DIR "/update/status.txt";
 /// The helper's own log, appended across runs.
-constexpr const char* helperLog = "/data/GMCA/update/updater.log";
+constexpr const char* helperLog = GMCA_PS4_DATA_DIR "/update/updater.log";
 /// The app's log of its update steps, appended across updates.
-constexpr const char* appLog = "/data/GMCA/update/app.log";
+constexpr const char* appLog = GMCA_PS4_DATA_DIR "/update/app.log";
 /// Written before the helper goes under /system, removed once cleanUp() has taken it out.
-constexpr const char* helperMarker = "/data/GMCA/update/helper.txt";
+constexpr const char* helperMarker = GMCA_PS4_DATA_DIR "/update/helper.txt";
 
 /// Hands the package at `pkgPath` (under /data, normally stagedPkg) to the update helper: checks it
 /// is for this app, installs the helper and starts it. `label` is the version the user sees

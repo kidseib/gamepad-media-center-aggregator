@@ -141,7 +141,7 @@ bool readRequest(Request& r) {
         else if (key == "name") r.name = value;
         else if (key == "label") r.label = value;
     }
-    if (r.name.empty()) r.name = "GMCA";
+    if (r.name.empty()) r.name = GMCA_PS4_APP_NAME;
     return !r.title.empty() && !r.pkg.empty();
 }
 
@@ -288,7 +288,7 @@ int main() {
     const int resolved = ps4::resolveSystemService();
     const bool escaped = ps4::beginEscape();
 
-    mkdir("/data/GMCA", 0777);
+    mkdir(GMCA_PS4_DATA_DIR, 0777);
     mkdir(upd::dir, 0777);
     logFile = std::fopen(upd::helperLog, "a");
     lg("==== GMCA update helper %s (pid %d) ====", GMCA_PS4_UPDATER_TITLE_ID, (int)getpid());

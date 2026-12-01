@@ -62,31 +62,38 @@ message(STATUS "git commit ${GIT_TAG_SHORT} build ${VERSION_BUILD}")
 include(${BOREALIS_LIBRARY}/cmake/toolchain.cmake)
 
 # project info
-project(GMCA)  # short token for files/binaries/IDs; display name = "Gamepad Media Center Aggregator"
-set(VERSION_MAJOR "1")
-set(VERSION_MINOR "4")
-set(VERSION_ALTER "10")
+# GMCA Cinema — a standalone, re-skinned product built on GMCA (Apache-2.0, see NOTICE).
+# The package name is the app's identity: it names the binary, the /data folder (config,
+# downloads, torrent state), the IPC socket and the PS4 home-screen entry, so a distinct
+# name keeps Cinema's settings completely separate from an installed GMCA.
+project(GMCACinema)  # short token for files/binaries/IDs; display name = "GMCA Cinema"
+set(VERSION_MAJOR "2")
+set(VERSION_MINOR "0")
+set(VERSION_ALTER "0")
 # Homebrew forwarder title ID for GMCA, in the community forwarder range (05...),
 # which is outside Nintendo's commercial 01... space — so it cannot collide with
 # an official title, and no title-ID registry check is needed. The "GMCA" vanity
 # (474D4341) keeps it unique among homebrew (checked: no other repo uses it). A
 # fresh id (not pleNx's) also stops the Switch HOME menu serving the cached pleNx
 # name/icon. (hacbrewpack lower-cases the filename → see forwarder/CMakeLists.txt.)
-set(PROJECT_TITLEID "0500474D43410000")
-set(PROJECT_AUTHOR "thcolin")
-set(PACKAGE_NAME "fun.thcolin.gmca")
-set(VITA_TITLEID "GMCA00001")
+set(PROJECT_TITLEID "0500474D43430000")
+set(PROJECT_AUTHOR "kidseib")
+# Linux desktop identity of this fork (not GMCA's); unused by the PS4 package.
+set(PACKAGE_NAME "fun.kidseib.gmcacinema")
+set(VITA_TITLEID "GMCC00001")
 # PSN_TITLE_ID can be overridden (-DPSN_TITLE_ID=...) for a side-by-side diag
 # build so it installs next to real GMCA instead of over it.
+# Cinema's own id (GMCX..., not upstream GMCA's GMCA00000): the console treats the two
+# packages as different apps, so installing Cinema never replaces GMCA and vice versa.
 if (NOT PSN_TITLE_ID)
-    set(PSN_TITLE_ID "GMCA00000")
+    set(PSN_TITLE_ID "GMCX00000")
 endif()
 # VITA_VERSION is the Vita package version (2-digit MM.NN, independent of the
 # main version). Bumped every Vita release so the package version never
 # regresses; 00.23 shipped with the broken v1.0.3 VPK, 00.24 is the first that
 # actually installs.
 if (NOT VITA_VERSION)
-    set(VITA_VERSION "00.39")
+    set(VITA_VERSION "01.00")
 endif()
 set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon/icon.jpg)
 set(PROJECT_RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources)
@@ -422,19 +429,23 @@ elseif (PLATFORM_PSV)
 elseif (PLATFORM_PS4)
     # Home-screen name, overridable so a diag build reads apart from real GMCA.
     if (NOT PS4_PKG_NAME)
-        set(PS4_PKG_NAME ${PROJECT_NAME})
+        set(PS4_PKG_NAME "GMCA Cinema")
     endif()
     # Self-update helper (app/platform/ps4/updater, see utils/ps4_self_update.hpp): its own
     # executable, signed as a system daemon with the program auth id Itemzflow's daemon and Gold
     # Torrent's service have (the installer's library won't load in an app), shipped in the
     # package as updater.self. The app installs it as /system/vsh/app/<PS4_UPDATER_TITLE_ID>.
     if (NOT PS4_UPDATER_TITLE_ID)
-        set(PS4_UPDATER_TITLE_ID "GMCU00000")
+        set(PS4_UPDATER_TITLE_ID "GMCU00001")
     endif()
+    # The data folder the app and its update helper share. Namespaced by the package name so
+    # Cinema and GMCA never stage into (or clean up) each other's folder.
+    set(PS4_DATA_DIR "/data/${PROJECT_NAME}")
     set(PS4_TITLE_DEFINITIONS
         GMCA_PS4_TITLE_ID="${PSN_TITLE_ID}"
         GMCA_PS4_UPDATER_TITLE_ID="${PS4_UPDATER_TITLE_ID}"
-        GMCA_PS4_APP_NAME="${PS4_PKG_NAME}")
+        GMCA_PS4_APP_NAME="${PS4_PKG_NAME}"
+        GMCA_PS4_DATA_DIR="${PS4_DATA_DIR}")
     target_compile_definitions(${PROJECT_NAME} PRIVATE ${PS4_TITLE_DEFINITIONS} GMCA_PS4_APP)
     add_executable(gmca-updater
         ${CMAKE_SOURCE_DIR}/app/platform/ps4/updater/main.cpp

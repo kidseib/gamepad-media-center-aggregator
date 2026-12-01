@@ -1,3 +1,18 @@
+# GMCA Cinema
+
+> A standalone, Cinema-first PS4 media centre built from
+> [GMCA](https://github.com/thcolin/gamepad-media-center-aggregator) (Apache-2.0).
+> It installs **beside** GMCA (own title id, own settings folder) and preserves every GMCA
+> capability: Plex, Jellyfin, Emby, Stremio, add-ons, torrent streaming, subtitles, downloads,
+> offline library, watch history and connection management.
+>
+> **Status: 2.0.0-alpha.1.** Identity, isolation, update channel and the reproducible PS4 build
+> are in place; the Cinema layout (hero banners, carousels, themes, Classic/Cinema switch) is the
+> next milestone. See [ROADMAP.md](ROADMAP.md), [docs/BACKLOG.md](docs/BACKLOG.md),
+> [AGENTS.md](AGENTS.md) and [docs/TESTING.md](docs/TESTING.md).
+
+---
+
 <div align="center">
 
 <img src="site/assets/img/gmca-logo.webp" alt="GMCA" width="132">
