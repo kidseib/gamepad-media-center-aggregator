@@ -74,7 +74,10 @@ jobs:
           cp "$pkg" dist/
           cp "$pkg" "dist/GMCA-Cinema-PS4-${version}.pkg"
           (cd dist && sha256sum *.pkg | tee SHA256SUMS.txt)
-          file dist/*.pkg
+          # The minimal pacbrew image may not include the optional file utility.
+          ls -lh dist/*.pkg
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          if command -v file >/dev/null 2>&1; then file dist/*.pkg; fi
 
       - uses: actions/upload-artifact@v6
         with:
