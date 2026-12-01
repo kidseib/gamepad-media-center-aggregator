@@ -157,3 +157,13 @@ an original mark rather than a copy). Those are layout work that needs a runnabl
 2. UI: hero + carousels + top navigation per the reference, provider badges, detail attribution.
 3. A Linux capture path for the UI (container CI job with Xvfb + llvmpipe) so layout work stops being
    blocked on macOS.
+
+### Evidence for this build (CI, not hardware)
+
+- Run **46597557099** (`cinema-ps4` #8), commit `6b3561ae`: **build-ps4 success** (borealis patches →
+  PS4 dependencies → build → stage → upload), **release skipped** (branch push, not a tag).
+- Artifact **`GMCA-Cinema-PS4-8`**, 133,063,226 bytes, sha256
+  `2e65b0884188be903640532f5d833940a3eacae6319255f9ff81816fea156306`, expires 2027-03-01.
+- This is **CI-built and packaged**. It is not published, not installed and not console-verified.
+  The two fixes above are syntax-checked + the L0 suite is green; whether they end the hardware hang
+  can only be answered by the next console run, and the on-screen timeout line is what to report.
