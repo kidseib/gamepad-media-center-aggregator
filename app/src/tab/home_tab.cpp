@@ -189,7 +189,14 @@ void HomeTab::doHubs() {
             ASYNC_RELEASE
             this->watchdog.disarm();
             this->spinner->setSpinning(false);
-            ui::LoadStatus::instance().fail("Home", "error: " + ex);
+            const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - this->hubsStart)
+                                     .count();
+            // Without this line the app log said nothing at all when Home failed,
+            // so a captured run could not tell "no source answered" from "the
+            // callback was lost". It is the counterpart of the success line below.
+            brls::Logger::warning("home: failed after {} ms: {} (sources: {})", ms, ex, ui::sourceSummary());
+            ui::LoadStatus::instance().fail("Home", "error after " + ui::secondsSince(this->hubsStart) + " · " + ex);
             auto dialog = new brls::Dialog(ex);
             dialog->addButton("hints/retry"_i18n, [this]() { brls::sync([this]() { this->doRequest(); }); });
             dialog->addButton("hints/cancel"_i18n, []() {});

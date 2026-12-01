@@ -12,6 +12,7 @@
 #include "api/jellyfin/types.hpp"
 #include "api/media/resolution.hpp"
 #include "utils/config.hpp"
+#include "utils/load_status.hpp"
 #include "utils/misc.hpp"
 #include <borealis/core/logger.hpp>
 #include <borealis/core/i18n.hpp>
@@ -168,30 +169,45 @@ void JellyfinBackend::getHomeHubs(
     std::string nextupTitle = "main/home/nextup"_i18n;
     std::string latestLabel = "main/home/latest"_i18n;
     brls::async([b, tok, uid, cnt, nextupTitle, latestLabel, then, error]() {
+        media::Container<media::Hub> out;
+        // One library that is slow, half-configured or offline used to throw and
+        // discard every row already built — Next Up included, which had already
+        // answered. The home then showed nothing at all, which on a console is
+        // indistinguishable from a frozen app. Each request now fails on its own:
+        // the rows that arrived are delivered and the rest are reported.
+        int failed = 0;
+        std::string firstError;
+
+        // Next Up (next episode of shows already started)
         try {
-            media::Container<media::Hub> out;
-
-            // Next Up (next episode of shows already started)
-            {
-                HTTP::Form f = {{"userId", uid}, {"Limit", std::to_string(cnt)}, {"Fields", itemFieldsValue}};
-                auto c = parseContainer<media::Item>(
-                    getSync(b + fmt::format(fmt::runtime(apiNextUp), HTTP::encode_form(f)), tok), parseItem);
-                if (!c.Items.empty()) {
-                    media::Hub h;
-                    h.title = nextupTitle;
-                    h.hubIdentifier = "home.nextup";  // not "home.ondeck": home_tab skips that one
-                    h.items = std::move(c.Items);
-                    out.Items.push_back(std::move(h));
-                }
+            HTTP::Form f = {{"userId", uid}, {"Limit", std::to_string(cnt)}, {"Fields", itemFieldsValue}};
+            auto c = parseContainer<media::Item>(
+                getSync(b + fmt::format(fmt::runtime(apiNextUp), HTTP::encode_form(f)), tok), parseItem);
+            if (!c.Items.empty()) {
+                media::Hub h;
+                h.title = nextupTitle;
+                h.hubIdentifier = "home.nextup";  // not "home.ondeck": home_tab skips that one
+                h.items = std::move(c.Items);
+                out.Items.push_back(std::move(h));
             }
+        } catch (const std::exception& ex) {
+            ++failed;
+            firstError = ex.what();
+        }
 
-            // Recently Added, one row per movie/show/music/mixed library
-            auto views = parseContainer<media::Section>(
-                getSync(b + fmt::format(fmt::runtime(apiViews), uid), tok), parseSection);
-            for (auto& v : views.Items) {
-                if (v.type != media::mediaTypeMovie && v.type != media::mediaTypeShow &&
-                    v.type != media::mediaTypeArtist && v.type != media::mediaTypeMixed)
-                    continue;
+        // Recently Added, one row per movie/show/music/mixed library
+        media::Container<media::Section> views;
+        try {
+            views = parseContainer<media::Section>(getSync(b + fmt::format(fmt::runtime(apiViews), uid), tok), parseSection);
+        } catch (const std::exception& ex) {
+            ++failed;
+            if (firstError.empty()) firstError = ex.what();
+        }
+        for (auto& v : views.Items) {
+            if (v.type != media::mediaTypeMovie && v.type != media::mediaTypeShow &&
+                v.type != media::mediaTypeArtist && v.type != media::mediaTypeMixed)
+                continue;
+            try {
                 HTTP::Form f = {{"ParentId", v.key}, {"Limit", std::to_string(cnt)}, {"Fields", itemFieldsValue}};
                 auto c = parseContainer<media::Item>(
                     getSync(b + fmt::format(fmt::runtime(apiLatest), uid, HTTP::encode_form(f)), tok), parseItem);
@@ -201,13 +217,28 @@ void JellyfinBackend::getHomeHubs(
                 h.hubIdentifier = "home.latest." + v.key;
                 h.items = std::move(c.Items);
                 out.Items.push_back(std::move(h));
+            } catch (const std::exception& ex) {
+                ++failed;
+                if (firstError.empty()) firstError = ex.what();
+                brls::Logger::warning("home: library '{}' did not answer: {}", v.title, ex.what());
             }
-
-            out.TotalRecordCount = (long)out.Items.size();
-            brls::sync(std::bind(then, std::move(out)));
-        } catch (const std::exception& ex) {
-            if (error) brls::sync(std::bind(error, std::string(ex.what())));
         }
+
+        out.TotalRecordCount = (long)out.Items.size();
+        if (out.Items.empty() && failed > 0) {
+            // Nothing to show: this is an error, not a partial render.
+            if (error) brls::sync(std::bind(error, firstError));
+            return;
+        }
+        if (failed > 0) {
+            brls::Logger::warning("home: {} hub row(s), {} library request(s) failed ({})", out.Items.size(), failed,
+                firstError);
+            // Sticky line: the rows below arrived, and the user must be told why
+            // there are fewer of them than libraries.
+            ui::LoadStatus::instance().warn("Home",
+                std::to_string(failed) + " library request(s) failed — showing the rest");
+        }
+        brls::sync(std::bind(then, std::move(out)));
     });
 }
 

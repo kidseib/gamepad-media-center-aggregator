@@ -13,6 +13,43 @@ job was skipped, and the repository has no GitHub release. Those packages exist 
 artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
 with its package and checksums.
 
+## [2.2.3] - 2026-12-01 (CI-built, not published)
+
+### Home degrades instead of emptying when one library is slow
+
+`JellyfinBackend::getHomeHubs` built Next Up, then `/Views`, then one "Recently Added" request per
+library inside a **single** try block. One library that timed out threw away every row already
+built — Next Up included, which had already answered — so a single slow or half-configured library
+emptied Home completely. Each request now fails on its own: the rows that arrived are delivered,
+and the ones that did not are named (`home: N hub row(s), M library request(s) failed`) both in the
+log and on the diagnostics line. An error is reported only when nothing at all could be produced.
+
+### Failures now leave evidence
+
+`HomeTab`'s error path logged nothing at all, so a captured run could not tell "no source answered"
+from "the callback was lost". It now logs `home: failed after N ms: <error> (sources: …)`, the
+counterpart of the existing success line, and writes the duration to the on-screen diagnostics.
+`MediaCollection` logs every failed grid page the same way. The aggregated backend now counts
+sources that fail in Continue Watching (it used to drop them silently) and reports
+`aggregate: grid rendered N row(s) … F failed` for merged grids, remembering which source failed
+across pages.
+
+### The fan-out lifetime is now a tested unit
+
+The one-shot completion counter that every unified load depends on moved to
+`app/include/api/aggregate/fanout.hpp`: header-only, no borealis, one `done` per load, a deadline
+thread that holds a strong reference, and one completion per source slot. `tests/test_aggregate_fanout.cpp`
+(29 checks) pins all of it, including the exact regression — the caller dropping its reference
+while a request is still in flight.
+
+### The `hang` capture scenario now tests the unified path
+
+It configured a single source, and a single source never aggregates (`AppConfig::backend()` builds
+the aggregator only for 2+ sources) — so the job asked for an `aggregate:` line that could not
+exist. It now runs two sources, one stalling every `/Items` request and one answering, and asserts
+the product invariants: partial Home rows from the answering source, the stalled library named, the
+grid rendered, the stalled source named on the grid, and the app still alive at the end.
+
 ## [2.2.2] - 2026-12-01 (CI-built, not published)
 
 ### The startup crash found by the first real Linux frame

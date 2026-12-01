@@ -30,9 +30,11 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 - [ ] BL-004c Mock poster payloads decode to nothing, so every capture shows the app's placeholder
       tiles. Serve valid PNG/JPEG bytes from `mock_jellyfin.py` and re-capture to verify artwork,
       aspect ratios and the fade masks visually.
-- [ ] BL-004d Exercise slow and unavailable sources in the capture job (`MOCK_DELAY`, `MOCK_HANG`
-      already exist in the mock): assert the 12 s Home / 15 s grid watchdogs fire, that partial
-      results still draw, and that a dead provider cannot freeze navigation.
+- [ ] BL-004d Exercise slow and unavailable sources in the capture job. **Partly done (2.2.3):** the
+      `hang` job now runs two sources (one stalling `/Items`, one answering) and asserts partial
+      rows + the stalled source named + the grid rendered + the app alive; `unavailable` covers a
+      refused source. Still missing: a job where *no* source answers (the error state), and the
+      slow-source job asserting the 3 s request budget rather than a watchdog.
 - [ ] QUA-01 **Publish a tagged release.** No `cinema-v*` tag exists yet: run 46586001683 built the
       package on a branch push and skipped the `release` job. First real release: `cinema-v2.1.0-*`.
 - [ ] QUA-02 Linux-runnable L0 runner (compile each `tests/test_*.cpp` directly; `run.sh` passes
@@ -53,6 +55,14 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 - [x] AGG-04 Combined Home rows keep their merged rows, so "see all" no longer asks one server for
       a key it never had (`rememberHub`/`serveMergedHub`).
 - [x] AGG-06 Watchlist/favourites are the union of every source, not the preferred server's.
+- [x] AGG-08 A single failing library no longer empties Home: `JellyfinBackend::getHomeHubs`
+      tolerates per-request failure, keeps the rows that arrived and names the ones that did not
+      (2.2.3, syntax-checked; capture job `hang` asserts it).
+- [x] AGG-09 The fan-out completion counter is a tested unit
+      (`app/include/api/aggregate/fanout.hpp`, `tests/test_aggregate_fanout.cpp`, 29 checks):
+      one `done` per load, strong reference held by the deadline, one completion per slot.
+- [x] AGG-10 Failed sources are counted and named instead of dropped: Continue Watching, combined
+      grids and the grid cache all report `F failed` (2.2.3).
 - [ ] AGG-03 Person pages, collections and playlists stay scoped to one source (routed, never
       merged) — documented, not merged by design.
 - [ ] AGG-05 Localise "All movies"/"All shows" and the source labels (14 languages in parity).
@@ -78,7 +88,9 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 - [ ] CIN-03 Home / Movies / Shows / Search always reachable with a controller, no dead ends.
 - [ ] CIN-04 Progressive Home: rows appear as sources answer; each source has its own deadline.
 - [ ] CIN-05 Loading states terminate on success, failure, timeout and cancellation; a slow source
-      never leaves a spinner running.
+      never leaves a spinner running. **Partly done:** every loader terminates, and failure paths
+      now log stage + duration (`home: failed after …`, `MediaCollection <id>: page N failed …`);
+      the persistent multi-provider diagnostics panel is still open (SRC-01).
 - [ ] CIN-06 Error states that say what failed and offer retry; on-screen diagnostics (bounded log
       view, credentials redacted).
 - [ ] CIN-07 Persisted Classic/Cinema layout, dark/light/OLED theme, accent; Classic unchanged.

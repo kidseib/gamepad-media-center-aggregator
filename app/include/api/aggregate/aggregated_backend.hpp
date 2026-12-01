@@ -43,6 +43,7 @@
 #include <unordered_map>
 #include <vector>
 #include "api/aggregate/binding.hpp"
+#include "api/aggregate/fanout.hpp"
 #include "api/backend.hpp"
 
 namespace aggregate {
@@ -163,7 +164,8 @@ public:
 
 private:
     struct Child;
-    struct Fanout;
+    /// One-shot completion counter with a deadline — see aggregate/fanout.hpp.
+    using Fanout = aggregate::Fanout;
 
     media::BackendType primaryType() const;
     media::Backend* childAt(int index) const;
@@ -224,6 +226,7 @@ private:
         std::vector<std::string> keys;  // native section keys, in task order
         std::vector<size_t> fetched;    // rows already pulled from each source
         std::vector<bool> done;         // that source has no more rows
+        std::vector<bool> failed;       // it errored: it contributes no more rows
         std::vector<long> totals;       // what it reported as its total
         std::vector<std::pair<int, media::Item>> rows;  // sightings, merged on read
     };

@@ -1,0 +1,101 @@
+# PS4flix — progress checkpoint
+
+Purpose: a session that is interrupted (authentication failure, usage limit, closed tab) can be
+resumed from this file alone. It records what is **done and verified**, what is **in flight**, what
+is **blocked**, and the **exact next action**. Verification words are the ones defined in
+`AGENTS.md` (logic-tested / syntax-checked / CI-built / packaged / published / console-verified).
+
+---
+
+## Where we are
+
+| | |
+|---|---|
+| Repository | `kidseib/gamepad-media-center-aggregator` |
+| Branch | `cinema-development` (the only Cinema line; `torrent-engine` is never touched) |
+| Base commit at the start of this session | `01a5d10` — "Fix the multi-source hang: keep the aggregate fan-out alive" |
+| Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
+| Version in `CMakeLists.txt` | `2.2.3` |
+| Release channel | `cinema-v*` tags only; **none has been pushed yet** — nothing is published |
+
+## What this session set out to do
+
+The mission's first item: the `hang` scenario of the desktop UI capture job failed (run
+`46626227832`), the mission asked for the actual cause, and no console verification exists for
+`01a5d10`.
+
+## Root cause of the failing `hang` scenario (evidence, not a guess)
+
+Read from the run's own artifacts (`/tmp/backtrace.txt`, `app-log.txt`, `mock-jellyfin.log`, the
+captured PNGs) — not inferred:
+
+1. **The scenario could never test what it claimed.** `AppConfig::backend()` builds an
+   `AggregatedBackend` only when **more than one** source is configured. The `hang` job seeded a
+   single source, so the run took the plain `JellyfinBackend` path and **no `aggregate:` line could
+   exist**. The assertion `grep -E "watchdog fired|aggregate: .*deadline"` was therefore
+   unsatisfiable by construction.
+2. **The app was not hung.** `01-home-after-deadline.png` shows a real error dialog plus the
+   diagnostics line `Home · error: Timeout was reached`; `04-movies-after-deadline.png` shows
+   `Unable to load / Timeout was reached` with `Movies · error after 3.29 s`. Every request hit the
+   3 s HTTP budget (`HTTP::TIMEOUT`), so both loaders terminated — just not through the watchdog.
+   The `bt` backtrace at +11 s shows the main thread inside `Application::frame()` (rendering), not
+   blocked on a socket.
+3. **Real product defect found while tracing it.** `JellyfinBackend::getHomeHubs` built Next Up,
+   then Views, then one "Recently Added" request per library **inside a single try block**. One
+   library timing out threw away every hub already built — including Next Up, which had answered.
+   One slow library emptied Home instead of degrading it. That is the "partial results must render"
+   requirement failing in the most visible screen of the product.
+4. **Real diagnostics defect.** `HomeTab`'s error callback logged nothing at all, so the app log had
+   no line saying Home had failed; a captured run could not distinguish "no source answered" from
+   "the callback was lost". `MediaCollection`'s error path had the same gap (on-screen line only).
+
+## Changes made (this session)
+
+### Code
+
+| File | Change |
+|---|---|
+| `app/include/api/aggregate/fanout.hpp` (new) | The one-shot fan-out completion counter extracted from `aggregated_backend.cpp`, now header-only and free of borealis, so its lifetime rules are testable. Each `slot()` fires at most once; the deadline thread holds a strong reference; `done` runs exactly once. |
+| `app/src/api/aggregate/aggregated_backend.cpp` | Uses the shared `Fanout`; one `reportFanout()` place emits the completion and deadline lines; `getContinueWatching` now counts failed sources (it used to swallow them silently); the combined grid reports `aggregate: grid rendered N row(s) … F failed` and remembers which sources failed. |
+| `app/include/api/aggregate/aggregated_backend.hpp` | `Fanout` is an alias of the shared type; `GridCache` remembers per-source failure. |
+| `app/src/api/jellyfin/backend.cpp` | `getHomeHubs` tolerates a failing Next Up / Views / per-library request: it keeps the rows that arrived, logs `home: N hub row(s), M library request(s) failed`, and only reports an error when nothing at all could be produced. |
+| `app/src/tab/home_tab.cpp` | The Home error path now logs `home: failed after N ms: <error> (sources: …)` — the counterpart of the existing success line. |
+| `app/src/tab/media_collection.cpp` | Grid page failures log `MediaCollection <id>: page N failed after X s: <error>`. |
+| `tests/test_aggregate_fanout.cpp` (new) | 29 L0 checks: all-answered, deadline, late child, owner-gone (the actual regression), no-deadline, duplicate tick. |
+
+### Test harness (the invalid assumption, fixed without weakening assertions)
+
+| File | Change |
+|---|---|
+| `.github/workflows/ui-capture.yml` | `hang` now runs **two** sources: `:8096` stalls every `/Items` request, `:8097` answers normally. Assertions changed from "some watchdog message appeared" to the product invariants: partial Home rows from the answering source, the stalled library named, the grid rendered, the stalled source named on the grid, and the app still alive at the end. `happy`/`slow` now match the exact success line instead of any line containing `hub row`. |
+| `scripts/ui-audit/seed-config.sh` | Accepts a fourth argument: a second **reachable** source (the dead one is the third), so a scenario can configure two live servers. |
+| `scripts/ui-audit/run_desktop.py` | A finished route leaves the app running, as every scenario's last line already claimed; CI's gdb step can now attach to a live process instead of reporting "app not running". |
+
+## Verification actually run here
+
+- **logic-tested:** all **45** `tests/test_*.cpp` compile and pass on Linux with `g++` 14
+  (`-Iapp/include -Ilibrary/borealis/library/include/borealis/extern`; `tests/run.sh` is
+  macOS-flavoured and was not used). Includes the new `test_aggregate_fanout` (29 checks).
+- **syntax-checked:** `aggregated_backend.cpp`, `jellyfin/backend.cpp`, `home_tab.cpp`,
+  `media_collection.cpp` parse with `g++ -fsyntax-only` against the real borealis headers
+  (`-DBRLS_RESOURCES="/tmp"`, vendored fmt/tweeny/yoga/nanovg/nlohmann, stubbed `curl/system.h`).
+- **Not run here:** no desktop build (this container has no cmake, SDL or libmpv), no screenshots,
+  no PS4 package, no console. Those are CI's job and the next sections record them once they exist.
+
+## Known limitations carried forward
+
+- The aggregate deadline (8 s) is a net for a *lost callback*, not for slowness: any HTTP request
+  gives up at 3 s (`HTTP::TIMEOUT`), so a merely slow server can never reach it. The `hang`
+  scenario therefore proves partial rendering and attribution, not the deadline; the deadline is
+  covered by `tests/test_aggregate_fanout.cpp` instead.
+- The on-screen diagnostics line is a single sticky line, not the persistent multi-provider panel
+  the mission asks for (SRC-01/SRC-03 remain open).
+- Nothing here is console-verified. A physical PS4 is not attached to this environment.
+
+## Exact next action
+
+1. Push this increment and watch `ui-capture` (all four jobs) and `cinema-ps4`.
+2. If `hang` still fails, read the *new* log lines first: `home: N hub row(s), M library request(s)
+   failed`, `aggregate: Home rendered …`, `aggregate: grid rendered …`.
+3. Then continue with SRC-01/SRC-03 (Sources screen, provider attribution) — the next user-facing
+   milestone.

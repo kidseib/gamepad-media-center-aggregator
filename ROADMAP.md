@@ -52,8 +52,14 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
 - [ ] Provider badges on posters and explicit attribution on details (server, all known providers,
       playback options, quality, preferred source, actual playback provider, catalog-vs-playable).
 - [ ] Category visibility/overflow at 720p and 1080p; focus always scrolls into view.
+- [x] A single failing library no longer empties Home: `getHomeHubs` keeps the rows that arrived
+      and names the ones that did not (2.2.3, logic-tested fan-out + capture job `hang`).
+- [x] Every loader's failure path logs stage, duration and error; the fan-out lifetime has an L0
+      test (`tests/test_aggregate_fanout.cpp`).
 - [ ] Progressive loading for Home with independent per-source deadlines and a visible diagnostics
       line; loading indicators terminate on success, failure, timeout and cancellation.
+      (Termination and logging are done; the per-source progressive rows and the persistent panel
+      are not.)
 - [ ] Publish `cinema-v2.1.0-*` with the package, checksums and honest notes.
 - [ ] Console acceptance: two Jellyfin servers + Stremio catalogues at once, one source offline,
       one search covering all, every category reachable, no hang.

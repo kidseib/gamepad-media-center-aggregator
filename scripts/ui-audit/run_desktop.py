@@ -287,7 +287,13 @@ def run_scenario(path):
                 backtrace()
             else:
                 sys.exit(f"unknown command: {line}")
-    quit_app()
+    # The route ends with the app still running, as every scenario's last comment
+    # says: CI attaches gdb to the live process for a backtrace and then stops it,
+    # which is the only way to catch a freeze in the act. The diagnostics are
+    # dumped now, while the process is still there to describe itself.
+    dump()
+    if _proc is not None and _proc.poll() is not None:
+        log(f"app exited by itself with code {_proc.returncode}")
 
 
 if __name__ == "__main__":

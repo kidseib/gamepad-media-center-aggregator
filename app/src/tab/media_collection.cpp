@@ -439,6 +439,11 @@ void MediaCollection::doRequest() {
     auto onError = [ASYNC_TOKEN, reqStart, stage, started, source](const std::string& ex) {
         ASYNC_RELEASE
         this->watchdog.disarm();
+        // The on-screen line alone is not enough: a captured run needs the same
+        // evidence in the log, otherwise a failed page and a dropped callback
+        // look identical from the outside.
+        brls::Logger::warning("MediaCollection {}: page {} failed after {}: {}", this->itemId, reqStart,
+            ui::secondsSince(started), ex);
         if (reqStart > 0) {
             brls::Application::notify(ex);
         } else {

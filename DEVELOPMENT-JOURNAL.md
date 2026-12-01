@@ -6,6 +6,73 @@ was already learned. Every entry states what was **tested**, what was only **rea
 
 ---
 
+## 2026-12-01 — 2.2.3: why the `hang` capture job failed, and the defect it was hiding
+
+### What the failing run actually proves
+
+Run `46626227832`, job `desktop-capture (hang)`, failed only at "Check the scenario's evidence in
+the log". I read its artifacts instead of guessing (`/tmp/backtrace.txt`, `/tmp/app-log.txt`,
+`/tmp/mock-jellyfin.log`, the seven PNGs):
+
+- `AppConfig::backend()` builds an `AggregatedBackend` **only when more than one source is
+  configured**. The `hang` job seeded one source, so the app ran the plain `JellyfinBackend` and no
+  `aggregate:` line could ever be printed. The assertion asked for `aggregate: .*deadline` or a
+  `watchdog fired` line, in a configuration that cannot produce either. **The scenario, not the
+  app, was wrong.**
+- The app was **not frozen**. `01-home-after-deadline.png` shows the error dialog and the
+  diagnostics line `Home · error: Timeout was reached`; `04-movies-after-deadline.png` shows
+  `Unable to load / Timeout was reached` and `Movies · error after 3.29 s`. The gdb backtrace taken
+  at +11 s has the main thread in `Application::frame()` — rendering, not blocked on a socket.
+  Every request simply hit the 3 s `HTTP::TIMEOUT` budget.
+
+### The real defect the trace exposed
+
+`JellyfinBackend::getHomeHubs` composes Home from Next Up, then `/Views`, then one "Recently Added"
+request per library — **all inside one try block**. One library timing out threw away every hub
+already built, Next Up included, which had already answered. A single slow or half-configured
+library therefore emptied the most visible screen in the product instead of degrading it. This is
+exactly the "available sources render progressively" requirement, failing.
+
+A second, smaller defect: `HomeTab`'s error callback logged **nothing**. The app log for the whole
+`hang` run contained no line saying Home had failed, so a captured run could not tell "no source
+answered" from "the callback was lost" — the ambiguity that cost three iterations before.
+
+### What changed
+
+- `app/include/api/aggregate/fanout.hpp` (new): the one-shot completion counter extracted from
+  `aggregated_backend.cpp`, header-only and borealis-free so its lifetime rules are testable. Each
+  `slot()` completes at most once, the deadline thread holds a strong reference, `done` runs exactly
+  once. `aggregated_backend.cpp` now uses it and reports through one `reportFanout()`.
+- `jellyfin/backend.cpp`: each Home request fails on its own; the rows that arrived are delivered,
+  the rest are logged (`home: N hub row(s), M library request(s) failed`) and shown on the
+  diagnostics line; an error is reported only when nothing at all could be produced.
+- `aggregated_backend.cpp`: `getContinueWatching` counts failed sources instead of swallowing them;
+  the combined grid logs `aggregate: grid rendered N row(s) … F failed` and remembers which source
+  failed across pages.
+- `home_tab.cpp` / `media_collection.cpp`: failure paths log stage, duration and error.
+- `tests/test_aggregate_fanout.cpp` (new, 29 checks): all-answered, deadline, late child,
+  owner-gone (the actual regression), no-deadline, duplicate tick.
+- Harness: the `hang` job now runs **two** sources (`:8096` stalls `/Items`, `:8097` answers) and
+  asserts the product invariants — partial rows from the answering source, the stalled library
+  named, the grid rendered, the stalled source named on the grid, app alive at the end.
+  `seed-config.sh` takes a fourth argument for a second reachable source; `run_desktop.py` now
+  leaves the app running as the scenarios always claimed, so CI's gdb step has a live process.
+
+### Verification
+
+- **logic-tested:** 45/45 `tests/test_*.cpp` pass on Linux with `g++` 14.
+- **syntax-checked:** the four modified sources parse against real borealis headers.
+- **Not run here:** no desktop build (no cmake/SDL/libmpv in this container), no screenshot, no PS4
+  package, no console. The next CI run is the first evidence for the harness change.
+
+### Honest limit
+
+The aggregate deadline (8 s) cannot be reached by a slow server, because every request gives up at
+3 s. It is a net for a *lost callback*, and it is now covered by an L0 test rather than by the
+capture job.
+
+---
+
 ## 2026-12-01 — iteration 1: audit of the unified library, Alpha 2.1 stabilisation
 
 ### Objective

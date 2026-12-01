@@ -48,6 +48,40 @@ const char* kIdPrefix = "agg:";
 
 std::string trimPrefix(const std::string& s) { return s.size() > 1 && s.back() == '/' ? s.substr(0, s.size() - 1) : s; }
 
+/// Every fan-out reports its outcome through this one place, so a load that
+/// finished on its own, a source that refused and a deadline that expired all
+/// leave the same kind of evidence: a log line plus the on-screen line.
+void reportFanout(const std::string& label, const Fanout::Report& r) {
+    if (r.timedOut) {
+        // On-screen, because a console has no log to read without FTP: name the
+        // stage, the providers and how many never answered.
+        brls::Logger::warning(
+            "aggregate: {} deadline fired; {}/{} source(s) silent ({}); partial results follow", label, r.silent,
+            r.total, ui::sourceSummary());
+        if (r.silent > 0) {
+            std::string text =
+                label + ": " + std::to_string(r.silent) + " of " + std::to_string(r.total) + " source(s) did not answer";
+            brls::sync([text]() { brls::Application::notify(text); });
+            // Sticky on the diagnostics line: the partial result that arrives
+            // right after this must not hide why it is partial.
+            ui::LoadStatus::instance().warn(label,
+                std::to_string(r.silent) + " of " + std::to_string(r.total) + " source(s) silent after " +
+                    std::to_string(r.ms) + " ms · " + ui::sourceSummary());
+        }
+        return;
+    }
+    // Every source answered before the deadline: the line the capture job quotes
+    // to prove a load really finished on its own.
+    brls::Logger::info("aggregate: {} all {}/{} source(s) answered in {} ms ({})", label, r.answered, r.total, r.ms,
+        ui::sourceSummary());
+}
+
+/// A fan-out whose outcome is reported under `label`.
+std::shared_ptr<Fanout> makeFanout(const std::string& label, int n, std::function<void()> done) {
+    return std::make_shared<Fanout>(n, std::move(done),
+        [label](const Fanout::Report& r) { reportFanout(label, r); });
+}
+
 /// Results of one fan-out, written from whichever thread answers, read once.
 template <typename T>
 struct Results {
@@ -83,105 +117,6 @@ struct AggregatedBackend::Child {
     Source src;
     media::SourceBinding bind;
     std::unique_ptr<media::Backend> backend;
-};
-
-/// One-shot completion counter with a deadline. `done` runs exactly once, on
-/// whichever thread finishes last (the caller re-posts it to the UI thread).
-struct AggregatedBackend::Fanout : std::enable_shared_from_this<AggregatedBackend::Fanout> {
-    std::mutex m;
-    int remaining = 0;
-    bool fired = false;
-    std::function<void()> done;
-    std::string label = "Library";  // what the user was loading, for the timeout report
-    int total = 0;
-    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-
-    Fanout(int n, std::function<void()> d) : remaining(n), total(n), done(std::move(d)) {}
-
-    /// A per-child completion callback: call it on success AND on error.
-    ///
-    /// The closure keeps the fan-out ALIVE (strong reference). It used to hold a
-    /// weak_ptr, and nothing else owned the Fanout: the moment the calling method
-    /// returned, the object was destroyed, so no child callback could ever tick it
-    /// and the armed deadline lost its lock as well. A single configured source
-    /// never takes this path, which is why this only ever hung the unified library
-    /// — Home, Movies and Shows spinning forever with two or more sources even
-    /// though one of them answered. The closure lives exactly as long as the
-    /// request it belongs to, and tick() only acts once.
-    std::function<void()> slot() {
-        std::shared_ptr<Fanout> self = shared_from_this();
-        return [self]() { self->tick(); };
-    }
-
-    void tick() {
-        bool fire = false;
-        int answered = 0;
-        int total = 0;
-        std::string label;
-        {
-            std::lock_guard<std::mutex> lock(m);
-            if (!fired && --remaining <= 0) {
-                fired = true;
-                fire = true;
-                answered = this->total;
-                total = this->total;
-                label = this->label;
-            }
-        }
-        if (fire) {
-            // Every source answered before the deadline: the lines the capture
-            // job quotes to prove a load really finished on its own.
-            brls::Logger::info("aggregate: {} all {}/{} source(s) answered in {} ms ({})", label, answered, total,
-                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - started)
-                    .count(),
-                ui::sourceSummary());
-            done();
-        }
-    }
-
-    void arm(int ms) {
-        if (ms <= 0) return;
-        // Strong, for the same reason as slot(): the deadline must be able to fire
-        // even when no child ever answers and the caller has already returned.
-        std::shared_ptr<Fanout> self = shared_from_this();
-        std::thread([self, ms]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-            {
-                bool fire = false;
-                int missed = 0;
-                std::string label;
-                int total = 0;
-                {
-                    std::lock_guard<std::mutex> lock(self->m);
-                    if (!self->fired) {
-                        self->fired = true;
-                        fire = true;
-                        missed = self->remaining;  // sources that never called back
-                        label = self->label;
-                        total = self->total;
-                    }
-                }
-                if (!fire) return;
-                if (missed > 0) {
-                    // On-screen, because a console has no log to read without FTP:
-                    // name the stage, the providers and how many never answered.
-                    brls::Logger::warning(
-                        "aggregate: {} deadline {}ms fired; {}/{} source(s) silent ({}); partial results follow",
-                        label, ms, missed, total, ui::sourceSummary());
-                    std::string text = label + ": " + std::to_string(missed) + " of " + std::to_string(total) +
-                                       " source(s) did not answer";
-                    brls::sync([text]() { brls::Application::notify(text); });
-                    // Sticky on the diagnostics line: the partial result that
-                    // arrives right after this must not hide why it is partial.
-                    ui::LoadStatus::instance().warn(label,
-                        std::to_string(missed) + " of " + std::to_string(total) + " source(s) silent at " +
-                            ui::secondsSince(self->started) + " · " + ui::sourceSummary());
-                }
-                self->done();
-            }
-        }).detach();
-    }
 };
 
 // ---- construction -----------------------------------------------------------
@@ -481,7 +416,7 @@ void AggregatedBackend::listSections(media::Then<media::Container<media::Section
             if (then) then(std::move(out));
         });
     };
-    auto fan = std::make_shared<Fanout>((int)n, finish);
+    auto fan = makeFanout("Library", (int)n, finish);
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
@@ -578,8 +513,7 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
             else if (error) error("no source answered");
         });
     };
-    auto fan = std::make_shared<Fanout>((int)n, finish);
-    fan->label = "Home";
+    auto fan = makeFanout("Home", (int)n, finish);
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
@@ -622,17 +556,27 @@ void AggregatedBackend::getContinueWatching(int count, media::Then<media::Contai
     auto res = std::make_shared<Results<media::Container<media::Hub>>>(n);
     auto live = alive;
     auto names = namesOf(sourceList);
-    auto finish = [this, res, then, error, live, count, names]() {
+    // A source that refuses or times out contributes no row. Counting it is what
+    // makes "the row is short" distinguishable from "the row is empty", which is
+    // the difference between a quiet partial render and a silent data loss.
+    auto failed = std::make_shared<std::atomic<int>>(0);
+    auto finish = [this, res, then, error, live, count, names, failed, n]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, count, names]() {
+        brls::sync([this, parts, then, error, live, count, names, failed, n]() {
             if (!live->load()) return;
             auto out = combineContinueWatching(parts, names, count);
             if (!out.Items.empty()) rememberHub(out.Items.front().key, out.Items.front().items);
+            const int bad = failed->load();
+            brls::Logger::info("aggregate: Continue Watching rendered {} row(s) from {}/{} source(s), {} failed ({})",
+                out.Items.size(), parts.size(), n, bad, ui::sourceSummary());
+            if (bad > 0)
+                ui::LoadStatus::instance().warn("Continue Watching",
+                    std::to_string(bad) + " of " + std::to_string(n) + " source(s) failed · " + ui::sourceSummary());
             if (then) then(std::move(out));
         });
     };
-    auto fan = std::make_shared<Fanout>((int)n, finish);
+    auto fan = makeFanout("Continue Watching", (int)n, finish);
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
@@ -644,7 +588,10 @@ void AggregatedBackend::getContinueWatching(int count, media::Then<media::Contai
                 }
                 res->put(i, std::move(c));
                 slot();
-            }, [slot](const std::string&) { slot(); });
+            }, [slot, failed](const std::string&) {
+                ++*failed;
+                slot();
+            });
         });
     }
 }
@@ -723,6 +670,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             cache.keys = keys;
             cache.fetched.assign(tasks.size(), 0);
             cache.done.assign(tasks.size(), false);
+            cache.failed.assign(tasks.size(), false);
             cache.totals.assign(tasks.size(), 0);
         }
         for (size_t t = 0; t < tasks.size(); ++t) {
@@ -757,6 +705,14 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             }
             out.StartIndex = (long)start;
             out.TotalRecordCount = combinedTotal(allDone, total, (long)groups.size());
+            int bad = 0;
+            for (bool f : snap.failed)
+                if (f) ++bad;
+            // A source that errored is marked done so the page can finish, which
+            // used to make a short merged library look complete. Say it out loud.
+            brls::Logger::info("aggregate: grid rendered {} row(s) at {}+{} from {}/{} source(s), {} failed ({})",
+                out.Items.size(), start, size, (int)snap.done.size() - bad, (int)snap.done.size(), bad,
+                ui::sourceSummary());
             if (then) then(std::move(out));
         });
     };
@@ -764,8 +720,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
         finish();
         return;
     }
-    auto fan = std::make_shared<Fanout>((int)tasks.size(), finish);
-    fan->label = "Movies & TV Shows";
+    auto fan = makeFanout("Movies & TV Shows", (int)tasks.size(), finish);
     fan->arm(deadlineMs);
     for (size_t t = 0; t < tasks.size(); ++t) {
         auto slot = fan->slot();
@@ -795,6 +750,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
                     std::lock_guard<std::mutex> lock(cacheMutex);
                     auto& cache = grids[gridKey];
                     if (t < cache.done.size()) cache.done[t] = true;
+                    if (t < cache.failed.size()) cache.failed[t] = true;
                 }
                 brls::Logger::warning("aggregate: grid source #{} failed at offset {}: {}", t, from, e);
                 slot();
@@ -955,7 +911,7 @@ void AggregatedBackend::getAllEpisodes(const std::string& showId, bool includeSt
             (void)showId;
         });
     };
-    auto fan = std::make_shared<Fanout>((int)routes.size(), finish);
+    auto fan = makeFanout("Episodes", (int)routes.size(), finish);
     fan->arm(deadlineMs);
     for (size_t i = 0; i < routes.size(); ++i) {
         auto slot = fan->slot();
@@ -1048,7 +1004,7 @@ void AggregatedBackend::search(const std::string& query, media::MediaKind kind, 
             if (then) then(std::move(out));
         });
     };
-    auto fan = std::make_shared<Fanout>((int)n, finish);
+    auto fan = makeFanout("Search", (int)n, finish);
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
@@ -1309,7 +1265,7 @@ void AggregatedBackend::listWatchlist(const std::string& sortField, media::Media
             if (then) then(std::move(out));
         });
     };
-    auto fan = std::make_shared<Fanout>((int)n, finish);
+    auto fan = makeFanout("My List", (int)n, finish);
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();

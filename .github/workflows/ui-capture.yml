@@ -6,9 +6,14 @@ name: ui-capture
 #
 # Four scenarios, one job each, so a single run proves all of them:
 #   happy        - normal server: the regression guard for everything that works
-#   slow         - MOCK_DELAY=3 on every browsing endpoint (terminate, don't freeze)
-#   hang         - endpoints under /Users/ never answer (the view watchdog must fire)
-#   unavailable  - a second, dead Jellyfin next to the mock (partial results must render)
+#   slow         - every browsing endpoint delayed (terminate, don't freeze)
+#   hang         - TWO sources, one stalling every /Items request: the reachable
+#                  source's rows must render and the stalled one must be named
+#   unavailable  - a dead Jellyfin next to the mock (partial results must render)
+#
+# `hang` needs two sources because a single source never takes the unified path
+# (AppConfig::backend() only aggregates with 2+ sources), so a one-source run can
+# neither produce an aggregate deadline nor a merged partial render.
 #
 # Why this exists: layout and loader behaviour cannot be verified from a PS4
 # package or from syntax checks, and this environment has no local desktop build.
@@ -41,6 +46,7 @@ jobs:
             delay: "0"
             hang: ""
             dead: ""
+            second: ""
           - name: slow
             scenario: ps4flix-degraded.txt
             # Slow but still inside the client's own 3 s request budget, so the
@@ -48,20 +54,27 @@ jobs:
             delay: "1.2"
             hang: ""
             dead: ""
+            second: ""
           - name: hang
             scenario: ps4flix-degraded.txt
             delay: "0"
-            # Everything under /Items never answers: Home's hubs, Movies' grid and
-            # Shows' grid all stall, while /Users/{id}/Views still answers so the
-            # sidebar and both library tabs exist. That isolates the watchdog
-            # instead of hiding it behind a failed login.
+            # TWO sources, which is the only way the unified path exists at all
+            # (AppConfig::backend() builds AggregatedBackend only for 2+ sources):
+            #   :8096 stalls every /Items request -> Home hubs, Movies and Shows
+            #   :8097 answers normally           -> must supply the rows
+            # So the assertions are "partial rows rendered AND the stalled source
+            # named", not merely "something eventually gave up". With a single
+            # source there is no aggregate deadline to look for, which is why the
+            # previous version of this job could never pass.
             hang: "/Items"
             dead: ""
+            second: "http://127.0.0.1:8097"
           - name: unavailable
             scenario: ps4flix-degraded.txt
             delay: "0"
             hang: ""
             dead: "http://127.0.0.1:8097"
+            second: ""
 
     steps:
       - uses: actions/checkout@v6
@@ -129,9 +142,18 @@ jobs:
           # /System/Info is never hung: the app must be able to authenticate while
           # the browsing endpoints are stalled, which is the point of the scenario.
           curl -fsS http://127.0.0.1:8096/System/Info >/dev/null && echo "mock ready"
+          if [ -n "${{ matrix.second }}" ]; then
+            # A second REACHABLE source: it must keep answering while :8096 stalls,
+            # so the merged rows have something real to render. It never hangs and
+            # never delays, hence the explicit override of this step's env.
+            MOCK_HANG= MOCK_DELAY=0 MOCK_LOG=/tmp/mock-jellyfin-2.log \
+              python3 scripts/ui-audit/mock_jellyfin.py 8097 &
+            sleep 1
+            curl -fsS http://127.0.0.1:8097/System/Info >/dev/null && echo "second mock ready"
+          fi
           for dir in "$HOME/.config/GMCACinema" "$HOME/.local/share/GMCACinema" \
                      "${XDG_CONFIG_HOME:-$HOME/.config}/GMCACinema"; do
-            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}"
+            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}" "${{ matrix.second }}"
           done
 
       # The harness attaches gdb mid-run (scenario step `bt`) to catch a stall in
@@ -203,14 +225,37 @@ jobs:
           grep -E "home:|aggregate: .*deadline|aggregate: .*answered|watchdog|MediaCollection" "$log" || true
           case "${{ matrix.name }}" in
             happy|slow)
-              grep -F "hub row" "$log" >/dev/null || {
+              grep -E "home: [0-9]+ hub row\(s\) in [0-9]+ ms" "$log" >/dev/null || {
                 echo "no 'home: N hub row(s) in X ms' line: Home never completed"; exit 1; }
               ;;
             hang)
-              # The browsing endpoints are silent: whatever ends the loader (Home's
-              # 12 s watchdog, or the aggregate deadline before it) must say so.
-              grep -E "watchdog fired|aggregate: .*deadline" "$log" >/dev/null || {
-                echo "no watchdog or aggregate deadline reported a stalled load"; exit 1; }
+              # Two sources, one stalling every /Items request. What must be true:
+              # the reachable source's rows are rendered (partial, not nothing),
+              # and the stalled source is named in the same breath.
+              grep -E "aggregate: Home rendered [1-9]" "$log" >/dev/null || {
+                echo "no partial Home rows from the answering source: $(grep -F 'aggregate: Home' "$log" || echo none)"
+                exit 1; }
+              # The stalled server answers /Views and /Shows/NextUp but not /Items,
+              # so it is a source that answered *partially*: the aggregate sees it
+              # succeed while the per-library request inside it failed. That failure
+              # must be named — a short Home that looks complete is the silent
+              # degradation this whole scenario exists to prevent.
+              grep -E "home: [0-9]+ hub row\(s\), [0-9]+ library request\(s\) failed" "$log" >/dev/null || {
+                echo "the stalled library was not reported: $(grep -F 'home:' "$log" || echo none)"
+                exit 1; }
+              grep -E "home: [0-9]+ hub row\(s\) in [0-9]+ ms" "$log" >/dev/null || {
+                echo "Home never completed: no 'home: N hub row(s) in X ms' line"; exit 1; }
+              grep -E "aggregate: grid rendered [1-9]" "$log" >/dev/null || {
+                echo "no grid rows from the answering source: $(grep -F 'aggregate: grid' "$log" || echo none)"
+                exit 1; }
+              grep -E "aggregate: grid rendered .*, 1 failed" "$log" >/dev/null || {
+                echo "the stalled source was not reported on the grid: $(grep -F 'aggregate: grid' "$log" || echo none)"
+                exit 1; }
+              # A dead source must not become a dead end: the app must still be
+              # alive after the route walked Home -> Movies -> Shows.
+              pid=$(cat /tmp/app.pid 2>/dev/null)
+              [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || {
+                echo "the app died during the degraded route"; exit 1; }
               ;;
             unavailable)
               # Both sources must be accounted for: the dead one fails, the live
