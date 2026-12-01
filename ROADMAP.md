@@ -79,8 +79,11 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
 
 - [ ] Several local profiles: name, avatar; independent history, favourites, recommendations,
       Continue Watching, appearance, source permissions.
-- [ ] One `ProfilePolicy` choke point consulted by every route; defence in depth at playback.
-- [ ] Kids profiles: age limits, approved libraries/channels/groups, unknown rating fails closed.
+- [x] One `ProfilePolicy` choke point (`app/include/cinema/profile_policy.hpp`) consulted by Home,
+      Continue Watching, the merged grid and search; 58 logic checks in
+      `tests/test_profile_policy.cpp`. Details, playback resolution and watchlist are not wired yet.
+- [x] Kids rating rules: MPAA/TV/FSK/numeric age mapping, approved libraries/sources, unknown
+      rating fails closed (logic-tested). The profile model that sets these rules is still open.
 - [ ] PIN on adult profiles and settings, stored hashed, never logged.
 - [ ] Documented negative/bypass tests before any parental-control claim.
 

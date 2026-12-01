@@ -44,6 +44,7 @@
 #include <vector>
 #include "api/aggregate/binding.hpp"
 #include "api/aggregate/fanout.hpp"
+#include "cinema/profile_policy.hpp"
 #include "api/backend.hpp"
 
 namespace aggregate {
@@ -155,6 +156,13 @@ public:
     void setWatchlisted(const media::Item& item, bool add, std::function<void()> then, media::OnError error) override;
     void matchInLibrary(const std::string& guid, media::Then<media::Item> then, media::OnError error) override;
 
+    // ---- household restrictions ----------------------------------------------
+    /// Installed by the profile layer when a household profile is selected. The
+    /// default is an unrestricted adult profile, so nothing is filtered until a
+    /// restricted profile exists — this cannot change today's behaviour.
+    void setProfilePolicy(cinema::ProfilePolicy p) { policy = std::move(p); }
+    const cinema::ProfilePolicy& profilePolicy() const { return policy; }
+
     // ---- introspection (settings, tests, diagnostics) -------------------------
     size_t sourceCount() const { return children.size(); }
     const std::vector<Source>& sources() const { return sourceList; }
@@ -172,6 +180,12 @@ private:
     /// Runs `fn(child)` under that child's binding (its URL/token/user for the
     /// duration of the synchronous entry).
     void withBinding(int index, const std::function<void(media::Backend&)>& fn) const;
+    /// Drops the items the active profile may not see; returns how many it hid.
+    /// Called on the merged output of every route that can show a title.
+    size_t applyPolicy(std::vector<media::Item>& items) const;
+    /// Same, for the items inside a list of hubs (Home, Continue Watching).
+    size_t applyPolicyToHubs(std::vector<media::Hub>& hubs) const;
+    cinema::ProfilePolicy policy;
     /// Absolute image URL for an item coming from `child` (relative paths are
     /// resolved against that child's server, so merged rows keep working art).
     void absolutize(int child, media::Item& item) const;

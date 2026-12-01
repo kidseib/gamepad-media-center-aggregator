@@ -16,6 +16,7 @@ is **blocked**, and the **exact next action**. Verification words are the ones d
 | Base commit at the start of this session | `01a5d10` — "Fix the multi-source hang: keep the aggregate fan-out alive" |
 | Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
 | Version in `CMakeLists.txt` | `2.2.3` |
+| Remote state | **nothing pushed**: every credential returns 403/401 on write (token scope, not repo permission). Delivery is the patch/ZIP bundle below. |
 | Release channel | `cinema-v*` tags only; **none has been pushed yet** — nothing is published |
 
 ## What this session set out to do
@@ -92,8 +93,24 @@ captured PNGs) — not inferred:
   the mission asks for (SRC-01/SRC-03 remain open).
 - Nothing here is console-verified. A physical PS4 is not attached to this environment.
 
+## Second increment (same session): the parental-control choke point
+
+`app/include/cinema/profile_policy.hpp` + `tests/test_profile_policy.cpp` (58 checks) +
+`AggregatedBackend::applyPolicy`/`applyPolicyToHubs` wired into Home, Continue Watching, the merged
+grid and search. Fail-closed on unknown ratings; adult profiles are not age-gated; the default
+policy is unrestricted, so merged output is unchanged until a restricted profile is installed.
+**logic-tested and syntax-checked only** — the profile selector, PIN screen and profile storage are
+not built.
+
+## Delivery bundle (because the push is blocked)
+
+`../ps4flix-2.2.3-delivery/` — `0001-*.patch` (apply with `git am`), `changed-files.txt`,
+`ps4flix-2.2.3-source.zip`, `SHA256SUMS.txt`. Regenerate after any further commit.
+
 ## Exact next action
 
+0. A maintainer with write scope pushes `cinema-development`; then watch `ui-capture` (all four
+   jobs) and `cinema-ps4`.
 1. Push this increment and watch `ui-capture` (all four jobs) and `cinema-ps4`.
 2. If `hang` still fails, read the *new* log lines first: `home: N hub row(s), M library request(s)
    failed`, `aggregate: Home rendered …`, `aggregate: grid rendered …`.

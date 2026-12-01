@@ -42,6 +42,23 @@ thread that holds a strong reference, and one completion per source slot. `tests
 (29 checks) pins all of it, including the exact regression — the caller dropping its reference
 while a request is still in flight.
 
+### Household restrictions got their single choke point
+
+`app/include/cinema/profile_policy.hpp` decides whether a profile may see a title, and every unified
+route now asks it — Home rows, Continue Watching, the merged library grid and search. The rules:
+
+- a Kids profile **fails closed**: a title whose rating cannot be resolved (empty, "Not Rated", a
+  provider label we do not know) is refused, never admitted;
+- ratings are mapped from MPAA, TV, FSK and numeric age schemes, and an unrecognised scheme is
+  treated as unknown rather than guessed at ("K-12" is a school grade range, not age 12);
+- approved sources and libraries apply to every profile kind, and an item whose origin cannot be
+  determined never slips through an allowlist;
+- the default is an unrestricted adult profile, so nothing is filtered until a restricted profile
+  is selected — this release changes no behaviour by itself.
+
+`tests/test_profile_policy.cpp` pins all of it (58 checks). The profile selector and the PIN screen
+that would set a non-default policy are not built yet.
+
 ### The `hang` capture scenario now tests the unified path
 
 It configured a single source, and a single source never aggregates (`AppConfig::backend()` builds

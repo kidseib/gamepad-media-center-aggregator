@@ -65,6 +65,34 @@ answered" from "the callback was lost" — the ambiguity that cost three iterati
 - **Not run here:** no desktop build (no cmake/SDL/libmpv in this container), no screenshot, no PS4
   package, no console. The next CI run is the first evidence for the harness change.
 
+### Second increment: the parental-control choke point
+
+With no write access to the remote this session (see below), the next milestone was chosen for what
+could be *verified here*: the profile decision point is pure logic, so it can be fully tested on the
+host even though the screens that drive it cannot be.
+
+`cinema/profile_policy.hpp` answers one question — may this profile see this title — and every
+unified route now asks it (Home, Continue Watching, merged grid, search). The design decision worth
+recording: **fail closed on an unknown rating**, because "we could not tell" is the case an
+attacker benefits from, and providers disagree on vocabularies. Equally deliberate: an adult profile
+is *not* age-gated, because a household profile without a PIN is not a parental control and gating
+it would only make the feature look broken. Approved source/library lists are curation and apply to
+both kinds; an item whose origin cannot be resolved never matches a non-empty allowlist.
+
+`tests/test_profile_policy.cpp` — 58 checks, including the rating vocabularies, the unknown-rating
+refusals, the inclusive age boundary, and the "an item of unknown origin cannot pass an allowlist"
+case. `applyPolicy`/`applyPolicyToHubs` short-circuit on `unrestricted()`, so with today's default
+policy the merged output is byte-for-byte what it was.
+
+### Blocked: no write access to the remote
+
+`git push` returns `403` for every available credential (`GITHUB_TOKEN` has `contents: read`; the two
+git-credential tokens answer `401`). The API confirms the *user* has admin on the repository, so this
+is a token-scope limit, not a permissions problem to work around. Per the mission's fallback the
+commit is preserved locally and a patch, a changed-file manifest and a source ZIP were produced in
+`../ps4flix-2.2.3-delivery/`. Nothing is pushed, so no CI run exists for either increment: the code
+is logic-tested and syntax-checked here, and **nothing more**.
+
 ### Honest limit
 
 The aggregate deadline (8 s) cannot be reached by a slow server, because every request gives up at

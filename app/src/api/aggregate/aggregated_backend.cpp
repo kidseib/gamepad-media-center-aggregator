@@ -297,6 +297,37 @@ media::Container<media::Hub> combineContinueWatching(const std::vector<std::pair
 
 }  // namespace
 
+// ---- household restrictions --------------------------------------------------
+
+size_t AggregatedBackend::applyPolicy(std::vector<media::Item>& items) const {
+    if (policy.unrestricted() || items.empty()) return 0;
+    const auto names = namesOf(sourceList);
+    size_t hidden = 0;
+    items.erase(std::remove_if(items.begin(), items.end(),
+                    [&](const media::Item& it) {
+                        std::string native;
+                        const int child = childOf(it.ratingKey, native);
+                        const std::string source =
+                            child >= 0 && (size_t)child < names.size() ? names[(size_t)child] : std::string();
+                        if (policy.admit(it.contentRating, source).allowed) return false;
+                        ++hidden;
+                        return true;
+                    }),
+        items.end());
+    return hidden;
+}
+
+size_t AggregatedBackend::applyPolicyToHubs(std::vector<media::Hub>& hubs) const {
+    if (policy.unrestricted()) return 0;
+    size_t hidden = 0;
+    for (auto& hub : hubs) hidden += applyPolicy(hub.items);
+    // A row emptied by the profile must not stay as a titled but blank carousel.
+    hubs.erase(std::remove_if(hubs.begin(), hubs.end(), [](const media::Hub& h) { return h.items.empty(); }),
+        hubs.end());
+    return hidden;
+}
+
+
 // ---- helpers ----------------------------------------------------------------
 
 void AggregatedBackend::encodeRows(int child, std::vector<media::Item>& items) {
@@ -501,8 +532,9 @@ void AggregatedBackend::getHomeHubs(int count, bool excludeContinueWatching,
             // is what the merged rows were built from; failures are counted where
             // they happened, so a refused host is reported, not silently dropped.
             const int bad = failed->load();
-            brls::Logger::info("aggregate: Home rendered {} hub(s) from {}/{} source(s), {} failed ({})",
-                out.Items.size(), parts.size(), n, bad, ui::sourceSummary());
+            const size_t hidden = applyPolicyToHubs(out.Items);
+            brls::Logger::info("aggregate: Home rendered {} hub(s) from {}/{} source(s), {} failed, {} hidden ({})",
+                out.Items.size(), parts.size(), n, bad, hidden, ui::sourceSummary());
             if (bad > 0) {
                 // Sticky, so the success callback that follows cannot hide it.
                 ui::LoadStatus::instance().warn("Home",
@@ -568,6 +600,7 @@ void AggregatedBackend::getContinueWatching(int count, media::Then<media::Contai
             auto out = combineContinueWatching(parts, names, count);
             if (!out.Items.empty()) rememberHub(out.Items.front().key, out.Items.front().items);
             const int bad = failed->load();
+            applyPolicyToHubs(out.Items);  // a kids profile must not resume an adult title
             brls::Logger::info("aggregate: Continue Watching rendered {} row(s) from {}/{} source(s), {} failed ({})",
                 out.Items.size(), parts.size(), n, bad, ui::sourceSummary());
             if (bad > 0)
@@ -705,6 +738,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             }
             out.StartIndex = (long)start;
             out.TotalRecordCount = combinedTotal(allDone, total, (long)groups.size());
+            applyPolicy(out.Items);
             int bad = 0;
             for (bool f : snap.failed)
                 if (f) ++bad;
@@ -1001,6 +1035,7 @@ void AggregatedBackend::search(const std::string& query, media::MediaKind kind, 
                 out.Items.push_back(std::move(g.item));
             }
             out.TotalRecordCount = (long)out.Items.size();
+            applyPolicy(out.Items);
             if (then) then(std::move(out));
         });
     };

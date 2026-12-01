@@ -101,11 +101,14 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 
 - [ ] PRF-01 Profile model: name, avatar, independent history, favourites, recommendations, Continue
       Watching, appearance and source permissions; stored per profile.
-- [ ] PRF-02 One `ProfilePolicy` choke point in the aggregated backend; defence in depth at playback
-      resolution; every route consults it.
+- [x] PRF-02 One `ProfilePolicy` choke point (`app/include/cinema/profile_policy.hpp`), consulted by
+      Home, Continue Watching, the merged grid and search (2.2.3, logic-tested — 58 checks). Still
+      open: details, playback resolution, watchlist and the per-source child routes must consult it
+      too, and the policy has to be installed from a real profile.
 - [ ] PRF-03 PIN for adult profiles and settings, hashed, never logged; profile switching.
-- [ ] PRF-04 Kids profile: age limits, approved libraries/channels/groups, unknown rating fails
-      closed, no history leakage between profiles.
+- [x] PRF-04 Kids profile rules: age limits from MPAA/TV/FSK/numeric ratings, approved
+      libraries/sources, unknown rating fails closed (2.2.3, logic-tested). Still open: the profile
+      model and storage (PRF-01), per-profile history separation, and the UI that sets the policy.
 - [ ] PRF-05 Documented bypass tests (search, details, deep link, history, direct playback) before any
       parental-control claim.
 
