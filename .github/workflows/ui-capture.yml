@@ -1,0 +1,116 @@
+name: ui-capture
+
+# PS4flix UI capture. Builds the DESKTOP target on ubuntu-latest, runs it headless
+# under Xvfb with Mesa's software renderer, drives it through Home / Movies / Shows
+# against a mock Jellyfin server, and uploads the real frames as artifacts.
+#
+# Why this exists: layout work cannot be verified from a PS4 package or from
+# syntax checks, and this environment has no local desktop build. The PS4 package
+# job (cinema-ps4.yml) stays the only shipping deliverable; this job is the eye.
+
+on:
+  push:
+    branches: [cinema-development]
+    paths:
+      - "app/**"
+      - "resources/**"
+      - "scripts/ui-audit/**"
+      - ".github/workflows/ui-capture.yml"
+  pull_request:
+    branches: [cinema-development]
+  workflow_dispatch:
+
+jobs:
+  desktop-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Apply borealis patches
+        run: |
+          git config --global --add safe.directory '*'
+          git -C library/borealis apply --verbose ../../scripts/patches/borealis-fixes.patch
+
+      - name: Install desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            libglfw3-dev libgl1-mesa-dev libglu1-mesa-dev libglew-dev \
+            libfreetype-dev libfontconfig1-dev libdbus-1-dev \
+            libmpv-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
+            libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libwebp-dev \
+            libjpeg-dev libpng-dev \
+            xvfb x11-apps x11-utils xdotool imagemagick \
+            python3
+
+      - name: Configure (desktop)
+        run: |
+          cmake -B build_desktop -G Ninja \
+            -DPLATFORM_DESKTOP=ON \
+            -DUSE_GLFW=ON -DUSE_SYSTEM_GLFW=ON -DUSE_GL3=ON \
+            -DUSE_TORRENT=OFF \
+            -DVERSION_BUILD=${{ github.run_number }}
+
+      - name: Build (desktop)
+        run: cmake --build build_desktop -j"$(nproc)" 2>&1 | tail -n 60
+
+      - name: Start Xvfb, mock Jellyfin and seed config
+        run: |
+          Xvfb :99 -screen 0 1280x720x24 -nolisten tcp &
+          sleep 2
+          export DISPLAY=:99
+          xdpyinfo >/dev/null && echo "Xvfb ready"
+          python3 scripts/ui-audit/mock_jellyfin.py 8096 &
+          sleep 1
+          curl -fsS http://127.0.0.1:8096/System/Info >/dev/null && echo "mock ready"
+          for dir in "$HOME/.config/GMCACinema" "$HOME/.local/share/GMCACinema" \
+                     "${XDG_CONFIG_HOME:-$HOME/.config}/GMCACinema"; do
+            bash scripts/ui-audit/seed-config.sh "$dir" 8096
+          done
+
+      - name: Drive the UI and capture frames
+        env:
+          DISPLAY: ":99"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+          MESA_GL_VERSION_OVERRIDE: "3.3"
+          APP_BINARY: ${{ github.workspace }}/build_desktop/GMCACinema
+          SHOTS_DIR: ${{ github.workspace }}/shots
+          KEY_DELAY: "0.5"
+        run: |
+          set -x
+          timeout 300 python3 scripts/ui-audit/run_desktop.py run scripts/ui-audit/scenarios/ps4flix-desktop.txt || echo "scenario ended with $?"
+          ls -l shots || true
+          echo "--- app stderr"; tail -n 60 /tmp/app-stderr.log || true
+          echo "--- requests the UI made"; tail -n 40 /tmp/mock-jellyfin.log || true
+
+      - name: Verify the frames are real
+        run: |
+          set -eu
+          fail=0
+          for f in shots/*.png; do
+            [ -e "$f" ] || { echo "no frames captured"; exit 1; }
+            info="$(identify -format '%wx%h sd=%[fx:standard_deviation]' "$f")"
+            echo "$f $info"
+            sd="${info#*sd=}"
+            awk -v sd="$sd" 'BEGIN { exit (sd < 0.02) }' || { echo "BLANK: $f"; fail=1; }
+          done
+          [ "$fail" -eq 0 ] || exit 1
+
+      - name: Upload frames
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: PS4flix-desktop-shots-${{ github.run_number }}
+          path: |
+            shots
+            /tmp/app-stdout.log
+            /tmp/app-stderr.log
+            /tmp/mock-jellyfin.log
+          if-no-files-found: warn
+          retention-days: 90
