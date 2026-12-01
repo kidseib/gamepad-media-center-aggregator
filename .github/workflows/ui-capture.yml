@@ -40,7 +40,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             build-essential cmake ninja-build pkg-config \
-            libglfw3-dev libgl1-mesa-dev libglu1-mesa-dev libglew-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libglew-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev \
             libfreetype-dev libfontconfig1-dev libdbus-1-dev \
             libmpv-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
             libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libwebp-dev \
@@ -50,9 +51,12 @@ jobs:
 
       - name: Configure (desktop)
         run: |
+          # NOT -DUSE_SYSTEM_GLFW: borealis's GLFW backend calls its fork's
+          # extensions (GLFW_IME, glfwTouchInputSupported, preedit callbacks),
+          # which stock libglfw3 does not export. cmake fetches that fork itself.
           cmake -B build_desktop -G Ninja \
             -DPLATFORM_DESKTOP=ON \
-            -DUSE_GLFW=ON -DUSE_SYSTEM_GLFW=ON -DUSE_GL3=ON \
+            -DUSE_GLFW=ON -DUSE_GL3=ON \
             -DUSE_TORRENT=OFF \
             -DVERSION_BUILD=${{ github.run_number }}
 
