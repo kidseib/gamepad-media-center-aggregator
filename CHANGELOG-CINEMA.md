@@ -6,7 +6,54 @@ and is not rewritten here.
 Release tags are `cinema-vX.Y.Z`. The section whose heading matches the tag's version becomes the
 GitHub release body (see `docs/RELEASING-CINEMA.md`).
 
-## [2.0.0-alpha.2] - 2026-12-01
+**Status correction (2026-12-01):** the sections below for `2.0.0-alpha.1` and `2.0.0-alpha.2`
+record work that was **CI-built, not published**. No `cinema-v*` tag has ever been pushed: the
+`build-ps4` job of run 46586001683 produced a package artifact on a branch push and the `release`
+job was skipped, and the repository has no GitHub release. Those packages exist as workflow
+artifacts only. A section is a shipped release when — and only when — a `cinema-v*` tag carries it
+with its package and checksums.
+
+## [2.1.0] - 2026-12-01 (CI-built, not published)
+
+### Unified library — stabilisation
+
+- **Merged pages end.** A combined section used to report the sum of its sources' totals, an upper
+  bound dedupe can only lower; a grid therefore kept asking for pages that could never exist. The
+  total is now the merged count once every source has run out, and the sources' bound only while at
+  least one is still sending full pages (`api/aggregate/window.hpp`).
+- **Combined Home rows keep their rows.** "See all" on a row several sources fed asked one server
+  for a key it never had — a 404, or half the row, and a page that never finished loading. The
+  merged rows are remembered per hub key and served from there.
+- **Watchlist/favourites are the household's, not one server's.** The list was identical whatever
+  the selected connection was; it is now the union of every source's own list, deduped the same way
+  as the library, with each entry routed to the source that owns it.
+- **Cross-source downloads authenticate correctly.** A file of a non-preferred source is fetched
+  with *that* source's headers (`Backend::authHeadersFor`), not the preferred server's.
+
+### Why this mattered on hardware
+
+Feedback from a GoldHEN PS4 on firmware 14.02: installation, launch and authentication work, but
+identical watchlists and suggestions across server selections, slow or endless movie hubs, and
+media with no provider identification made the unified library impossible to trust. This section
+addresses the routing and pagination half; source management, attribution, category layout and
+progressive loading are the remaining items in `docs/BACKLOG.md` (SRC-*, CIN-*).
+
+### Documentation
+
+- `AGENTS.md`: permanent household-hub goal, licence boundary, verification vocabulary.
+- `ROADMAP.md`: renumbered milestones M1–M8 covering the permanent scope; evidence status corrected
+  (nothing has been published yet).
+- `docs/BACKLOG.md`: duplicate IDs fixed with area prefixes (AGG/LIV/FAM/QUA/CIN/SRC/PRF/YTB/TWT).
+- `DEVELOPMENT-JOURNAL.md`: persistent journal, started.
+
+### Verification for these changes
+
+- L0: 44/44 standalone tests pass on Linux, including the new `tests/test_aggregate_window.cpp`.
+- L1-partial: `api/aggregate/aggregated_backend.cpp` passes `g++ -fsyntax-only` against the real
+  borealis headers with a stubbed `curl/system.h`. This is not a build.
+- No desktop run and no console run happened for this section; the PS4 package is CI's job.
+
+## [2.0.0-alpha.2] - 2026-12-01 (CI-built, not published)
 
 **Alpha 2 — one library instead of a provider switcher.** With more than one source configured,
 Home, Movies, Shows, Continue Watching, search and every detail page now come from **all** of them
@@ -77,7 +124,7 @@ at once: one row per title, every source's files behind it, no active-provider s
   the CI workflow; installing and using it on a GoldHEN 14.02 console is still required before any
   of the above is called console-verified.
 
-## [2.0.0-alpha.1] - 2026-12-01
+## [2.0.0-alpha.1] - 2026-12-01 (CI-built, not published)
 
 **Alpha 1 — the baseline that can be installed next to GMCA.** No interface redesign yet: this
 release exists so every later Cinema build has a reproducible PS4 package, its own identity, its

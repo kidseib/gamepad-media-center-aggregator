@@ -16,6 +16,57 @@ Deliver a polished original cinematic TV interface with hero artwork, horizontal
 
 Use asynchronous independent provider loading, pagination, bounded caches, request cancellation and recoverable errors; one unreachable source must never freeze the entire application. Do not copy proprietary UI assets or log secrets. Follow ROADMAP and BACKLOG; update them with evidence each iteration. Keep PS4 CI artifacts and tagged releases distinct; a green build is not proof of physical-console functionality.
 
+## Permanent goal (approved 2026-12-01)
+
+Cinema is a **household entertainment hub**, not a redesigned GMCA and not a provider switcher.
+The permanent scope, in the order it is built:
+
+1. **Unified library** across Jellyfin (several servers), Emby, Plex and Stremio: simultaneous
+   connections, add-on sync, conservative dedupe, combined episode availability, universal search,
+   preferred sources, manual playback selection.
+2. **Cinema interface**: hero, carousels, continuous vertical browsing, rich details, controller
+   navigation, focus restoration; Classic mode, themes and accents preserved.
+3. **Profiles and parental control**: several household profiles with independent history,
+   favourites, recommendations, Continue Watching, appearance and source permissions; Kids profiles
+   with age limits, approved libraries/channels/groups, unknown ratings blocked, PIN on adult
+   profiles and settings, enforced on every browsing/search/recommendation/playback route.
+4. **Live TV / IPTV**: several M3U/M3U8 sources, combined channel libraries, EPG, favourites.
+5. **YouTube**: search, channels, subscriptions, playlists, playback — native integration, where
+   technically supported.
+6. **Twitch**: live streams, browsing, search, followed channels, playback — feasibility-gated.
+
+Sequencing is fixed by dependency, not preference: **profiles before IPTV** (approved), so every
+new source type is born behind the permission gate instead of retrofitted. A new source type must
+never be able to bypass the rating/source policy, and must never merge into movie/series identity:
+IPTV channels, YouTube videos and Twitch streams keep their own ids and their own sections.
+No unrelated scope expansion: work that is not on this list waits.
+
+## Licence boundary (non-negotiable)
+
+Cinema is Apache-2.0 and stays Apache-2.0. Third-party code is reused only in ways that keep that
+true:
+
+- **GPL-3.0 (or any copyleft) code is never linked into Cinema.** Playtube/Playtube Kids is GPL-3.0:
+  it may be a separate package Cinema hands off to, or its *approach* may be reimplemented, but its
+  source is not copied into this tree. See `docs/PROVIDERS.md`.
+- Every external integration records its licence and its decision **before** the integration code
+  lands, and never relabels someone else's work as ours.
+- No dependency without a stated reason, a licence check and an entry in the changelog.
+
+## Verification vocabulary (use these words exactly)
+
+| Word | Means | Does not mean |
+|---|---|---|
+| **logic-tested** | an L0 test ran and passed here | anything about UI, network or console |
+| **syntax-checked** | the file parsed against real headers | that it compiles or links |
+| **CI-built** | a green workflow run produced the package | that anyone installed it |
+| **packaged** | a `.pkg` + `SHA256SUMS.txt` exist | that it launches |
+| **published** | a `cinema-v*` tag has a GitHub release carrying its assets | that it was tested |
+| **console-verified** | a human ran it on hardware and reported | — |
+
+"Built by CI" is not "runs on a PS4". A green artifact is not a release. An unreleased commit is
+not a shipped feature.
+
 ## Product identity (never change casually)
 
 | Thing | Value | Why it matters |
@@ -115,3 +166,5 @@ console, by a human.
 | `docs/RELEASING-CINEMA.md` | how a release is cut and checked |
 | `CHANGELOG-CINEMA.md` | Cinema's own history (GMCA's `CHANGELOG.md` is kept as inherited) |
 | `UI_REDESIGN.md` | GMCA's design system + verified borealis pitfalls (still accurate) |
+| `DEVELOPMENT-JOURNAL.md` | the running log: what each iteration found, changed, tested and could not test |
+| `docs/PROVIDERS.md` | every external integration: what it is, its licence, what we may reuse, its limits |

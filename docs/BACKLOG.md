@@ -1,54 +1,126 @@
 # GMCA Cinema — prioritized backlog
 
-Work in small verified increments. The goal is a complete unified media center; a green build alone is not a finished product.
+Work in small verified increments. A green build is not a finished product, and a ticked item
+carries its evidence (test, run id, release, or the tester report that proved it).
 
-## P0 — Baseline and delivery
+## Identifier scheme (fixed 2026-12-01)
 
-- [x] Build and upload Alpha 1 PS4 PKG in CI ([successful run](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46579202083)).
-- [ ] BL-001 Physical PS4 baseline: install beside GMCA, launch, verify separate settings, login, playback, subtitles, downloads and persistence. Done: real tester report for GoldHEN 14.02.
-- [ ] BL-002 Updater isolation and prerelease behavior. Done: positive/negative channel tests and manual confirmation where possible.
-- [ ] BL-003 Tagged release. Done: Cinema tag, matching version, PKG and checksums visible on Releases, no upstream release overwritten.
-- [ ] BL-004 Desktop development harness. Done: actual build and screenshot pipeline, no mockups presented as real.
+The old list reused BL-017…BL-023 for two different areas. BL-001…BL-013 are referenced by past
+changelog sections and stay as they are; everything after that is area-prefixed:
 
-## P1 — Core unified architecture and Cinema shell
+| Prefix | Area | Former IDs |
+|---|---|---|
+| `AGG-` | unified library, aggregation gaps | BL-017…BL-021 (aggregation section) |
+| `LIV-` | Live TV / IPTV | BL-014…BL-016 |
+| `FAM-` | Kids & Family, access control | BL-017…BL-019 (family section) |
+| `QUA-` | release gates and quality | BL-020…BL-023 |
+| `CIN-` | Cinema interface | — |
+| `SRC-` | source management and attribution | — |
+| `PRF-` | profiles and PIN | — |
+| `YTB-` | YouTube | — |
+| `TWT-` | Twitch | — |
 
-- [x] BL-005 Connection registry and capability-aware provider adapters; preserve native Jellyfin server login and Stremio account/add-on sync. Done (alpha.2): every configured server/account runs concurrently, each bound to its own credentials; Stremio keeps account login + add-on sync. Console check pending.
-- [x] BL-006 Async aggregation, paging, cancellation, timeout and bounded metadata/artwork cache. Done (alpha.2): per-call 8 s deadline with partial results, bounded route/member/row caches, in-flight callbacks cancelled on rebuild. Paging of a *combined* section is a merged window (see BL-017).
-- [x] BL-007 Unified catalog identity and conservative deduplication. Done (alpha.2): provider ids first (IMDB/TMDB/TVDB), identical title + year (±1) without ids, conflicting ids veto, episodes only on an exact (season, episode) slot.
-- [ ] BL-008 Combined Home, Movies, Shows and universal search, optional source filters. Home/Continue Watching/search/All movies/All shows done (alpha.2); **source filters in the UI missing** (config keys exist). Two-server + Stremio acceptance must still be run on hardware.
-- [x] BL-009 Combined Continue Watching and details with source chooser. Done (alpha.2): one CW row across sources, one row per title listing every source's files labelled by provider, playback/progress/subtitles routed to the owning source.
-- [ ] BL-010 Persist Classic/Cinema switch, dark/light/OLED theme and accent; Classic unchanged.
-- [ ] BL-011 Controller shell, hero, lazy horizontal rows, continuous vertical scroll and focus restoration. Done: controller-only navigation without dead ends, fallback art and no blocking requests.
-- [ ] BL-012 Details/season/episode UI and Library/Sources management. Done: all inherited features reachable, provider-specific browse remains available.
-- [ ] BL-013 Performance and UX acceptance: stress test large catalogs, measure memory/frame times and verify on PS4 where possible.
+## P0 — Delivery hygiene and the current release
 
-### Known gaps introduced by aggregation (alpha.2)
+- [x] BL-001 Build and upload the PS4 package in CI (run 46579202083).
+- [x] BL-004 Desktop harness exists (`scripts/ui-audit/`), macOS-only as written.
+- [ ] QUA-01 **Publish a tagged release.** No `cinema-v*` tag exists yet: run 46586001683 built the
+      package on a branch push and skipped the `release` job. First real release: `cinema-v2.1.0-*`.
+- [ ] QUA-02 Linux-runnable L0 runner (compile each `tests/test_*.cpp` directly; `run.sh` passes
+      `-arch x86_64` and only works on macOS).
+- [ ] QUA-03 XML attribute lint: every `brls:` attribute used in `resources/xml/**` must exist on the
+      class being inflated, or the inflate aborts at runtime.
+- [ ] BL-002 Updater isolation and prerelease behaviour on hardware.
+- [ ] BL-003 Tagged release verified asset by asset (precedes QUA-01 in practice; kept for the
+      original intent).
 
-- [ ] BL-017 Combined-section pagination: each source is asked for `[0, start+size)` and the merged list is sliced, so `TotalRecordCount` is a sum of sources (an upper bound, dedupe can make it larger than reality) and very deep pages are capped at 300 rows per request.
-- [ ] BL-018 Downloading a file that belongs to a NON-preferred source uses that source's `downloadUrl` but the preferred source's auth headers (`authHeaders()` is per-request). Needs a header-per-source call path before cross-source downloads are trustworthy.
-- [ ] BL-019 Person pages, collections and playlists stay scoped to the preferred source (routed, never merged).
-- [ ] BL-020 Settings UI for aggregation: `cinema_unified`, `cinema_source_order`, `cinema_disabled_sources` are config-only today.
-- [ ] BL-021 Provider badge/section label localization: the combined sections are titled "All movies"/"All shows" in English for now.
+## P1 — Stabilisation of the unified library (current milestone)
 
-## P2 — Live TV
+- [x] AGG-01 Combined-section pagination reports an honest total and terminates
+      (`aggregate/window.hpp`, `tests/test_aggregate_window.cpp`). Deep pages still cap at 300 rows;
+      exact paging of a merged window remains approximate by nature.
+- [x] AGG-02 Cross-source downloads use the owning source's credentials
+      (`Backend::authHeadersFor`, overridden by the aggregator).
+- [x] AGG-04 Combined Home rows keep their merged rows, so "see all" no longer asks one server for
+      a key it never had (`rememberHub`/`serveMergedHub`).
+- [x] AGG-06 Watchlist/favourites are the union of every source, not the preferred server's.
+- [ ] AGG-03 Person pages, collections and playlists stay scoped to one source (routed, never
+      merged) — documented, not merged by design.
+- [ ] AGG-05 Localise "All movies"/"All shows" and the source labels (14 languages in parity).
+- [ ] AGG-07 Settings UI for aggregation: `cinema_unified`, `cinema_source_order`,
+      `cinema_disabled_sources`; also closes the missing per-source filters (BL-008).
 
-- [ ] BL-014 Authorized M3U/M3U8 source management, multiple playlists and combined channels.
-- [ ] BL-015 Groups, search, favorites, logos, EPG/XMLTV where supplied, reliable playback and channel error states.
-- [ ] BL-016 Verify channel formats and player behavior on real PS4; do not claim unsupported formats.
+## P1 — Source management and attribution
 
-## P2 — Kids & Family and access control
+- [ ] SRC-01 Sources screen: one row per configured source with its name, type, connection status,
+      enable/disable, refresh, and its own error text; plus the active-source count.
+- [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
+      restart surprise: the backend rebuilds and the UI says so.
+- [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
+      server, every known provider, playback options, quality, preferred source, the provider that
+      will actually play, and catalog availability distinguished from confirmed playable.
+- [ ] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
+      names the reason (disabled, error, timeout).
 
-- [ ] BL-017 Family categories, approved sources and rating policy, restricted profile setup.
-- [ ] BL-018 Adult PIN, profile switching, separate history/favorites, fail-closed rating handling.
-- [ ] BL-019 Enforce access policy across all content entry points, including global search, history, details and direct playback. Done: documented negative/bypass tests and console verification before safety claims.
+## P1 — Cinema interface
+
+- [ ] CIN-01 Category bar: visible, scrolling, never clipped or off-screen at 720p and 1080p.
+- [ ] CIN-02 Focused item always scrolls fully into view (rows, grids, tab bar).
+- [ ] CIN-03 Home / Movies / Shows / Search always reachable with a controller, no dead ends.
+- [ ] CIN-04 Progressive Home: rows appear as sources answer; each source has its own deadline.
+- [ ] CIN-05 Loading states terminate on success, failure, timeout and cancellation; a slow source
+      never leaves a spinner running.
+- [ ] CIN-06 Error states that say what failed and offer retry; on-screen diagnostics (bounded log
+      view, credentials redacted).
+- [ ] CIN-07 Persisted Classic/Cinema layout, dark/light/OLED theme, accent; Classic unchanged.
+- [ ] CIN-08 Hero, carousels, continuous vertical browsing, landscape Continue Watching cards.
+- [ ] CIN-09 Rich details, season/episode browser, focus and scroll restoration.
+
+## P2 — Profiles, Kids and parental control (before Live TV, by decision)
+
+- [ ] PRF-01 Profile model: name, avatar, independent history, favourites, recommendations, Continue
+      Watching, appearance and source permissions; stored per profile.
+- [ ] PRF-02 One `ProfilePolicy` choke point in the aggregated backend; defence in depth at playback
+      resolution; every route consults it.
+- [ ] PRF-03 PIN for adult profiles and settings, hashed, never logged; profile switching.
+- [ ] PRF-04 Kids profile: age limits, approved libraries/channels/groups, unknown rating fails
+      closed, no history leakage between profiles.
+- [ ] PRF-05 Documented bypass tests (search, details, deep link, history, direct playback) before any
+      parental-control claim.
+
+## P2 — Live TV and IPTV
+
+- [ ] LIV-01 Several authorized M3U/M3U8 sources with validation and multiple active playlists.
+- [ ] LIV-02 Combined groups, logos, favourites, search, EPG/XMLTV where supplied, bounded window.
+- [ ] LIV-03 Graceful unavailable channels, missing EPG, malformed playlists; live-only playlists are
+      never movie libraries; formats limited to H.264/HEVC on PS4.
+
+## P2 — YouTube (native, licence-gated)
+
+- [ ] YTB-01 Record the licence decision in `docs/PROVIDERS.md`: native Apache-2.0 request layer; the
+      GPL-3.0 Playtube tree is not copied and Cinema is not relicensed without approval.
+- [ ] YTB-02 Search, channels, playlists, playback.
+- [ ] YTB-03 Subscriptions only through a lawful account path that actually works on a controller.
+- [ ] YTB-04 H.264 rendition negotiation and visible degradation when none exists (no VP9/AV1 decode
+      on PS4).
+
+## P3 — Twitch (feasibility-gated)
+
+- [ ] TWT-01 Feasibility verdict recorded: Helix metadata + official playback-token HLS + mpv decode.
+- [ ] TWT-02 Browse, search, followed channels, live playback, device-code sign-in.
+- [ ] TWT-03 Documented limits; no ad circumvention.
 
 ## Continuous release gates
 
-- [ ] BL-020 Unit/integration tests for new pure logic and provider failures; regression coverage for Classic and playback.
-- [ ] BL-021 Bound memory, virtualize rows, cancel offscreen requests, profile responsiveness and degrade gracefully.
-- [ ] BL-022 Error, empty, offline and missing-art states; redact credentials and tokens.
-- [ ] BL-023 Version, changelog, CI PKG, checksums, release validation and physical-console results recorded separately.
+- [ ] QUA-04 Tests for matching, pagination, policy enforcement and source isolation; provider
+      failure coverage; Classic and playback regressions.
+- [ ] QUA-05 Bound memory, virtualize rows, cancel offscreen requests, degrade gracefully; measured
+      numbers, not adjectives.
+- [ ] QUA-06 Version, changelog, CI package, checksums, release validation, and physical-console
+      results recorded separately from automated ones.
 
 ## Out of scope
 
-Copying commercial assets or branding; distributing content or subscriptions; replacing working provider/playback systems without a documented need; modifying the preserved torrent-engine branch. Authorized IPTV and restricted local profiles are explicitly in scope.
+Copying commercial assets or branding; distributing content or subscriptions; relabelling
+third-party work as ours; modifying the preserved `torrent-engine` branch; any feature not on the
+approved permanent-goal list.
