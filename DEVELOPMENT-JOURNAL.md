@@ -70,6 +70,21 @@ installable Alpha 2.1 package if CI can produce one.
 - **Not run:** desktop build (this container has no cmake and cannot install packages — no root),
   desktop screenshot, PS4 package, console. The PS4 package is CI's job.
 
+### Packaging
+
+- Commits `e664c48a` (fix), `935cb9c2` (docs), `d8b439c0` (version 2.1.0) pushed to
+  `cinema-development`; `git ls-remote` confirmed the branch at `d8b439c0`.
+- CI run **46592132216** (`cinema-ps4`, run #5): **success**. `build-ps4` succeeded end to end
+  (Apply borealis patches → Install PS4 dependencies → Build PS4 package → Stage release assets →
+  upload-artifact); `release` was **skipped** because the push was to a branch, not a tag.
+- Artifact: **`GMCA-Cinema-PS4-5`**, 100 586 952 bytes, expires 2027-03-01, downloadable from the
+  run page while signed in to GitHub.
+- **Tag push is not possible from this environment**: `git push origin cinema-v2.1.0` fails with
+  "could not read Username for 'https://github.com'" — the cloud session has credentials for branch
+  pushes only, through the integration. So this release is **CI-built and packaged, not published**.
+  A `cinema-v2.1.0` tag exists locally and must be pushed by a session that can authenticate as the
+  owner; the release job will then publish the package, the checksums and this changelog section.
+
 ### Decisions and why
 
 - **Profiles before IPTV** (approved): IPTV, YouTube and Twitch are born behind the permission gate

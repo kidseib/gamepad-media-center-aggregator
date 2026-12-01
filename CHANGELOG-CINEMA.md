@@ -51,7 +51,12 @@ progressive loading are the remaining items in `docs/BACKLOG.md` (SRC-*, CIN-*).
 - L0: 44/44 standalone tests pass on Linux, including the new `tests/test_aggregate_window.cpp`.
 - L1-partial: `api/aggregate/aggregated_backend.cpp` passes `g++ -fsyntax-only` against the real
   borealis headers with a stubbed `curl/system.h`. This is not a build.
-- No desktop run and no console run happened for this section; the PS4 package is CI's job.
+- L1+L2: CI run [46592132216](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46592132216)
+  built the PS4 package from commit `d8b439c0` (job `build-ps4` success; job `release` skipped, this
+  was a branch push). Artifact `GMCA-Cinema-PS4-5`.
+- **Not published:** no `cinema-v*` tag could be pushed from the build session, and none exists.
+- No desktop run and no console run happened for this section. Treat everything above as
+  CI-built and unverified on hardware.
 
 ## [2.0.0-alpha.2] - 2026-12-01 (CI-built, not published)
 
