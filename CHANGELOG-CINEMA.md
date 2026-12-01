@@ -36,6 +36,9 @@ changed the same way.
 - Green `ui-capture` runs 46614408110 and 46616960226: desktop build, Xvfb + llvmpipe, mock Jellyfin,
   non-blank PNGs of Home, Movies and TV Shows (committed under `docs/ui-capture/`).
 - `home: 3 hub row(s) in 456 ms`: the Home loaders terminated on their own; no watchdog fired.
+- Package: `PS4flix-PS4-2.2.2.pkg` from run 46618825936 (artifact `PS4flix-PS4-21`),
+  sha256 `f2eb32af28ebc17e554b898ae150d9321a6e1e101ed2723258d5e2016d05b3dd`, one package plus
+  `SHA256SUMS.txt`.
 - **Desktop only.** Not console-verified; no tagged release.
 
 ## [2.2.1] - 2026-12-01 (CI-built, not published)

@@ -314,3 +314,14 @@ it an app bug.
 - The mock poster payloads are unreadable, so artwork rendering is still unverified visually.
 - Slow/unavailable-source behaviour was not exercised this iteration; `MOCK_HANG`/`MOCK_DELAY`
   knobs exist in `mock_jellyfin.py` for the next pass.
+
+### Package for this commit (CI-built, not console-verified)
+
+- Run **46618825936** (`cinema-ps4` #21), commit `0ed2e65e`, job `build-ps4` **success**;
+  `release` skipped (no `cinema-v*` tag exists).
+- Artifact **`PS4flix-PS4-21`** (66,531,688 bytes) contains exactly two files:
+  `PS4flix-PS4-2.2.2.pkg` (67,108,864 bytes) and `SHA256SUMS.txt`.
+  `sha256sum -c` on the downloaded artifact reports **OK**;
+  `f2eb32af28ebc17e554b898ae150d9321a6e1e101ed2723258d5e2016d05b3dd`.
+- This package carries the `getUser()` startup fix, so it is the first build anyone can put on a
+  console to test whether "stuck on the loading screen" was that crash.
