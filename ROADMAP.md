@@ -1,64 +1,61 @@
 # GMCA Cinema — roadmap
 
-Status legend: **done** = in a release · **in progress** = being built now · **next** = queued ·
-**later** = designed, not started.
+**Permanent objective:** a polished, standalone PS4 media center with one unified browsing experience for every enabled authorized media source. Cinema layout and unified aggregation are both core deliverables. Classic browsing remains available.
 
-## M1 — Identity, isolation, reproducible PS4 baseline · done (2.0.0-alpha.1)
+Status: **CI verified** means an actual build succeeded; **console verified** requires physical hardware results. Planned work is not a shipped feature.
 
-Goal: a PS4 package that can be installed beside GMCA, with its own settings and its own update
-channel, built reproducibly from a tag.
+## M1 — Independent Alpha 1 baseline (CI verified; hardware pending)
 
-- [x] Separate app identity: `GMCACinema`, title `GMCX00000`, helper `GMCU00001`, `/data/GMCACinema`
-- [x] Cinema version line (2.0.0) and content id, independent of GMCA's
-- [x] Updater: fork repo + `cinema-v*` channel + title-id guard; upstream packages uninstallable over Cinema
-- [x] PS4-only CI that builds, checksums and publishes the package, then verifies the assets
-- [x] Docs: AGENTS, roadmap, backlog, testing, releasing, changelog
-- [x] Logic test for the channel rules (runs without a console or a GPU)
-- [ ] Console confirmation of the install beside GMCA (needs a tester with GoldHEN 14.02)
+- [x] Separate title `GMCX00000`, updater `GMCU00001`, data `/data/GMCACinema`, version and update channel.
+- [x] PS4 compile, package, checksum and artifact upload succeeded ([build 2](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46579202083)).
+- [ ] Publish tagged Cinema release; verify its assets and updater prerelease behavior.
+- [ ] Test on GoldHEN PS4 14.02: coexistence with GMCA, launch, login, playback, subtitles, downloads, settings persistence and updater isolation.
+- [ ] Reproduce and fix any regressions before declaring a stable baseline.
 
-## M2 — Cinema configuration layer · next
+## M2 — Appearance and controller-first Cinema shell (next)
 
-Goal: everything the layout needs to be switchable and themed, with Classic untouched.
+- [ ] Persist Classic/Cinema layout, dark/light/OLED theme, user accent; preserve Classic.
+- [ ] Home, Movies, Shows, Search, Library, Sources, Settings navigation; reserve Kids and Live TV until functional.
+- [ ] Hero banner, horizontal poster carousels, continuous vertical category browsing, lazy loading, landscape Continue Watching cards.
+- [ ] Rich details, season/episode browser, progress, playback and existing context actions; restore focus and scroll position.
+- [ ] Controller-only setup and browsing, readable text and accessible focus indicators.
 
-- [ ] `APP_LAYOUT` setting (Classic | Cinema), default Classic until Cinema is stable
-- [ ] `APP_THEME` gains OLED Black; accent colour becomes user-selectable (persisted)
-- [ ] Theme tokens for Cinema (hero scrim, card elevation, caption hierarchy) in `AppConfig`
-- [ ] Settings ▸ Appearance group: Layout, Theme, Accent
-- [ ] Layout switch rebuilds the shell from config (same ordering rule as `applyTheme`)
+## M3 — Unified library and universal search (core, alongside M2)
 
-## M3 — Cinema shell and browsing · later
+- [ ] Model independent provider connections and their capabilities; multiple Jellyfin servers and Stremio account/add-on sync are mandatory.
+- [ ] Build asynchronous, cancellable catalog queries across all enabled connections; support pagination, per-provider timeouts and partial results.
+- [ ] Combined Home, Movies, Shows, Search and Continue Watching with optional provider filters; no active-provider switch required.
+- [ ] Deduplicate only on reliable IDs or conservative verified mappings; preserve seasons, episodes, versions and provider-specific metadata.
+- [ ] Single details screen listing all available authorized playback sources; keep provider choice, progress sync, resume and native playback behavior.
+- [ ] Keep Plex, Emby, Jellyfin and Stremio provider-specific browse and management as first-class options.
+- [ ] Acceptance: two connected Jellyfin libraries and Stremio catalogs appear concurrently; one unavailable source does not block the others; one search returns results from all available sources.
 
-- [ ] Home: hero banner (backdrop + logo + gradient + Play/Info), lazy horizontal carousels,
-      continuous vertical category scroll, per-row "see all"
-- [ ] Movies / Shows: unified catalog with source filter chips, poster grid, focus enlargement
-- [ ] Landscape Continue Watching cards with progress bars
-- [ ] Details: backdrop→background gradient, metadata pills, season/episode browser with stills
-- [ ] Search: full-screen, poster-grid results, recent chips
-- [ ] Library: downloads/offline + watchlist/favorites/collections, capability-aware
-- [ ] Sources: connection list with status, per-provider browse (each backend keeps its own
-      capabilities), add/edit/remove
-- [ ] Scroll position and focus restored on returning from details and playback
+## M4 — Live TV and IPTV (planned)
 
-## M4 — Performance and resilience on PS4 · later
+- [ ] Add/edit authorized M3U/M3U8 sources with validation and multiple active playlists.
+- [ ] Combined Live TV channel groups, logos, favorites, guide (XMLTV/EPG where supplied), search and playback; retain provider filters.
+- [ ] Handle unavailable channels, missing EPG and malformed playlists gracefully. Do not classify ordinary live-only playlists as movie libraries.
+- [ ] Verify PS4 stream compatibility and preserve all existing player controls.
 
-- [ ] Async artwork only; bounded LRU texture cache; cancel loads for rows scrolled away
-- [ ] Lazy row construction near the viewport; no network or disk on the UI thread
-- [ ] Animation budget 120–300 ms, two crossfade layers maximum, 60 FPS target with graceful
-      degradation to static artwork when the frame budget is at risk
-- [ ] Empty/offline/missing-artwork states for every surface
-- [ ] Log hygiene audit: no token, password or full URL in any log
+## M5 — Kids & Family and restricted profiles (planned)
 
-## M5 — Unified home (optional, after M3 is stable) · later
+- [ ] Family browsing with dedicated movies, shows and channels; configurable approved libraries and age limits.
+- [ ] Local restricted profiles, adult PIN, safe profile switching, isolated history/favorites and appropriate provider authorization.
+- [ ] Fail closed on unknown or disallowed ratings and unapproved sources; enforce restrictions across search, details, recommendations, deep links and playback.
+- [ ] No claim of parental-control protection until bypass tests and physical-console testing pass.
 
-- [ ] Single home combining connected libraries, with per-source filters
-- [ ] Deduplication across providers; Continue Watching merged by recency
-- [ ] Individual provider browsing remains a first-class entry (no capability is flattened)
+## M6 — Performance, resilience and release quality (continuous across M2–M5)
 
-## Constraints that apply to every milestone
+- [ ] Bounded artwork/texture cache, lazy virtualized rows, cancellable requests, no blocking network or disk I/O on UI thread.
+- [ ] Smooth controller input, measured frame times, memory usage and graceful fallback for slow sources; target 60 FPS where practical, not at the cost of stability.
+- [ ] Empty/offline/error/missing-art states; retry and independent failure recovery; never log credentials or tokens.
+- [ ] Unit tests for matching, pagination, profile enforcement and source isolation; integration tests, desktop UI capture and real PS4 acceptance testing.
+- [ ] Versioned PKGs, checksums, changelog, reproducible CI, release asset verification and honest hardware status.
 
-- Cinema is derived from GMCA: keep the Apache-2.0 licence, NOTICE and the GMCA/Switchfin
-  attribution intact.
-- Never remove a working GMCA feature to make a layout simpler.
-- Stability and responsiveness outrank visual effects; a dropped frame is a bug, a crash is a
-  release blocker.
-- No claim of console verification without a console.
+## Non-negotiable constraints
+
+- Preserve Apache-2.0, NOTICE and upstream attribution; original interface assets only.
+- No removal of working provider features, playback, subtitles, downloads, offline libraries or connection management.
+- Keep `torrent-engine` untouched; land Cinema changes only on `cinema-development`.
+- Stability, responsiveness and data isolation outrank visual effects. A crash or access-control bypass is a release blocker.
+- Work incrementally; do not restart or recreate already-working systems. Report exactly what was tested.

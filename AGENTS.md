@@ -2,11 +2,19 @@
 
 GMCA Cinema is a **standalone PS4 media application** built from
 [GMCA](https://github.com/thcolin/gamepad-media-center-aggregator) (Apache-2.0, itself pleNx ←
-Switchfin). It adds a Cinema browsing layout, its own product identity, and a Netflix-class
-television presentation — **without removing any GMCA capability**.
+Switchfin). It adds a unified multi-provider library, a Cinema browsing layout, its own product identity,
+and a Netflix-inspired television presentation — **without removing any GMCA capability**.
 
 This file is the contract for anyone (human or agent) working in this fork. Read it before
 changing code; it is kept current with every milestone.
+
+## Permanent product requirements
+
+Cinema is a unified entertainment center, not simply a skin or a multi-provider switcher. Unified browsing is mandatory, not an optional later experiment. In Cinema mode all enabled authorized Jellyfin (including multiple servers), Stremio, Plex and Emby connections should be available concurrently in Home, Movies, Shows, global search and Continue Watching. Keep Stremio account login and automatic add-on synchronization; manual manifest entry is not an acceptable replacement. Preserve provider-specific browsing and Classic mode. Merge matching media only through reliable identifiers and conservative mappings, retaining distinct episodes, playback options and provider state.
+
+Deliver a polished original cinematic TV interface with hero artwork, horizontal carousels, continuous vertical category browsing, rich details, seasons/episodes, configurable appearance and responsive controller navigation. Add authorized IPTV playlists and Live TV as a planned milestone. Add Kids & Family and restricted profiles with PIN protection, fail-closed unknown ratings, approved sources and restriction enforcement throughout browsing, search and playback. A family category alone is not access control.
+
+Use asynchronous independent provider loading, pagination, bounded caches, request cancellation and recoverable errors; one unreachable source must never freeze the entire application. Do not copy proprietary UI assets or log secrets. Follow ROADMAP and BACKLOG; update them with evidence each iteration. Keep PS4 CI artifacts and tagged releases distinct; a green build is not proof of physical-console functionality.
 
 ## Product identity (never change casually)
 

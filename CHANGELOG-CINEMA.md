@@ -69,6 +69,10 @@ own settings and its own update channel to sit on top of.
 
 ## [Unreleased]
 
+- Product direction: unified multi-provider Home, Movies, Shows, global search and Continue Watching are core requirements; preserve Stremio account sync and multiple Jellyfin connections.
+- Roadmap now includes authorized IPTV/Live TV and restricted Kids & Family profiles with access-control enforcement.
+- Alpha 1 CI packaging and artifact upload verified; formal tagged release and physical PS4 testing remain pending.
+
 - Cinema shell: Home / Movies / Shows / Search / Library / Sources / Settings.
 - Settings ▸ Appearance ▸ Layout (Classic | Cinema), Dark / Light / OLED Black themes with
   customisable accent.

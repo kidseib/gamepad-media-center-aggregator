@@ -1,63 +1,46 @@
-# GMCA Cinema — prioritised backlog
+# GMCA Cinema — prioritized backlog
 
-Ordered by what unblocks the most work first. Each item states its done-condition, so "done"
-is not a matter of opinion.
+Work in small verified increments. The goal is a complete unified media center; a green build alone is not a finished product.
 
-## P0 — must happen before any UI milestone ships
+## P0 — Baseline and delivery
 
-1. **Console install test of Alpha 1.** Install `GMCA-Cinema-PS4-*.pkg` on a GoldHEN 14.02 PS4 with
-   GMCA already installed; confirm both tiles exist, Cinema launches, Cinema writes only under
-   `/data/GMCACinema`, GMCA's settings are untouched, and Cinema's title/version show correctly.
-   *Done:* a report (pass/fail per line) from a tester. Nothing else can substitute for it.
-2. **Updater negative test.** Point Cinema at a GMCA `.pkg` (or a release with a `v*` tag) and
-   confirm no dialog offers it and no install is attempted. *Done:* code path reviewed + a unit
-   test of the selection rule (already covered by `test_cinema_channel`) and a manual check on
-   console when possible.
-3. **Desktop build sanity.** Configure and build `PLATFORM_DESKTOP=ON` on a Linux/macOS box to
-   catch compile errors before a CI round-trip. *Done:* build completes; recorded in the PR/commit.
+- [x] Build and upload Alpha 1 PS4 PKG in CI ([successful run](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46579202083)).
+- [ ] BL-001 Physical PS4 baseline: install beside GMCA, launch, verify separate settings, login, playback, subtitles, downloads and persistence. Done: real tester report for GoldHEN 14.02.
+- [ ] BL-002 Updater isolation and prerelease behavior. Done: positive/negative channel tests and manual confirmation where possible.
+- [ ] BL-003 Tagged release. Done: Cinema tag, matching version, PKG and checksums visible on Releases, no upstream release overwritten.
+- [ ] BL-004 Desktop development harness. Done: actual build and screenshot pipeline, no mockups presented as real.
 
-## P1 — Cinema configuration layer (M2)
+## P1 — Core unified architecture and Cinema shell
 
-4. `APP_LAYOUT` item + persistence + Settings row. *Done:* value survives a relaunch; Classic
-   renders exactly as before.
-5. OLED Black variant + accent selection. *Done:* both outputs applied to the dark and light
-   borealis themes; contrast checked on the settings screen and one content screen.
-6. Cinema theme tokens (hero scrim, elevation, caption colours) declared once, used by Cinema
-   views only. *Done:* no literal colour in Cinema view code.
-7. Layout switch rebuild path. *Done:* switching Classic→Cinema→Classic twice in a session leaves
-   no stale views, no leaked images and the same focus as a cold start.
+- [ ] BL-005 Connection registry and capability-aware provider adapters; preserve native Jellyfin server login and Stremio account/add-on sync. Done: independent simultaneous connections, no forced source switch.
+- [ ] BL-006 Async aggregation, paging, cancellation, timeout and bounded metadata/artwork cache. Done: slow/offline provider cannot block first paint or other results.
+- [ ] BL-007 Unified catalog identity and conservative deduplication. Done: matching IDs merge while distinct titles, episodes and versions stay correct.
+- [ ] BL-008 Combined Home, Movies, Shows and universal search, optional source filters. Done: two Jellyfin servers and Stremio visible together, search covers all available sources.
+- [ ] BL-009 Combined Continue Watching and details with source chooser. Done: provider-aware resume, next episode, playback, watch state and existing actions preserved.
+- [ ] BL-010 Persist Classic/Cinema switch, dark/light/OLED theme and accent; Classic unchanged.
+- [ ] BL-011 Controller shell, hero, lazy horizontal rows, continuous vertical scroll and focus restoration. Done: controller-only navigation without dead ends, fallback art and no blocking requests.
+- [ ] BL-012 Details/season/episode UI and Library/Sources management. Done: all inherited features reachable, provider-specific browse remains available.
+- [ ] BL-013 Performance and UX acceptance: stress test large catalogs, measure memory/frame times and verify on PS4 where possible.
 
-## P2 — Cinema shell (M3)
+## P2 — Live TV
 
-8. Shell scaffolding: sidebar/top bar, hint bar, content host. *Done:* controller-only navigation
-   reaches every tab; no dead ends.
-9. Hero banner. *Done:* renders with backdrop+logo, falls back to poster, then to a typographic
-   card; never blocks first paint on the network.
-10. Poster carousel with focus enlargement. *Done:* scrolling stays smooth with 200+ items, images
-    load asynchronously, off-screen rows release their textures.
-11. Continue Watching landscape cards. *Done:* progress bar reflects server resume position;
-    tapping resumes; back restores the same row and item.
-12. Details redesign + season/episode browser. *Done:* Play/Resume, watched state, download,
-    and every existing context-menu action still reachable.
-13. Search, Library, Sources. *Done:* each provider's own capabilities are still honoured
-    (e.g. no Watchlist row on a backend without one).
+- [ ] BL-014 Authorized M3U/M3U8 source management, multiple playlists and combined channels.
+- [ ] BL-015 Groups, search, favorites, logos, EPG/XMLTV where supplied, reliable playback and channel error states.
+- [ ] BL-016 Verify channel formats and player behavior on real PS4; do not claim unsupported formats.
 
-## P3 — Performance and polish (M4)
+## P2 — Kids & Family and access control
 
-14. Bounded LRU texture cache with an explicit budget and metrics behind a debug flag.
-15. Lazy row construction + image request cancellation for rows scrolled out.
-16. Frame-time budget: measure on desktop with a synthetic 300-item catalog; document numbers.
-17. Empty/offline/missing-artwork states for every Cinema surface.
-18. Log redaction audit (`utils/log_redact.hpp`) across new code.
+- [ ] BL-017 Family categories, approved sources and rating policy, restricted profile setup.
+- [ ] BL-018 Adult PIN, profile switching, separate history/favorites, fail-closed rating handling.
+- [ ] BL-019 Enforce access policy across all content entry points, including global search, history, details and direct playback. Done: documented negative/bypass tests and console verification before safety claims.
 
-## P4 — Optional unified home (M5)
+## Continuous release gates
 
-19. Aggregate home across connected servers with source filters, opt-in.
-20. Deduplication and merged Continue Watching.
-21. Per-provider browse entry preserved.
+- [ ] BL-020 Unit/integration tests for new pure logic and provider failures; regression coverage for Classic and playback.
+- [ ] BL-021 Bound memory, virtualize rows, cancel offscreen requests, profile responsiveness and degrade gracefully.
+- [ ] BL-022 Error, empty, offline and missing-art states; redact credentials and tokens.
+- [ ] BL-023 Version, changelog, CI PKG, checksums, release validation and physical-console results recorded separately.
 
-## Deferred / explicitly out of scope for now
+## Out of scope
 
-- Copying Netflix/Apple TV/Stremio assets, logos or exact layouts (inspiration only).
-- New media providers, new playback engines, new account systems.
-- Refactoring `media::Backend` or the torrent engine; they work and are out of the blast radius.
+Copying commercial assets or branding; distributing content or subscriptions; replacing working provider/playback systems without a documented need; modifying the preserved torrent-engine branch. Authorized IPTV and restricted local profiles are explicitly in scope.
