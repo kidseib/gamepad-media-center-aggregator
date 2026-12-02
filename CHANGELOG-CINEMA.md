@@ -61,27 +61,41 @@ backend — not a placeholder, and not the aggregate's mixed answer.
 - Re-probing keeps each row's last answer until the new probe replaces it; toggling no longer
   flashes every healthy row back to "Not checked".
 - Both settings live in the same settings JSON as the rest of the app (`setting["cinema_disabled_sources"]`,
-  `setting["cinema_source_servers"]`); ids, accounts and existing settings are untouched.
+  `setting["cinema_source_servers"]`, `setting["cinema_source_id_baseline"]`); ids, accounts and
+  existing settings are untouched.
+- **Rows are identified by source, not position.** A merged row's id names the source's stable
+  `AppServer` id (`agg:s<source>:<native>`), so reordering the list no longer changes what an
+  offline-cache entry, a saved link, a watchlist row or a queued download means. Old numeric ids
+  (`agg:<index>:…`) still decode, through the source order frozen in
+  `cinema_source_id_baseline` when this format first ran — never through today's order.
+- **The library reloads at once.** `AppConfig` owns one `sourcesChanged` signal, fired on
+  enable/disable, reorder and server removal; Home, library grids and Search subscribe and reload,
+  so a switched-off source's rows leave the merged library the user is already looking at, without
+  reopening the tab or restarting. An item from a now-disabled source that is opened, played or
+  downloaded afterwards gets a plain "switched off" answer — its id resolves to nothing, never to
+  the source that now occupies the old slot — and no download URL or credentials are produced for it.
+- Focus is kept where the user is: a probe answering for another source does not snap the list back
+  to the first row, the screen opens on the first usable source, and a failed row's X action reads
+  **Retry** (a healthy row's reads **Check**), with the failure reason on the row.
 
 `tests/test_source_arrangement.cpp` (15 checks) covers disabled/unusable exclusion, the pinned
-order, the all-off case, same-provider pins and late-added sources; the extra `Fanout` case covers
-an empty source list completing at once. The whole L0 suite is 48/48.
-
-Focus is kept where the user is: a probe answering for another source no longer snaps the list
-back to the first row, the screen opens on the first usable source, and a failed row's X action
-reads **Retry** while a healthy row's reads **Check**.
+order, the all-off case, same-provider pins and late-added sources; `tests/test_aggregate_identity.cpp`
+(36 checks) covers source-keyed encode/decode, an id surviving a reorder, old-format decode through
+the frozen baseline, and exclusion of a switched-off source without falling through to the source
+now at its old index. The whole L0 suite is 49/49.
 
 CI-built: `cinema-ps4` run
-[46784711968](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784711968)
-succeeded on `7fa29d42` and uploaded artifact `PS4flix-PS4-38` (66,793,931 bytes, SHA-256
-`60b198aa…379e`); `ui-capture` run
-[46784712072](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784712072)
-succeeded. **Not console-verified, and the screen itself was not visually captured**: the desktop
-harness has no scenario that opens Settings → Sources (its key list lacks LB/RB, so the pinned
-Settings entry is out of reach). The screen's strings are English-only for now. Reordering keeps
-the existing `agg:<child>:` ids, so a row persisted before a reorder (offline cache, download,
-watchlist) can decode to whichever source now sits in that slot; source-keyed ids are the next
-change (SRC-02).
+[46787599964](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599964)
+succeeded on `cf3a48b0` and uploaded artifact `PS4flix-PS4-39` (66,793,928 bytes, SHA-256
+`9abf6dda…ca0be`); `ui-capture` run
+[46787599980](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599980)
+succeeded on attempt 2 (attempt 1's `unavailable` job hung in `Install desktop dependencies`; the
+rerun passed all four scenarios). **Not console-verified, and the Sources screen itself was not
+visually captured**: the desktop harness has no scenario that opens Settings → Sources and its key
+list lacks LB/RB for the pinned Settings entry. The screen's strings are English-only. Old numeric
+ids decode through the baseline frozen on first run of this format; an id written after a reorder
+performed by a pre-upgrade build cannot be told apart historically, so it decodes through that
+frozen order rather than an unknowable older one.
 
 ## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 

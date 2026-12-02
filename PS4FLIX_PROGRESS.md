@@ -78,27 +78,31 @@ Settings for every provider, including a single-server setup.
   probes, `providerLabel`, `plainReason`). Screen: `app/include/view/sources_manager.hpp`,
   `app/src/view/sources_manager.cpp`; Settings row `setting/sources`; `main.setting.sources` in all
   14 locale files.
-- Build evidence on **code HEAD `7fa29d42`** (pushed to `ps4flix-freebuff`, fast-forwarded into
+- **Source-keyed identity:** `api/aggregate/identity.hpp` encodes `agg:s<source-id>:<native>`;
+  old numeric ids decode through `cinema_source_id_baseline`, frozen when the format first ran, so
+  a reorder cannot retarget a saved offline-cache entry, download or watchlist row. A switched-off
+  source's ids resolve to nothing: detail/grid pages and playback say so, `downloadUrlFor` and
+  `authHeadersFor` return empty. `tests/test_aggregate_identity.cpp` (36 checks).
+- **Live library reload:** `AppConfig::sourcesChanged` fires on enable/disable, reorder and
+  `removeServer`; `HomeTab`, `MediaCollection` and `SearchTab` subscribe and reload, so rows leave
+  an open merged library immediately. Retry is the X action only on failed rows.
+- Build evidence on **code HEAD `cf3a48b0`** (pushed to `ps4flix-freebuff`, fast-forwarded into
   `cinema-development`): `cinema-ps4` run
-  [46784711968](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784711968)
-  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-38`, 66,793,931 bytes,
-  SHA-256 `60b198aa…379e`; `release` skipped — branch push, no tag); `ui-capture` run
-  [46784712072](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784712072)
-  succeeded. The earlier SRC-01 commits were green on both workflows too (`66b3e857` cinema-ps4
+  [46787599964](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599964)
+  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-39`, 66,793,928 bytes,
+  SHA-256 `9abf6dda…ca0be`; `release` skipped — branch push, no tag); `ui-capture` run
+  [46787599980](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599980)
+  succeeded on attempt 2 (attempt 1 hung in `Install desktop dependencies`; rerun green on all four
+  scenarios). Earlier SRC-01 commits were green on both workflows too (`66b3e857` cinema-ps4
   46780108858; `f8dc2ca8` 46781118984 + ui-capture 46781119001; `6ea96104` 46782367635 +
-  46782367648), so every fix kept a green tip. `7fa29d42` also keeps D-pad focus when another
-  probe answers, opens on the first usable source, keeps each row's last answer while re-probing,
-  and labels X **Retry** on a failed row.
+  46782367648). `7fa29d42` keeps D-pad focus when another probe answers, opens on the first usable
+  source, keeps each row's last answer while re-probing.
 - **Limitations:** not console-verified; **no desktop capture of the Sources screen** because the
   harness has no scenario that opens Settings and its key list lacks LB/RB for the pinned Settings
-  entry. The screen's strings are English-only. Enabling/disabling rebuilds the backend at once for
-  browsing and playback, but borealis keeps attached tab views alive, so rows already rendered on
-  Home/Movies clear when that tab is next opened, not under the user's feet. Reordering keeps the
-  existing index-based `agg:<child>:` ids, so a row saved before a reorder (offline cache, download
-  queue, watchlist) can decode to the source now in that slot.
-- **Next action:** SRC-02 — encode the source in new `agg:` ids with a backward-compatible decode
-  (closing the reorder caveat), plus the filter/order polish; then SRC-04 ("only one source is
-  contributing, and why").
+  entry. The screen's strings are English-only. Old numeric ids decode through the order frozen on
+  the first run of the source-keyed format; an id written after a reorder by a pre-upgrade build
+- **Next action:** SRC-02 (remaining) — per-source filtering and the preferred-order/filter UI
+  polish (AGG-07); then SRC-04 ("only one source is contributing, and why").
 
 ## What this session set out to do
 
