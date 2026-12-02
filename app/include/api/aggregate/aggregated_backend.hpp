@@ -64,10 +64,8 @@ struct Source {
 
 /// Identity of the source behind one playback row: which child, and the item id
 /// that child knows it by. Built while merging, consumed by resolvePlayback().
-struct Route {
-    int child = 0;
-    std::string itemId;
-};
+/// The same value the route table stores, so one path cannot carry two truths.
+using Route = SourceRoute;
 
 class AggregatedBackend : public media::Backend {
 public:
@@ -212,6 +210,11 @@ private:
     void encodeHub(int child, media::Hub& hub);
     /// Remembers how to play a merged row's source, and which children carry it.
     void rememberRoute(const std::string& partKey, int child, const std::string& nativeItemId);
+    /// The source a part resolves to: the given source when it is a configured
+    /// one (the clicked row's source is authoritative; the table is a bounded
+    /// cache), otherwise the source that actually serves the path. Never swaps a
+    /// file to a different server silently.
+    int routedChild(const std::string& partKey, int hint) const;
     void rememberMembers(const std::string& aggId, const std::vector<Route>& members);
     std::vector<Route> membersOf(const std::string& aggId) const;
     /// Keeps a merged row so opening its detail page keeps every source it had.

@@ -59,7 +59,15 @@ by making the source explicit on the backend interface:
 - An id with **no** source qualifier now routes to the first source that actually serves the path
   (`RouteTable::firstOwner`) instead of assuming the preferred source has the file, and says so.
 
-Re-checked: the route test is now 28 checks, the L0 suite is still 47/47. Still logic-tested only —
+A second audit found the download lookup still initialised from the preferred source and only used
+the hint when the table remembered the path — and the table clears itself when it overflows, so a
+large library would still download from the wrong server. Fixed by making the hint authoritative and
+bounded (`RouteTable::childFor`): a hint that names a configured source wins even when the table has
+no entry, an out-of-range hint (a saved id for a removed source) falls back to the preferred source,
+and only a hint-less ambiguous path uses the preferred source — logged. `sourceOf` now also rejects
+an out-of-range decoded source.
+
+Re-checked: the route test is now 34 checks, the L0 suite is still 47/47. Still logic-tested only —
 no desktop build, no package, no console.
 
 ### Verification actually run here

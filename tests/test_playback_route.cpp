@@ -99,6 +99,20 @@ int main() {
     CHECK(table.firstOwner("/media/Movies/Heat.mkv")->child == 1);
     CHECK(!table.firstOwner("/media/Movies/Unknown.mkv").has_value());
 
+    // The source hint is authoritative when it names a configured source, even
+    // when the table no longer remembers the path (it is a bounded cache and
+    // clears itself): a download must not switch to another server.
+    RouteTable fresh;
+    CHECK(fresh.childFor(path, 1, 2) == 1);
+    CHECK(fresh.childFor(path, -1, 2) == 0);
+    // An out-of-range hint (a saved id for a source that was removed) must not
+    // index past the children: fall back to the preferred source.
+    CHECK(fresh.childFor(path, 5, 2) == 0);
+    // With routes recorded: the hint wins; with no hint, a unique owner is used.
+    CHECK(table.childFor(path, 1, 2) == 1);
+    CHECK(table.childFor(path, -1, 2) == 0);
+    CHECK(table.childFor("/media/Movies/Heat.mkv", -1, 2) == 1);
+
     // Clearing drops every route (the bounded cache being rebuilt).
     table.clear();
     CHECK(table.size() == 0);

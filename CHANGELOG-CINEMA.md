@@ -29,9 +29,10 @@ one has the file.
 
 Downloads are source-qualified too: the queue asks the backend which source the row came from
 (`sourceOf`) and fetches that part with `downloadUrlFor(partKey, child)`, including that server's
-credentials. A transfer with no row behind it uses the preferred source and logs that the choice was
-ambiguous — it never uses the server whose registration happened to be recorded last.
-`tests/test_playback_route.cpp` holds the collision rules (28 checks).
+credentials. A part with no source of its own uses the only source that serves the path when there
+is one, and the preferred source (logged) when the path is ambiguous — never the server whose
+registration happened to be recorded last.
+`tests/test_playback_route.cpp` holds the collision rules (34 checks).
 
 logic-tested only; not built, not packaged, not console-verified.
 

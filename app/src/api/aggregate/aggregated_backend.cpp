@@ -1319,26 +1319,39 @@ std::string AggregatedBackend::downloadUrl(const std::string& partKey) const {
 int AggregatedBackend::sourceOf(const std::string& itemOrPartKey) const {
     int child = 0;
     std::string native;
-    return decodeId(itemOrPartKey, child, native) ? child : -1;
+    if (!decodeId(itemOrPartKey, child, native)) return -1;
+    // A saved id can outlive the source it names (the server was removed): that
+    // is "unknown", not an index past the end.
+    return (child >= 0 && (size_t)child < children.size()) ? child : -1;
+}
+
+int AggregatedBackend::routedChild(const std::string& partKey, int hint) const {
+    // A hint that names a configured source is authoritative: it is the source
+    // the clicked row came from, and the table is a bounded cache that may have
+    // dropped the path (it clears itself when it overflows).
+    const int count = (int)children.size();
+    const int fallback = (hint >= 0 && hint < count) ? hint : 0;
+    int child = fallback;
+    int owners = 0;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        child = routes.childFor(partKey, hint, count);
+        owners = routes.owners(partKey);
+    }
+    if (child != fallback)
+        brls::Logger::info(
+            "aggregate: '{}' is not served by source #{}; using source #{} which has it", partKey,
+            fallback, child);
+    else if (owners > 1 && hint < 0)
+        brls::Logger::warning(
+            "aggregate: '{}' is on {} sources and no source was given; using the preferred source",
+            partKey, owners);
+    return child;
 }
 
 std::string AggregatedBackend::downloadUrlFor(const std::string& partKey, int hint) const {
-    int child = 0;
-    {
-        std::lock_guard<std::mutex> lock(cacheMutex);
-        auto route = routes.find(partKey, hint);
-        if (route) {
-            child = route->child;
-        } else if (const int owners = routes.owners(partKey); owners > 1) {
-            // A path on several sources and no matching route: use the preferred
-            // source rather than the server recorded last, and say so.
-            brls::Logger::warning(
-                "aggregate: download path '{}' is on {} sources (hint #{}); using the preferred source",
-                partKey, owners, hint);
-        }
-    }
     std::string out;
-    withBinding(child, [&](media::Backend& b) { out = b.downloadUrl(partKey); });
+    withBinding(routedChild(partKey, hint), [&](media::Backend& b) { out = b.downloadUrl(partKey); });
     return out;
 }
 
@@ -1353,22 +1366,8 @@ HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey) const
 }
 
 HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey, int hint) const {
-    int child = 0;
-    {
-        std::lock_guard<std::mutex> lock(cacheMutex);
-        auto route = routes.find(partKey, hint);
-        if (route) {
-            child = route->child;
-        } else if (const int owners = routes.owners(partKey); owners > 1) {
-            // Same rule as the URL: never let a silently overwritten registration
-            // (or a wrong hint) decide whose credentials a file is fetched with.
-            brls::Logger::warning(
-                "aggregate: path '{}' is on {} sources (hint #{}); using the preferred source's credentials",
-                partKey, owners, hint);
-        }
-    }
     HTTP::Header out;
-    withBinding(child, [&](media::Backend& b) { out = b.authHeaders(); });
+    withBinding(routedChild(partKey, hint), [&](media::Backend& b) { out = b.authHeaders(); });
     return out;
 }
 

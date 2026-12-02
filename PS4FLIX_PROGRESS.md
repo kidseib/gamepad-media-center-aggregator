@@ -31,7 +31,7 @@ the wrong server for a path it does not serve (401/404, or another server's file
   resolves to a different server; the same (path, source) refreshes in place.
 - `aggregated_backend.cpp`: `rememberRoute`/`resolvePlayback`/`downloadUrl`/`authHeadersFor`
   use it and log ambiguous paths instead of using the server recorded last.
-- `tests/test_playback_route.cpp` (new): 28 checks; whole L0 suite 47/47.
+- `tests/test_playback_route.cpp` (new): 34 checks; whole L0 suite 47/47.
 - Downloads and their credentials are source-qualified as well (`sourceOf` + `downloadUrlFor`),
   and an id with no source plays from the first source that actually serves the path.
 

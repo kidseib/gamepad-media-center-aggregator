@@ -66,6 +66,16 @@ public:
     /// The route when exactly one source serves this path.
     std::optional<SourceRoute> only(const std::string& partKey) const { return find(partKey, -1); }
 
+    /// The source to use for `partKey` when there are `childCount` sources: the
+    /// hint when it names a configured source (the clicked row is authoritative,
+    /// and this table is only a bounded cache), else a source that actually
+    /// serves the path, else the preferred source.
+    int childFor(const std::string& partKey, int hint, int childCount) const {
+        const int fallback = (hint >= 0 && hint < childCount) ? hint : 0;
+        auto route = find(partKey, fallback);
+        return route ? route->child : fallback;
+    }
+
     /// The preferred source that serves this path, for a caller with no row
     /// behind it (an offline-cache id): the first source that actually serves
     /// the path, never a server that may never have had the file.
