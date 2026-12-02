@@ -10,6 +10,7 @@ are unchanged.
 | | |
 |---|---|
 | Current code/CI HEAD | `60dfb7871b0c0797599cd1d0d6d786ecd5b1e11b` |
+| Repository tip | [ps4flix-freebuff](https://github.com/kidseib/gamepad-media-center-aggregator/tree/ps4flix-freebuff) — this checkpoint's commit; `cinema-development` points at the same commit |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
 | Package on code HEAD | `PS4flix-PS4-70` — 66,859,497-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `50655a6b…244b` |
