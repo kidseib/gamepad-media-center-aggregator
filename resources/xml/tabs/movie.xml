@@ -212,7 +212,7 @@
                         fontSize="14"
                         animated="false"
                         textColor="@theme/font/grey"
-                        marginBottom="16"
+                        marginBottom="8"
                         visibility="gone" />
 
                     <!-- inline buttons under the genres, before the synopsis;
@@ -222,8 +222,8 @@
                     <brls:Box
                         id="movie/buttons"
                         axis="row"
-                        marginTop="16"
-                        marginBottom="18">
+                        marginTop="10"
+                        marginBottom="12">
 
                         <IconButton
                             id="movie/play"
