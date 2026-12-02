@@ -405,8 +405,11 @@ void SourcesManager::moveGrabbed(int delta) {
 
 void SourcesManager::toggleEnabled(int index) {
     if (index < 0 || index >= (int)this->statuses.size()) return;
-    const SourceStatus& s = this->statuses[index];
-    const bool disable = s.enabled;
+    // Copy before any rebuild: refreshAll() below fires the board's changed
+    // event, whose subscriber replaces this->statuses and would dangle a
+    // reference into the old vector (fmt then read freed bytes).
+    const std::string sourceId = this->statuses[index].id;
+    const bool disable = this->statuses[index].enabled;
     if (disable) {
         // Only a source that can actually answer counts as "on": an enabled but
         // unusable source (not signed in) must not be the reason the last
@@ -417,12 +420,12 @@ void SourcesManager::toggleEnabled(int index) {
         if (active <= 1) {
             // Nothing would be left to browse: say so instead of switching the
             // library off behind the user's back.
-            brls::Logger::warning("sources: '{}' is the last source on; keep it", s.id);
+            brls::Logger::warning("sources: '{}' is the last source on; keep it", sourceId);
             brls::Application::notify("Keep at least one source on. Add another source first.");
             return;
         }
     }
-    AppConfig::instance().setSourceDisabled(s.id, disable);
+    AppConfig::instance().setSourceDisabled(sourceId, disable);
     this->pendingFocus = index;
     // Live state for the new configuration (disabled sources are not probed).
     SourceStatusBoard::instance().refreshAll();
@@ -430,7 +433,7 @@ void SourcesManager::toggleEnabled(int index) {
     // Deferred: this runs from the focused row's own Y action, and rebuilding
     // rows inline would destroy that row while its callback is still running.
     this->scheduleRebuild();
-    brls::Logger::info("sources: '{}' {}", s.id, disable ? "disabled" : "enabled");
+    brls::Logger::info("sources: '{}' {}", sourceId, disable ? "disabled" : "enabled");
 }
 
 void SourcesManager::refreshOne(int index) {

@@ -180,9 +180,6 @@ jobs:
           APP_BINARY: ${{ github.workspace }}/build_desktop/GMCACinema
           SHOTS_DIR: ${{ github.workspace }}/shots
           KEY_DELAY: "0.5"
-          # Temporary diagnostic: keep gdb attached for the Sources lifecycle so
-          # the source-change abort leaves a stack in app-stderr.log.
-          GDB_APP: "1"
         run: |
           set -x
           set +e
