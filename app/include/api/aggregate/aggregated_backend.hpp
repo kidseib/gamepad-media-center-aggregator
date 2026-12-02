@@ -287,6 +287,11 @@ private:
     mutable aggregate::RouteTable routes;
     mutable std::map<std::string, std::vector<Route>> members;
     mutable std::map<std::string, media::Item> detailCache;  // agg id -> last merged row
+    // Provenance survives the small detail cache: a merged row evicted after
+    // 256 other details must still open with its full source list, otherwise a
+    // deep-linked detail would hide the selected source. Kept separately and
+    // much longer; only the refs (not the row) are retained.
+    mutable std::map<std::string, std::vector<media::SourceRef>> provenanceCache;
     mutable std::map<std::string, std::vector<media::Item>> mergedHubs;  // combined hub key -> merged rows
     mutable std::map<int, std::vector<media::Section>> sectionsByChild;  // last listSections(), per child
     // Children whose last catalog (/Views) request failed or timed out. Their

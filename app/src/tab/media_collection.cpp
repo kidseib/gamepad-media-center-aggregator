@@ -10,6 +10,7 @@
 #include "api/backend.hpp"
 #include "api/aggregate/aggregated_backend.hpp"
 #include "api/aggregate/grid.hpp"
+#include "api/aggregate/source_badges.hpp"
 #include "view/video_card.hpp"
 #include "view/video_source.hpp"
 #include "view/media_filter.hpp"
@@ -371,11 +372,14 @@ bool MediaCollection::combinedSection() const { return this->itemId.rfind("agg:a
 
 std::string MediaCollection::sourceScopeLabel(const std::string& id) const {
     if (id.empty()) return {};
-    auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
-    if (!agg) return id;
-    for (const auto& source : agg->sources())
-        if (source.id == id) return source.name.empty() ? source.id : source.name;
-    return id;
+    // Build the same labels the poster/detail use, over every configured source:
+    // two servers may share a display name, and the tab must name the one the
+    // filter actually selected (host/type suffix), not just repeat the name.
+    std::vector<media::SourceRef> refs;
+    for (const auto& s : AppConfig::instance().getServers())
+        refs.push_back({s.id, s.name, s.type, s.urls.empty() ? std::string() : s.urls.front()});
+    const std::string label = aggregate::sourceLabelForId(refs, id);
+    return label.empty() ? id : label;
 }
 
 std::vector<std::pair<std::string, std::string>> MediaCollection::sourceFilterOptions() const {
@@ -388,8 +392,14 @@ std::vector<std::pair<std::string, std::string>> MediaCollection::sourceFilterOp
     // erroring the next time the screen opens.
     out = agg->sourcesWithKind(this->itemType);
     if (out.size() < 2) return {};  // one applicable source: no choice to make
-    for (auto& s : out)
-        if (s.second.empty()) s.second = s.first;
+    std::vector<media::SourceRef> refs;
+    for (const auto& s : AppConfig::instance().getServers())
+        refs.push_back({s.id, s.name, s.type, s.urls.empty() ? std::string() : s.urls.front()});
+    for (auto& s : out) {
+        const std::string label = aggregate::sourceLabelForId(refs, s.first);
+        if (!label.empty()) s.second = label;
+        else if (s.second.empty()) s.second = s.first;
+    }
     return out;
 }
 

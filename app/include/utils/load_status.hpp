@@ -28,6 +28,7 @@
 #include <borealis/core/application.hpp>
 #include <borealis/core/thread.hpp>
 
+#include "api/aggregate/source_badges.hpp"
 #include "utils/config.hpp"
 
 namespace ui {
@@ -149,7 +150,10 @@ inline std::string sourceSummary() {
     const auto& servers = cfg.getServers();
     if (servers.empty()) return "no source";
     auto nameOf = [](const AppServer& s) { return s.name.empty() ? s.id : s.name; };
-    std::vector<std::string> active;
+    auto refOf = [&nameOf](const AppServer& s) {
+        return media::SourceRef{s.id, nameOf(s), s.type, s.urls.empty() ? std::string() : s.urls.front()};
+    };
+    std::vector<media::SourceRef> active;
     if (!cfg.unifiedLibrary()) {
         const auto& activeId = cfg.getUser().server_id;
         for (const auto& s : servers)
@@ -158,14 +162,17 @@ inline std::string sourceSummary() {
         const auto disabled = cfg.disabledSources();
         for (const auto& s : servers)
             if (std::find(disabled.begin(), disabled.end(), s.id) == disabled.end() && cfg.sourceUsable(s))
-                active.push_back(nameOf(s));
+                active.push_back(refOf(s));
     }
     if (active.empty()) return "no source on";
     if (active.size() > 2) return std::to_string(active.size()) + " sources";
     std::string out;
-    for (const auto& name : active) {
+    for (const auto& ref : active) {
         if (!out.empty()) out += " + ";
-        out += name;
+        // Duplicate display names must stay distinguishable here too: this is
+        // the status/diagnostic line the duplicate-name capture renders.
+        const std::string label = aggregate::sourceLabelForId(active, ref.id);
+        out += label.empty() ? ref.id : label;
     }
     return out;
 }

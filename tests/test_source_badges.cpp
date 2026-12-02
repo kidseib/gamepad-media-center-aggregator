@@ -77,6 +77,14 @@ int main() {
         CHECK(has(sameHost, "[acct-b]"));
         CHECK(sameHost.find("Jellyfin (jellyfin") != std::string::npos);
 
+        // The tab/stage/picker label uses the same disambiguation: a filter on
+        // the attic server must read Jellyfin (host), never a bare duplicate.
+        CHECK(sourceLabelForId({nas, attic}, "attic") == "Jellyfin (jellyfin · 192.168.1.11:8096)");
+        CHECK(sourceLabelForId({nas, attic}, "nas") == "Jellyfin (jellyfin · 192.168.1.10:8096)");
+        CHECK(sourceLabelForId({mock, second}, "second-server") == "Second Server");
+        CHECK(sourceLabelForId({mock, second}, "missing").empty());
+        CHECK(sourceLabelForId({}, "nas").empty());
+
         // One side has no id: position is the only remaining honest label for
         // it, while the other side keeps its stable id.
         const media::SourceRef nameless{"", "Jellyfin", "jellyfin", ""};

@@ -37,6 +37,7 @@ namespace {
 
 constexpr size_t kMaxMembers = 1024;  // merged show members remembered
 constexpr size_t kMaxDetail = 256;    // last merged rows kept for detail opens
+constexpr size_t kMaxProvenance = 8192;  // merged source lists kept after their row is evicted
 constexpr size_t kMaxHubs = 24;       // combined hubs kept for their "see all" page
 constexpr size_t kMaxGridPrefix = 1500;  // rows a combined grid keeps merged in memory
 
@@ -360,6 +361,10 @@ void AggregatedBackend::encodeHub(int child, media::Hub& hub) {
 void AggregatedBackend::rememberRow(const media::Item& row) {
     if (row.ratingKey.empty()) return;
     std::lock_guard<std::mutex> lock(cacheMutex);
+    if (!row.sourceRefs.empty()) {
+        if (provenanceCache.size() >= kMaxProvenance) provenanceCache.erase(provenanceCache.begin());
+        provenanceCache[row.ratingKey] = row.sourceRefs;
+    }
     if (detailCache.size() > kMaxDetail) detailCache.clear();
     detailCache[row.ratingKey] = row;
 }
@@ -1016,14 +1021,17 @@ void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::T
         return;
     }
     std::optional<media::Item> cached;
+    std::vector<media::SourceRef> knownRefs;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
         auto it = detailCache.find(id);
         if (it != detailCache.end()) cached = it->second;
+        auto known = provenanceCache.find(id);
+        if (known != provenanceCache.end()) knownRefs = known->second;
     }
     auto live = alive;
-    withBinding(child, [&, id, child, native, cached, then, error, live, full](media::Backend& b) {
-        b.getItemDetail(native, full, [this, id, child, native, cached, then, error, live](media::Item fresh) {
+    withBinding(child, [&, id, child, native, cached, knownRefs, then, error, live, full](media::Backend& b) {
+        b.getItemDetail(native, full, [this, id, child, native, cached, knownRefs, then, error, live](media::Item fresh) {
             if (!live->load()) return;
             for (const auto& m : fresh.media)
                 if (!m.parts.empty()) this->rememberRoute(m.parts.front().key, child, native);
@@ -1032,9 +1040,11 @@ void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::T
                 media::Item row = cached ? *cached : fresh;
                 if (cached) mergeInto(row, fresh, nameOf(child), sourceList[(size_t)child].id);
                 attributeVersions(row, nameOf(child), sourceList[(size_t)child].id);
-                // A deep-linked row may have no remembered provenance: attach the
-                // one source whose detail was just read. A cached merged row keeps
-                // the complete list the grid built.
+                // A deep-linked row may have no remembered provenance: reuse the
+                // list saved before the small detail cache evicted this row, or
+                // else attach the one source whose detail was just read. A cached
+                // merged row keeps the complete list the grid built.
+                if (row.sourceRefs.empty() && !knownRefs.empty()) row.sourceRefs = knownRefs;
                 if (row.sourceRefs.empty()) attachSourceRefs(row, {child}, sourceList);
                 row.ratingKey = id;
                 row.key = id;

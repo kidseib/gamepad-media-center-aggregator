@@ -128,6 +128,19 @@ inline std::string sourceBadgeLabel(const std::vector<media::SourceRef>& refs) {
     return detail::join(detail::labels(unique), duplicateName ? "\n" : " + ");
 }
 
+/// One source's display label, using the same duplicate-name disambiguation as
+/// the poster badge. `refs` should list every configured source that could
+/// appear in the same UI (active or not), so a duplicate is recognisable even
+/// when only one of the two is currently enabled. Empty when `id` is unknown.
+inline std::string sourceLabelForId(const std::vector<media::SourceRef>& refs, const std::string& id) {
+    if (id.empty()) return {};
+    const auto unique = detail::uniqueSources(refs);
+    const auto labels = detail::labels(unique);
+    for (size_t i = 0; i < unique.size(); ++i)
+        if (unique[i].id == id) return labels[i];
+    return {};
+}
+
 /// How certain the selected playback route is.
 enum class PlaybackRouteState {
     CatalogOnly,  // metadata names a source; no resolve has been confirmed
