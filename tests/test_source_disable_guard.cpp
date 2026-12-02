@@ -43,8 +43,11 @@ int main() {
     // One enabled Connected row: nothing else would remain.
     CHECK(source_guard::evaluate({row(SourceStatus::State::Connected)}, 0) == Verdict::LastSourceOn);
 
-    // One enabled Error row is still the last thing that could come back.
+    // Any enabled row with no sibling is the last thing that could come back.
     CHECK(source_guard::evaluate({row(SourceStatus::State::Error)}, 0) == Verdict::LastSourceOn);
+    CHECK(source_guard::evaluate({row(SourceStatus::State::Probing)}, 0) == Verdict::LastSourceOn);
+    CHECK(source_guard::evaluate({row(SourceStatus::State::Unknown)}, 0) == Verdict::LastSourceOn);
+    CHECK(source_guard::evaluate({row(SourceStatus::State::Disabled, false)}, 0) == Verdict::Allow);
 
     // Connected + Connected: safe to remove either.
     {

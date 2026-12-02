@@ -12,8 +12,16 @@ network). Used for parsing, sorting, layout maths, channel rules, state machines
 g++ -std=gnu++17 -Wall -Iapp/include tests/test_cinema_channel.cpp -o /tmp/t && /tmp/t
 ```
 
-`tests/run.sh` runs them all, but passes `-arch x86_64`, so as written it only works on macOS.
-On Linux, compile the files you touched directly; that is still a real run.
+`tests/run.sh` runs them all on Linux and macOS: it adds `-arch` only on Darwin, and has one
+special case for `tests/test_aggregate_source_runtime.cpp`. That test includes the real routing
+unit, uses the no-op Borealis/curl stubs in `tests/l0_stubs`, and links without the browsing half
+of `AggregatedBackend` (`-Wl,--unresolved-symbols=ignore-all` on Linux). Its children are injected
+provider-free backends, not a provider/HTTP integration; it proves the aggregate routing gate, not
+a Jellyfin/Plex network exchange. Run the whole suite with:
+
+```sh
+./tests/run.sh
+```
 
 **Proves:** the pure logic behaves as asserted. **Does not prove:** anything about the UI.
 

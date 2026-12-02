@@ -78,7 +78,7 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       browsable legacy baseline, source epochs on details, one eligibility rule, and queued-download
       revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
       `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), pure
-      disable guard (13 checks) and real routing runtime test (16 checks). L0 52/52. Green on CI
+      disable guard (16 checks) and real routing runtime test (18 checks). L0 52/52. Green on CI
       HEAD `63cca24b`: `cinema-ps4` 46849038321 (artifact `PS4flix-PS4-67`,
       66,859,494 bytes; package 67,436,544 bytes, SHA-256
       `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`) and `ui-capture`

@@ -9,7 +9,8 @@ are unchanged.
 
 | | |
 |---|---|
-| Current CI HEAD | `63cca24bfc3b6dc81d29a6861cf496bd3bd702ac` (the docs checkpoint follows) |
+| Current code/CI HEAD | `63cca24bfc3b6dc81d29a6861cf496bd3bd702ac` |
+| Documentation tip | the docs commit that follows this code HEAD |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
 | Package on code HEAD | `PS4flix-PS4-67` — 66,859,494-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `8a5ebf13…d030` |
@@ -88,11 +89,11 @@ keeping the single-source and Classic paths intact.
   exclusion, pinned order, all-off, same-provider pins, late-added sources, and
   the browsable baseline proving an old `agg:0` id follows the enabled source
   past a disabled display slot.
-- `tests/test_source_disable_guard.cpp`: **13 checks** — the pure
+- `tests/test_source_disable_guard.cpp`: **16 checks** — the pure
   `source_guard::evaluate` predicate, excluding the row being acted on, for
   Connected / Probing / Unknown / Error with and without another enabled or
   connected source, plus the no-other-source refusal.
-- `tests/test_aggregate_source_runtime.cpp`: **16 checks** — constructs the real
+- `tests/test_aggregate_source_runtime.cpp`: **18 checks** — constructs the real
   `AggregatedBackend` with two injected mock backends and calls the production
   `resolvePlayback`, `downloadUrlFor` and `authHeadersFor`. An id whose source
   is disabled (absent from the children) refuses playback and yields an empty
@@ -113,9 +114,9 @@ keeping the single-source and Classic paths intact.
     -Wl,--unresolved-symbols=ignore-all -o /tmp/ta && /tmp/ta
   ```
 
-  Full L0 (52 files; the routing file needs the extra include and link
-  allowance because its binary deliberately omits the browsing half of the
-  class):
+  Full L0 (52 files). `tests/run.sh` now applies those routing-test flags
+  itself and passes the whole suite; the explicit loop below is the equivalent
+  manual form:
 
   ```sh
   for f in tests/test_*.cpp; do
@@ -172,7 +173,7 @@ keeping the single-source and Classic paths intact.
   `c2cc29ee…dacbf0`). **Not console-verified**: the capture is the desktop
   GLFW build against local mock servers, not a physical PS4. **Not visually
   exercised**: Search and detail pages after the disable, and a refused
-  playback/download, are code- and route-test-verified below, not captured.
+  playback/download, are code- and runtime-test-verified below, not captured.
   The neutral unresolved-row copy is code-level too: every captured Sources
   shot was taken after the three rows had resolved.
 
@@ -191,7 +192,10 @@ keeping the single-source and Classic paths intact.
   generation guards and unavailable notice in code, but are not visual captures.
 - Playback and download refusal for a switched-off source is now runtime-
   tested against the real `AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`,
-  16 checks), not only code-reviewed, but it is **not visually verified**: no
+  18 checks), not only code-reviewed. Its children are injected provider-free
+  mock backends, not listening provider/HTTP servers: it proves the routing
+  gate and credential selection, not a Jellyfin/Plex exchange. It is **not
+  visually verified**: no
   captured Play/Download click on a disabled row, and no console run. The
   neutral unresolved-row copy and Search/detail pages after a disable likewise
   remain code/test evidence, not screenshots.

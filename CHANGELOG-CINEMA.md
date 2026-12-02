@@ -44,7 +44,7 @@ CI-built on `63cca24b`: `cinema-ps4` run 46849038321 uploaded the PS4 package, a
 run 46849038107 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
 console-verified; the route rules themselves are logic-tested (`tests/test_playback_route.cpp`,
 36 checks). The refusal path for a switched-off source is now also runtime-tested against the real
-`AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`, 16 checks): a disabled-only id
+`AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`, 18 checks): a disabled-only id
 throws before resolving, `downloadUrlFor` and `authHeadersFor` return empty, an enabled source
 returns its URL and token, and a version path owned by another source selects that source through
 the same `RouteTable::childFor` on playback, download and credentials. It is not a captured click
@@ -113,7 +113,7 @@ an old `agg:0` id follows the enabled source past a disabled display slot;
 reorder, live disable through the real chooser, re-enable, old-format decode through the frozen
 baseline, and exclusion of a switched-off source without falling through to the source now at its
 old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseline marker used from
-`AppConfig::init()` on a fresh install. `tests/test_source_disable_guard.cpp` (13 checks) drives
+`AppConfig::init()` on a fresh install. `tests/test_source_disable_guard.cpp` (16 checks) drives
 the pure `source_guard::evaluate` predicate for Connected / Probing / Unknown / Error, with and
 without another enabled or connected source, and the no-other-source refusal; the row being acted
 on is excluded. The whole L0 suite is 52/52.

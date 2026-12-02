@@ -45,11 +45,16 @@ static int checks = 0;
         }                                                                    \
     } while (0)
 
+struct MockState {
+    std::string lastItemId;
+};
+
 /// A provider-free backend. Its bound source is the only place it reads a URL
 /// or token from, exactly like the real backends' ScopedSource accessors.
 class MockSourceBackend : public media::Backend {
 public:
-    explicit MockSourceBackend(media::BackendType t) : backendType(t) {}
+    explicit MockSourceBackend(media::BackendType t, std::shared_ptr<MockState> s = nullptr)
+        : backendType(t), state(std::move(s)) {}
 
     media::BackendType type() const override { return backendType; }
     const media::Capabilities& caps() const override { return capabilities; }
@@ -87,7 +92,8 @@ public:
     void markUnwatched(const std::string&) override {}
 
     media::PlaybackSource resolvePlayback(
-        const media::Item&, const media::Media& version, const media::PlaybackOptions&) override {
+        const media::Item& item, const media::Media& version, const media::PlaybackOptions&) override {
+        if (state) state->lastItemId = item.ratingKey;
         const std::string base = boundBase();
         const std::string key = version.parts.empty() ? "" : version.parts.front().key;
         return {base + key, "", false, "directplay"};
@@ -114,12 +120,14 @@ private:
     }
 
     media::BackendType backendType;
+    std::shared_ptr<MockState> state;
     inline static const media::Capabilities capabilities{};
 };
 static_assert(sizeof(MockSourceBackend) > 0, "mock backend must be complete");
 
-static std::unique_ptr<media::Backend> mock(media::BackendType type = media::BackendType::Jellyfin) {
-    return std::make_unique<MockSourceBackend>(type);
+static std::unique_ptr<media::Backend> mock(media::BackendType type = media::BackendType::Jellyfin,
+    std::shared_ptr<MockState> state = nullptr) {
+    return std::make_unique<MockSourceBackend>(type, std::move(state));
 }
 
 int main() {
@@ -139,9 +147,11 @@ int main() {
     b.token = "token-B";
     b.userId = "user-b";
 
+    auto stateA = std::make_shared<MockState>();
+    auto stateB = std::make_shared<MockState>();
     std::vector<std::unique_ptr<media::Backend>> children;
-    children.push_back(mock());
-    children.push_back(mock());
+    children.push_back(mock(media::BackendType::Jellyfin, stateA));
+    children.push_back(mock(media::BackendType::Jellyfin, stateB));
     AggregatedBackend backend({a, b}, std::move(children), 20);
     CHECK(backend.sourceCount() == 2);
 
@@ -170,6 +180,10 @@ int main() {
     const media::PlaybackSource play = backend.resolvePlayback(row, version, {});
     CHECK(play.url == "http://127.0.0.1:8097/media/Movies/Arrival.mkv");
     CHECK(play.url.find("127.0.0.1:8096") == std::string::npos);
+    // The selected child receives the native item id registered for that path,
+    // not source A's id from the clicked row.
+    CHECK(stateB->lastItemId == "native-b");
+    CHECK(stateA->lastItemId.empty());
 
     // A disabled source is simply not one of the backend's children. Its
     // source-keyed id must not fall through to A (or any configured source).
