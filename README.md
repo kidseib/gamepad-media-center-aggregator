@@ -22,7 +22,7 @@ Download the PKG and `SHA256SUMS.txt`, run `sha256sum -c SHA256SUMS.txt`, then i
 | Area | Intended experience | Status |
 | --- | --- | --- |
 | Independent PS4 app | Separate title, settings and update channel | Built in CI; console test pending |
-| Jellyfin | Sign into multiple servers; browse their libraries together | Existing backend inherited; unified browse planned |
+| Jellyfin | Sign into multiple servers; browse their libraries together | Unified multi-server browse shipped in 2.2.4 testing builds; console test pending |
 | Stremio | Real account login and automatic installed add-on sync, not manual manifest entry | Existing backend inherited; regression testing pending |
 | Plex and Emby | Keep existing connections, playback and provider-specific features | Existing backends inherited |
 | Unified Home, Movies and Shows | All enabled sources visible simultaneously; optional source filters | Shipped in 2.2.4 testing builds; console test pending |
