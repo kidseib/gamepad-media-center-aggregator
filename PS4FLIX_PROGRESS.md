@@ -13,13 +13,15 @@ is **blocked**, and the **exact next action**. Verification words are the ones d
 |---|---|
 | Repository | `kidseib/gamepad-media-center-aggregator` |
 | Branch | `ps4flix-freebuff` (work branch, based on `cinema-development` `c54a8c7c`; `torrent-engine` is never touched) |
+| Current code HEAD | `eb3d73cb` — SRC-01 code and Sources capture are green on both workflows; only docs follow it |
+| Latest evidence | `cinema-ps4` [46801040241](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040241) and `ui-capture` [46801040318](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040318), both success, five desktop scenarios including Sources |
 | Base commit at the start of this session | `c54a8c7c` — the 2.2.3 release line, after the fan-out lifetime fix |
 | Product | PS4flix (package token `GMCACinema`, title ID `GMCX00000`, data `/data/GMCACinema`) |
 | Version in `CMakeLists.txt` | `2.2.4` |
 | Recovered baseline | `0760175`, tree `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. All five original commits imported by fast-forward. |
 | Release | [`cinema-v2.2.3`](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3) at `5145f508`. Published bytes verified. |
 
-## 2.2.4 — playback routing is source-qualified (logic-tested, not built here)
+## 2.2.4 — playback routing is source-qualified (logic-tested and CI-built)
 
 Mission priority 1: "playback routing collisions between servers sharing relative paths. Use
 source-qualified identities." Routes were keyed by the file path alone, so two authorized servers
@@ -40,7 +42,7 @@ Named runs checked first: `cinema-ps4` [46772449573](https://github.com/kidseib/
 (happy/hang/slow success; `unavailable` stuck in `Install desktop dependencies` — a stuck runner
 step to rerun, not a product failure).
 
-**HEAD:** `e8fde4de` — "Fix the download worker build and route fallback keys" (pushed to
+**Code at the routing step:** `e8fde4de` — "Fix the download worker build and route fallback keys" (pushed to
 `ps4flix-freebuff` and fast-forwarded into `cinema-development`).
 **CI evidence on that commit:** `cinema-ps4` run
 [46777122571](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46777122571)
@@ -49,22 +51,23 @@ SHA-256 `a1726663…e416b`; `release` skipped, as a branch push has no tag) — 
 [46777122443](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46777122443)
 succeeded on **all four** scenarios: happy, slow, hang and unavailable. (The build of `f62ec12d` had
 failed: the download worker lambda did not capture `item`; the fix is what turned CI green.)
-**Next action after SRC-01:** SRC-02 — source-keyed `agg:` ids and the remaining ordering/filter
-polish; then SRC-04 (say when only one source is contributing, and why).
+**Next action after SRC-01:** SRC-02 — the per-source filter polish (AGG-07); then SRC-04 (say
+when only one source is contributing, and why). Source-keyed ids and routes are done.
 **Limitations:** CI-built and desktop-captured, **not console-verified**; the route rules are
 logic-tested (36 checks), the integrated playback/download path has no automated UI test.
 **Open CI note:** `ui-capture` run 46772449555's `unavailable` job was stuck in `Install desktop
 dependencies` and blocked its own rerun; the newer runs above supersede it.
-**Not done:** no `.pkg` built or packaged here, no screenshots, no console verification.
+**Not done:** no local `.pkg` build (CI built and uploaded one) and no console verification; the
+Sources desktop capture is the only screenshot evidence for this increment.
 
-## 2.2.4 — the Sources screen (CI-built, not console-verified)
+## 2.2.4 — the Sources screen (CI-built, desktop-captured, not console-verified)
 
 SRC-01 is implemented on top of the source-qualified routing: Settings → **Sources** lists every
 configured source with a provider badge, its name, live state (connected / error / disabled /
 checking), library count and a plain-language failure reason, probed from that source's own
 `/library/sections`. Controller controls: **A** grab + D-pad move (saved order is the routing
-preference), **Y** on/off, **X** check/retry the focused source, **LB** check all, **B** back.
-Enable/disable persists in `cinema_disabled_sources` and excludes the source from
+preference), **Y** on/off, **X** retries a row in error (healthy rows have no check action), **LB**
+refreshes all, **B** back. Enable/disable persists in `cinema_disabled_sources` and excludes the source from
 `buildUnifiedSources` and from playback/download resolution (backend rebuilt on change); the order
 persists in `cinema_source_servers`. The last source that can answer cannot be switched off, and an
 all-off configuration falls back instead of building an empty aggregate. The Sources row is in
@@ -73,7 +76,7 @@ Settings for every provider, including a single-server setup.
 - Policy + tests: `app/include/api/aggregate/order.hpp` (`sourcePin`, `arrangeSources`,
   `chooseSources`), `AppConfig::sourceServerOrder()/setSourceServerOrder()`, disabled exclusion in
   `buildUnifiedSources`, empty-`Fanout` completion. `tests/test_source_arrangement.cpp` (15 checks)
-  and an empty-fanout case; whole L0 suite **48/48** locally.
+  and an empty-fanout case; whole L0 suite **49/49** locally.
 - Status: `app/include/api/source_status.hpp`, `app/src/api/source_status.cpp` (generation-guarded
   probes, `providerLabel`, `plainReason`). Screen: `app/include/view/sources_manager.hpp`,
   `app/src/view/sources_manager.cpp`; Settings row `setting/sources`; `main.setting.sources` in all
@@ -82,25 +85,31 @@ Settings for every provider, including a single-server setup.
   old numeric ids decode through `cinema_source_id_baseline`, frozen when the format first ran, so
   a reorder cannot retarget a saved offline-cache entry, download or watchlist row. A switched-off
   source's ids resolve to nothing: detail/grid pages and playback say so, `downloadUrlFor` and
-  `authHeadersFor` return empty. `tests/test_aggregate_identity.cpp` (36 checks).
+  `authHeadersFor` return empty. `tests/test_aggregate_identity.cpp` (47 checks: legacy decode,
+  live disable through the real chooser, and reorder identity).
 - **Live library reload:** `AppConfig::sourcesChanged` fires on enable/disable, reorder and
   `removeServer`; `HomeTab`, `MediaCollection` and `SearchTab` subscribe and reload, so rows leave
   an open merged library immediately. Retry is the X action only on failed rows.
-- Build evidence on **code HEAD `cf3a48b0`** (pushed to `ps4flix-freebuff`, fast-forwarded into
+- Build evidence on **code HEAD `eb3d73cb`** (pushed to `ps4flix-freebuff`, fast-forwarded into
   `cinema-development`): `cinema-ps4` run
-  [46787599964](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599964)
-  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-39`, 66,793,928 bytes,
-  SHA-256 `9abf6dda…ca0be`; `release` skipped — branch push, no tag); `ui-capture` run
-  [46787599980](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599980)
-  succeeded on attempt 2 (attempt 1 hung in `Install desktop dependencies`; rerun green on all four
-  scenarios). Earlier SRC-01 commits were green on both workflows too (`66b3e857` cinema-ps4
-  46780108858; `f8dc2ca8` 46781118984 + ui-capture 46781119001; `6ea96104` 46782367635 +
-  46782367648). `7fa29d42` keeps D-pad focus when another probe answers, opens on the first usable
-  source, keeps each row's last answer while re-probing.
-- **Limitations:** not console-verified; **no desktop capture of the Sources screen** because the
-  harness has no scenario that opens Settings and its key list lacks LB/RB for the pinned Settings
-  entry. The screen's strings are English-only. Old numeric ids decode through the order frozen on
-  the first run of the source-keyed format; an id written after a reorder by a pre-upgrade build
+  [46801040241](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040241)
+  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-45`, 66,793,928 bytes,
+  SHA-256 `a1fee7a8…f83386`; `release` skipped — branch push, no tag); `ui-capture` run
+  [46801040318](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040318)
+  succeeded on all five scenarios, including the new `sources` job. That job uploaded
+  `PS4flix-desktop-sources-31` (287,769 bytes, SHA-256 `3a728192…741e8`): `03-sources.png` shows the
+  Sources screen with Mock Jellyfin and Second Server both **Connected / ON**, two libraries each,
+  `2 of 2 sources active`, and A Move / Y On-Off / LB Refresh all / B Back hints. The same log has
+  `sources: rendered 2 row(s) (Mock Jellyfin + Second Server)` and
+  `config: froze source id baseline with 2 source(s)`. Earlier SRC-01 commits were green too
+  (`cf3a48b0` cinema-ps4 46787599964 + ui-capture 46787599980; `205f344b` 46794335472 +
+  46794335385, whose `sources` job failed only its evidence check while the app itself ran).
+- **Limitations:** not console-verified. The capture runs two local mock Jellyfin servers, not a
+  real household library, and cannot exercise a physically disconnected server or a real controller.
+  The screen's strings are English-only. Old numeric ids decode through the order frozen on the
+  first run of the source-keyed format; an id written after a reorder by a pre-upgrade build cannot
+  be told apart historically, so it decodes through that frozen order rather than an unknowable
+  older one.
 - **Next action:** SRC-02 (remaining) — per-source filtering and the preferred-order/filter UI
   polish (AGG-07); then SRC-04 ("only one source is contributing, and why").
 
@@ -306,7 +315,8 @@ This changes only the displayed card artwork. The capture now asserts the cached
 ## Handoff at session close
 
 - Repo `kidseib/gamepad-media-center-aggregator`, branch `cinema-development`. The latest code
-  commit is `b4123796f09cf46381dca3dc3a90099bed18c72e`. No uncommitted code remains.
+  commit is `eb3d73cb6a9b153f1dfc4c57b1a18854be47dcc4`; only documentation follows it. No
+  uncommitted code remains.
 - Recovered all five original commits through `0760175`. The recovered tree is
   `5d24ab8654dbd030f6e1b673d1a86610acbc3695`. The verified release uses `5145f508`.
   `torrent-engine` remains at `ab0618fe8c88d7de969f1ed849c3add0fa7fdfdc`.
@@ -333,7 +343,7 @@ This changes only the displayed card artwork. The capture now asserts the cached
    with one responsive and one stalled authorized source. Record first row, final merge, focus,
    and whether playback and settings persistence work. Use the same console and library data
    for a controlled JoPlay timing comparison.
-3. Continue SRC-02/SRC-03/SRC-04. First: source-keyed `agg:` ids (a reorder must not retarget a
-   saved download/watchlist/offline row), then the filter/order polish. Test with two same-provider
-   servers that reuse a relative media path; routes are now keyed by (path, source). Keep the
-   release tag fixed.
+3. Continue SRC-02/SRC-03/SRC-04. Source-keyed `agg:` ids and the source-keyed routes are done;
+   next is the per-source filter polish (AGG-07), then SRC-04 (say when only one source is
+   contributing, and why). Test with two same-provider servers that reuse a relative media path.
+   Keep the release tag fixed.

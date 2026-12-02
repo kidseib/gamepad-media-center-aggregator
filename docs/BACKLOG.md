@@ -72,17 +72,19 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 - [x] SRC-01 Sources screen: one row per configured source with its name, type, connection status,
       enable/disable, refresh, and its own error text; plus the active-source count. **2.2.4:**
       Settings → Sources (`view/sources_manager`, `api/source_status`), persisted in
-      `cinema_disabled_sources` / `cinema_source_servers`, controller reorder A + D-pad, Y on/off, X
-      check/retry, LB check all. `tests/test_source_arrangement.cpp` (15 checks), L0 48/48;
-      `cinema-ps4` 46784711968 (artifact `PS4flix-PS4-38`) and `ui-capture` 46784712072 green on
-      code HEAD `7fa29d42` (a `[skip ci]` docs checkpoint sits on top). Not console-verified; no
-      desktop capture (harness cannot open Settings); screen strings English-only. Remaining
-      caveat: reordering keeps index-based `agg:` ids.
+      `cinema_disabled_sources` / `cinema_source_servers`, controller reorder A + D-pad, Y on/off,
+      X retry only on an error row, LB check all. `tests/test_source_arrangement.cpp` (15 checks),
+      source-keyed identity `tests/test_aggregate_identity.cpp` (47 checks), L0 49/49. Green on code
+      HEAD `eb3d73cb`: `cinema-ps4` 46801040241 (artifact `PS4flix-PS4-45`, 66,793,928 bytes,
+      SHA-256 `a1fee7a8…f83386`) and `ui-capture` 46801040318, whose `sources` job uploaded
+      `PS4flix-desktop-sources-31` (287,769 bytes, SHA-256 `3a728192…741e8`): `03-sources.png` shows
+      both mock Jellyfin sources Connected / ON and `2 of 2 sources active`. Not console-verified;
+      capture uses two local mock servers; screen strings English-only.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
       restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
-      row in Sources rewrites the order at once and that order is the routing preference. Remaining:
-      source-keyed `agg:` ids so a reorder cannot retarget a saved download/watchlist/offline row,
-      plus the per-source filter polish (AGG-07).
+      row in Sources rewrites the order at once and that order is the routing preference;
+      source-keyed `agg:` ids mean a reorder cannot retarget a saved download/watchlist/offline row.
+      Remaining: the per-source filter polish (AGG-07).
 - [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.
@@ -90,8 +92,8 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       **Playback selection is source-qualified (2.2.4, logic-tested):** routes are keyed by
       (file path, source), the clicked row's source wins, downloads and cross-source credentials
       follow the same rule, and an ambiguous path is reported instead of using the server that
-      happened to be recorded last (`api/aggregate/route_table.hpp`, 36 checks). The Sources screen,
-      order editor and poster badges remain open.
+      happened to be recorded last (`api/aggregate/route_table.hpp`, 36 checks). The order editor
+      and poster badges remain open; the Sources screen is done (SRC-01).
 - [ ] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
       names the reason (disabled, error, timeout).
 

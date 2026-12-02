@@ -75,27 +75,29 @@ backend — not a placeholder, and not the aggregate's mixed answer.
   downloaded afterwards gets a plain "switched off" answer — its id resolves to nothing, never to
   the source that now occupies the old slot — and no download URL or credentials are produced for it.
 - Focus is kept where the user is: a probe answering for another source does not snap the list back
-  to the first row, the screen opens on the first usable source, and a failed row's X action reads
-  **Retry** (a healthy row's reads **Check**), with the failure reason on the row.
+  to the first row, the screen opens on the first usable source, and only a failed row carries the
+  **Retry** action, with the failure reason on the row; a healthy row has no check action and
+  **LB** refreshes every source.
 
 `tests/test_source_arrangement.cpp` (15 checks) covers disabled/unusable exclusion, the pinned
 order, the all-off case, same-provider pins and late-added sources; `tests/test_aggregate_identity.cpp`
-(36 checks) covers source-keyed encode/decode, an id surviving a reorder, old-format decode through
-the frozen baseline, and exclusion of a switched-off source without falling through to the source
-now at its old index. The whole L0 suite is 49/49.
+(47 checks) covers source-keyed encode/decode, an id surviving a reorder, live disable through the
+real chooser, old-format decode through the frozen baseline, and exclusion of a switched-off source
+without falling through to the source now at its old index. The whole L0 suite is 49/49.
 
-CI-built: `cinema-ps4` run
-[46787599964](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599964)
-succeeded on `cf3a48b0` and uploaded artifact `PS4flix-PS4-39` (66,793,928 bytes, SHA-256
-`9abf6dda…ca0be`); `ui-capture` run
-[46787599980](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46787599980)
-succeeded on attempt 2 (attempt 1's `unavailable` job hung in `Install desktop dependencies`; the
-rerun passed all four scenarios). **Not console-verified, and the Sources screen itself was not
-visually captured**: the desktop harness has no scenario that opens Settings → Sources and its key
-list lacks LB/RB for the pinned Settings entry. The screen's strings are English-only. Old numeric
-ids decode through the baseline frozen on first run of this format; an id written after a reorder
-performed by a pre-upgrade build cannot be told apart historically, so it decodes through that
-frozen order rather than an unknowable older one.
+CI-built on `eb3d73cb`: `cinema-ps4` run
+[46801040241](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040241)
+succeeded and uploaded artifact `PS4flix-PS4-45` (66,793,928 bytes, SHA-256 `a1fee7a8…f83386`);
+`ui-capture` run
+[46801040318](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040318)
+succeeded on all five scenarios. Its new `sources` job uploaded `PS4flix-desktop-sources-31`
+(287,769 bytes, SHA-256 `3a728192…741e8`); the captured `03-sources.png` shows both mock Jellyfin
+sources Connected / ON with two libraries each, `2 of 2 sources active`, and the controller hints.
+**Not console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
+disconnected server. The screen's strings are English-only. Old numeric ids decode through the
+baseline frozen on first run of this format; an id written after a reorder performed by a pre-upgrade
+build cannot be told apart historically, so it decodes through that frozen order rather than an
+unknowable older one.
 
 ## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 
