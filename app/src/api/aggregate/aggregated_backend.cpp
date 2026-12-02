@@ -44,11 +44,7 @@ constexpr size_t kMaxGridPrefix = 1500;  // rows a combined grid keeps merged in
 /// ("agg:<child>:<native section key>").
 const char* kAllPrefix = "agg:all:";
 const char* kIdPrefix = "agg:";
-/// An "agg:" id that names a source which is no longer configured/enabled.
-/// Distinct from -1 ("no source given"): it must never fall back to whichever
-/// source now occupies the old position.
-constexpr int kMissingSource = -2;
-const char* kSourceOff = "This source is switched off or no longer configured.";
+const char* kSourceOff = kSourceOffMessage;
 
 std::string trimPrefix(const std::string& s) { return s.size() > 1 && s.back() == '/' ? s.substr(0, s.size() - 1) : s; }
 
@@ -164,9 +160,18 @@ AggregatedBackend::~AggregatedBackend() { alive->store(false); }
 // ---- small helpers ----------------------------------------------------------
 
 std::string AggregatedBackend::encodeId(int child, const std::string& native) const {
-    if (child < 0 || (size_t)child >= children.size()) return aggregate::encodeLegacyId(0, native);
+    // Never emit an index-based id for a live row: that is exactly the form a
+    // later reorder would retarget. An unattributable row is encoded against a
+    // source that does not exist, so it resolves to the clean unavailable state.
+    if (child < 0 || (size_t)child >= children.size()) {
+        brls::Logger::warning("aggregate: row '{}' has no source; encoding it as unavailable", native);
+        return aggregate::encodeItemId(aggregate::kOrphanSourceId, native);
+    }
     const std::string& sourceId = children[child]->src.id;
-    if (sourceId.empty()) return aggregate::encodeLegacyId(child, native);
+    if (sourceId.empty()) {
+        brls::Logger::warning("aggregate: source #{} has no stable id; row '{}' cannot be routed", child, native);
+        return aggregate::encodeItemId(aggregate::kOrphanSourceId, native);
+    }
     // Source-keyed: a reorder changes children[] but never this id's meaning.
     return aggregate::encodeItemId(sourceId, native);
 }

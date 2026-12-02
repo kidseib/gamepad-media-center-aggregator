@@ -21,6 +21,7 @@
 #include "tab/remote_view.hpp"
 #include "api/stremio/resume.hpp"
 #include "api/stremio/resume_card.hpp"
+#include "api/aggregate/identity.hpp"
 #include "api/stremio/source_order.hpp"
 #include <fmt/ranges.h>
 #ifdef USE_TORRENT
@@ -227,12 +228,35 @@ MediaMovie::MediaMovie(const plex::Item& item, bool localContext)
         return true;
     });
 
-    this->doMovie();
-    this->doRelated();
+    // One owner for source configuration changes: a detail page of an item
+    // whose source was switched off becomes a clean unavailable page at once,
+    // and comes back if the source is switched on again. Playback/download
+    // cannot be started from that state, so no stale id reaches a player.
+    this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
+        const bool missing =
+            AppConfig::instance().backend().sourceOf(this->itemId) == aggregate::kMissingSource;
+        if (missing) {
+            this->showUnavailable(aggregate::kSourceOffMessage);
+            return;
+        }
+        if (this->unavailable) {
+            this->unavailable = false;
+            this->doMovie();
+            this->doRelated();
+        }
+    });
+
+    if (AppConfig::instance().backend().sourceOf(this->itemId) == aggregate::kMissingSource) {
+        this->showUnavailable(aggregate::kSourceOffMessage);
+    } else {
+        this->doMovie();
+        this->doRelated();
+    }
 }
 
 MediaMovie::~MediaMovie() {
     brls::Logger::debug("Tab MediaMovie: delete");
+    AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub);
     auto& dm = DownloadManager::instance();
     dm.getProgressEvent()->unsubscribe(this->progressSub);
     dm.getStatusEvent()->unsubscribe(this->statusSub);
@@ -353,6 +377,8 @@ void MediaMovie::doMovie() {
         }
     }
 
+    // a late answer from before a Sources change must not repaint the page
+    const uint64_t generation = ++this->detailGeneration;
     // the source list fills only once every stream addon has answered: say so meanwhile
     const bool stremio = AppConfig::instance().backend().type() == media::BackendType::Stremio;
     if (stremio) this->showFindingStreams();
@@ -360,20 +386,109 @@ void MediaMovie::doMovie() {
     // detail (full: streams/chapters/markers)
     AppConfig::instance().backend().getItemDetail(
         this->itemId, true,
-        [ASYNC_TOKEN](const media::Item& item) {
+        [ASYNC_TOKEN, generation](const media::Item& item) {
             ASYNC_RELEASE
+            if (generation != this->detailGeneration || this->unavailable) return;
             this->applyMovie(item);
         },
-        [ASYNC_TOKEN, stremio](const std::string& ex) {
+        [ASYNC_TOKEN, stremio, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->detailGeneration) return;
             this->peopleHeader->setVisibility(brls::Visibility::GONE);
             this->people->setVisibility(brls::Visibility::GONE);
-            if (!stremio) return;
+            if (ex == aggregate::kSourceOffMessage) {
+                this->showUnavailable(ex);
+                return;
+            }
+            if (!stremio) {
+                // a failed detail is a state, not a ghost page with a live Play button
+                brls::Logger::warning("MediaMovie detail: {}", ex);
+                this->showUnavailable(ex.empty() ? "This title could not be loaded." : ex);
+                return;
+            }
             // no detail, so no streams: the "No streams found" notice instead of the spinner
             brls::Logger::warning("MediaMovie detail: {}", ex);
             this->buildSources(media::Item{});
             if (this->firstSourceRow) brls::Application::giveFocus(this->firstSourceRow);
         });
+}
+
+void MediaMovie::showUnavailable(const std::string& reason) {
+    ++this->detailGeneration;  // whatever is still in flight is now stale
+    ++this->relatedGeneration;
+    this->unavailable = true;
+    this->hasPlayableSource = false;
+    this->firstSourceRow = nullptr;
+
+    // no action can reach the switched-off source: play, download, watchlist
+    // and the version selector leave together.
+    if (this->btnPlay->getParent()) this->btnPlay->getParent()->setVisibility(brls::Visibility::GONE);
+    this->btnWatchlist->setVisibility(brls::Visibility::GONE);
+    this->sourcesBox->clearViews();
+    this->sourcesBox->setVisibility(brls::Visibility::GONE);
+    this->peopleHeader->setVisibility(brls::Visibility::GONE);
+    this->people->setVisibility(brls::Visibility::GONE);
+    this->boxRelated->setVisibility(brls::Visibility::GONE);
+    this->noticeBox->clearViews();
+
+    auto theme = brls::Application::getTheme();
+    NVGcolor accent = theme.getColor("color/app");
+    NVGcolor tint = accent;
+    tint.a = 0.12f;
+    NVGcolor border = accent;
+    border.a = 0.55f;
+
+    auto* notice = new brls::Box();
+    notice->setAxis(brls::Axis::COLUMN);
+    notice->setAlignItems(brls::AlignItems::CENTER);
+    notice->setCornerRadius(10);
+    notice->setHighlightCornerRadius(10);
+    notice->setBackgroundColor(tint);
+    notice->setBorderColor(border);
+    notice->setBorderThickness(1.5f);
+    notice->setPadding(18, 18, 18, 18);
+    notice->setFocusable(true);
+    notice->setHideHighlightBackground(true);
+    notice->setId("movie/source/off");
+
+    auto* icon = new SVGImage();
+    icon->setImageFromSVGRes("icon/ico-info.svg");
+    icon->setWidth(22);
+    icon->setHeight(22);
+    icon->setMarginBottom(10);
+    notice->addView(icon);
+
+    auto* title = sourceLabel("Source unavailable", 17, theme.getColor("brls/text"));
+    title->setWidthPercentage(100);
+    title->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    title->setMarginBottom(6);
+    notice->addView(title);
+
+    auto* msg = sourceLabel(reason, 14, theme.getColor("brls/text"));
+    msg->setSingleLine(false);
+    msg->setWidthPercentage(100);
+    msg->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    notice->addView(msg);
+
+    auto* hint = sourceLabel("Switch it back on in Settings \xE2\x86\x92 Sources to play or download it.", 13,
+        theme.getColor("font/grey"));
+    hint->setSingleLine(false);
+    hint->setWidthPercentage(100);
+    hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    hint->setMarginTop(8);
+    notice->addView(hint);
+
+    this->noticeBox->addView(notice);
+    this->scroll->setScrollTopAnchor(notice);
+    this->noticeBox->setVisibility(brls::Visibility::VISIBLE);
+
+    // Keep the highlight on a real target: B still leaves the page, and the
+    // page never looks focused-but-dead.
+    ASYNC_RETAIN
+    brls::sync([ASYNC_TOKEN, notice]() {
+        ASYNC_RELEASE
+        if (notice->getParent()) brls::Application::giveFocus(notice);
+    });
 }
 
 void MediaMovie::playSource(int mediaIndex, bool autoPicked) {
@@ -747,6 +862,15 @@ void MediaMovie::buildSources(const media::Item& item) {
 // Renders the fiche from an Item — shared by the server and local-catalog
 // (offline / downloaded) paths.
 void MediaMovie::applyMovie(const media::Item& detail) {
+    // a real answer replaces the unavailable page (e.g. its source came back)
+    this->unavailable = false;
+    if (this->btnPlay->getParent()) this->btnPlay->getParent()->setVisibility(brls::Visibility::VISIBLE);
+    this->peopleHeader->setVisibility(brls::Visibility::VISIBLE);
+    this->people->setVisibility(brls::Visibility::VISIBLE);
+    this->boxRelated->setVisibility(brls::Visibility::VISIBLE);
+    this->noticeBox->clearViews();
+    this->noticeBox->setVisibility(brls::Visibility::GONE);
+    this->scroll->setScrollTopAnchor(nullptr);  // the unavailable notice is gone
     const media::Item item = forDisplay(detail);
     this->labelTitle->setText(item.title);
     Image::load(this->imagePoster, item.thumb, 325);
@@ -891,11 +1015,13 @@ void MediaMovie::doRelated() {
         return;
     }
 
+    const uint64_t generation = ++this->relatedGeneration;
     ASYNC_RETAIN
     // all the server's "related" rows, localized titles
     AppConfig::instance().backend().getRelated(this->itemId, 12,
-        [ASYNC_TOKEN](const media::Container<media::Hub>& r) {
+        [ASYNC_TOKEN, generation](const media::Container<media::Hub>& r) {
             ASYNC_RELEASE
+            if (generation != this->relatedGeneration || this->unavailable) return;
             this->boxRelated->clearViews();
             for (auto& hub : r.Items) {
                 if (hub.items.empty()) continue;
@@ -913,8 +1039,9 @@ void MediaMovie::doRelated() {
                 this->boxRelated->addView(row);
             }
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->relatedGeneration) return;
             brls::Application::notify(ex);
         });
 }

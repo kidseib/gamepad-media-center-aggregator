@@ -185,12 +185,14 @@ public:
             mgr->toggleEnabled(index);
             return true;
         });
-        // The retry affordance appears on a failed row; a healthy row offers a check.
-        const char* checkLabel = s.state == SourceStatus::State::Error ? "Retry" : "Check";
-        this->registerAction(checkLabel, brls::BUTTON_X, [mgr, index](brls::View*) {
-            mgr->refreshOne(index);
-            return true;
-        });
+        // Retry is an error affordance, not an always-present Check action:
+        // a healthy row has no X at all (LB refreshes every source).
+        if (s.state == SourceStatus::State::Error) {
+            this->registerAction("Retry", brls::BUTTON_X, [mgr, index](brls::View*) {
+                mgr->refreshOne(index);
+                return true;
+            });
+        }
         this->registerAction("Refresh all", brls::BUTTON_LB, [mgr](brls::View*) {
             mgr->refreshAll();
             return true;
@@ -269,27 +271,44 @@ SourcesManager::SourcesManager() {
     if (this->desc) this->desc->setTextColor(brls::Application::getTheme().getColor("font/grey"));
 
     // The whole screen refreshes as each probe answers, without polling.
-    // The board delivers on the UI thread already; no extra hop, so a closed
-    // screen cannot be reached by a queued callback.
+    // The board delivers on the UI thread already; rebuilding is deferred to
+    // the next frame so a probe never destroys the row the user is on while
+    // that row (or its action) is still on the stack.
     this->sub = SourceStatusBoard::instance().changed.subscribe([this]() {
         if (!this->live) return;
         const int keepGrab = this->grabbedIndex;
         this->statuses = SourceStatusBoard::instance().snapshot();
         this->grabbedIndex = keepGrab;
-        this->rebuild();  // focused row is the one the user is on (noteFocus)
+        this->scheduleRebuild();
     });
 
     this->reload();
     this->live = true;
+    brls::Logger::info("sources: screen opened with {} row(s)", this->statuses.size());
     SourceStatusBoard::instance().refreshAll();
 }
 
 SourcesManager::~SourcesManager() {
     this->live = false;
+    *this->alive = false;
     SourceStatusBoard::instance().changed.unsubscribe(this->sub);
 }
 
 void SourcesManager::noteFocus(int index) { this->pendingFocus = index; }
+
+void SourcesManager::scheduleRebuild() {
+    // Coalesce several probes into one rebuild on the next frame. The token
+    // makes a callback that outlives the screen harmless (a destructor cannot
+    // be run from inside a row action while this is queued).
+    if (this->rebuildQueued) return;
+    this->rebuildQueued = true;
+    auto alive = this->alive;
+    brls::sync([this, alive]() {
+        if (!*alive) return;
+        this->rebuildQueued = false;
+        this->rebuild();
+    });
+}
 
 void SourcesManager::reload() {
     this->statuses = SourceStatusBoard::instance().snapshot();
@@ -326,7 +345,7 @@ void SourcesManager::rebuild() {
         if (s.enabled) ++active;
     if (this->desc)
         this->desc->setText(std::to_string(active) + " of " + std::to_string(this->statuses.size()) +
-                            " sources active. A is move, Y is on/off, X checks a source (Retry when it failed), LB checks all.");
+                            " sources active. A moves, Y switches on/off, X retries a source in error, LB refreshes all.");
 
     for (int i = 0; i < (int)this->statuses.size(); i++)
         this->rowsBox->addView(new SourceRow(this, i, this->statuses[i]));
@@ -351,7 +370,7 @@ void SourcesManager::commitOrder() {
 void SourcesManager::toggleGrab(int index) {
     this->grabbedIndex = (this->grabbedIndex == index) ? -1 : index;
     this->pendingFocus = index;
-    this->rebuild();
+    this->scheduleRebuild();
 }
 
 void SourcesManager::moveGrabbed(int delta) {
@@ -362,7 +381,7 @@ void SourcesManager::moveGrabbed(int delta) {
     this->grabbedIndex = j;
     this->pendingFocus = j;
     this->commitOrder();
-    this->rebuild();
+    this->scheduleRebuild();
 }
 
 void SourcesManager::toggleEnabled(int index) {
@@ -389,7 +408,9 @@ void SourcesManager::toggleEnabled(int index) {
     // Live state for the new configuration (disabled sources are not probed).
     SourceStatusBoard::instance().refreshAll();
     this->statuses = SourceStatusBoard::instance().snapshot();
-    this->rebuild();
+    // Deferred: this runs from the focused row's own Y action, and rebuilding
+    // rows inline would destroy that row while its callback is still running.
+    this->scheduleRebuild();
     brls::Logger::info("sources: '{}' {}", s.id, disable ? "disabled" : "enabled");
 }
 
@@ -405,7 +426,7 @@ void SourcesManager::refreshOne(int index) {
     this->pendingFocus = index;
     SourceStatusBoard::instance().refresh(s.id);
     this->statuses = SourceStatusBoard::instance().snapshot();
-    this->rebuild();
+    this->scheduleRebuild();
 }
 
 void SourcesManager::refreshAll() {
@@ -413,7 +434,7 @@ void SourcesManager::refreshAll() {
     SourceStatusBoard::instance().refreshAll();
     this->statuses = SourceStatusBoard::instance().snapshot();
     this->pendingFocus = keepFocus;
-    this->rebuild();
+    this->scheduleRebuild();
 }
 
 brls::View* SourcesManager::getDefaultFocus() {

@@ -1,0 +1,36 @@
+# PS4flix desktop capture route — Settings ▸ Sources (SRC-01).
+# Two configured Jellyfin sources (mock :8096 and :8097), so the screen has real
+# rows and the unified path is active. The route only navigates; the Sources
+# screen itself is what is captured.
+#
+# Sidebar with two sources: Home, Movies, TV Shows, Search, Downloads, Settings.
+# Focus starts in Home's content, so Left returns to the sidebar; five Down
+# presses select Settings. Settings' first cell is Sources.
+launch
+sleep 3
+shot? 00-boot
+key a
+sleep 9
+shot? 01-home
+key left
+sleep 1
+key left
+sleep 2
+key down
+sleep 2
+key down
+sleep 2
+key down
+sleep 2
+key down
+sleep 2
+key down
+sleep 3
+shot? 02-settings
+key right
+sleep 1
+key a
+sleep 5
+shot? 03-sources
+dump
+# no `quit`: CI attaches gdb to the live process for a backtrace, then stops it

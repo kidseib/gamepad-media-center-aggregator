@@ -14,9 +14,9 @@
                routing preference: merged-row owner, autoplay, download fallback)
       Y        enable / disable the focused source (persisted; the backend is
                rebuilt so playback and routing stop using it at once, and the
-               next tab visit shows the new library)
-      X        check the focused source (its retry when in error; it never
-               switches a disabled source on — that is Y)
+               open library reloads from the AppConfig signal)
+      X        retry the focused source when it is in error (no X on a healthy
+               row; it never switches a disabled source on — that is Y)
       LB       refresh every source
       B        back (host)
 
@@ -27,6 +27,8 @@
 #pragma once
 
 #include <borealis.hpp>
+#include <atomic>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -54,12 +56,15 @@ public:
 private:
     void reload();    // snapshot from the board + rebuild rows
     void rebuild();   // rows only (keeps the working order)
+    void scheduleRebuild();  // rebuild next frame, never inside a row action
     void commitOrder();
 
     std::vector<SourceStatus> statuses;
     int grabbedIndex = -1;
     int pendingFocus = -1;  // -1 until the first rebuild picks the active source
     bool live = false;
+    bool rebuildQueued = false;
+    std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);
     brls::Event<>::Subscription sub {};
 
     brls::Box* rowsBox = nullptr;

@@ -75,6 +75,14 @@ jobs:
             hang: ""
             dead: "http://127.0.0.1:8097"
             second: ""
+          # Settings ▸ Sources itself: two reachable sources, capture the screen
+          # SRC-01 added (the other scenarios never leave the browsing tabs).
+          - name: sources
+            scenario: ps4flix-sources.txt
+            delay: "0"
+            hang: ""
+            dead: ""
+            second: "http://127.0.0.1:8097"
 
     steps:
       - uses: actions/checkout@v6
@@ -257,6 +265,19 @@ jobs:
                 echo "the dead source was not reported as failed"; exit 1; }
               grep -F "hub row" "$log" >/dev/null || {
                 echo "Home never rendered the rows it had"; exit 1; }
+              ;;
+            sources)
+              # The screen must actually have opened (a shot of Settings would
+              # otherwise pass the non-blank check), with both sources present,
+              # and the startup baseline frozen for the same two sources.
+              grep -F "sources: screen opened with 2 row(s)" "$log" >/dev/null || {
+                echo "Sources screen did not open: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
+              grep -F "froze source id baseline with 2 source(s)" "$log" >/dev/null || {
+                echo "source id baseline was not frozen at startup"; exit 1; }
+              pid=$(cat /tmp/app.pid 2>/dev/null)
+              [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || {
+                echo "the app died on the Sources screen"; exit 1; }
               ;;
           esac
 

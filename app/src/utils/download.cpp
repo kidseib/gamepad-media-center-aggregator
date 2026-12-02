@@ -8,6 +8,7 @@
 #include "utils/thread.hpp"
 #include "api/plex.hpp"
 #include "api/backend.hpp"
+#include "api/aggregate/identity.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -413,11 +414,28 @@ void DownloadManager::processQueue() {
     if (this->downloading) return;
 
     for (auto& item : this->items) {
-        if (item.status == DownloadStatus::Queued) {
-            this->downloading = true;
-            this->doDownload(item);
-            return;
+        if (item.status != DownloadStatus::Queued) continue;
+        // A row whose source is switched off (or whose download URL is gone)
+        // must fail now, not enter the resume/backoff loop retrying a source
+        // that can never answer. No request and no credentials are produced.
+        auto& backend = AppConfig::instance().backend();
+        const int source = backend.sourceOf(item.itemId);
+        const std::string url = this->buildDownloadUrl(item);
+        if (source == aggregate::kMissingSource || url.empty()) {
+            const std::string id = item.itemId;
+            const std::string error = source == aggregate::kMissingSource
+                                          ? aggregate::kSourceOffMessage
+                                          : "This source did not provide a download URL.";
+            item.status = DownloadStatus::Failed;
+            item.errorMessage = error;
+            this->saveIndex();
+            brls::Logger::warning("Download {}: {} (not retrying)", id, error);
+            brls::sync([this, id]() { this->statusEvent.fire(id, DownloadStatus::Failed); });
+            continue;
         }
+        this->downloading = true;
+        this->doDownload(item);
+        return;
     }
 }
 

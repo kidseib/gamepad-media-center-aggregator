@@ -55,6 +55,10 @@ private:
 
     void doRequest() override;
     void doMovie();
+    /// A clean, focusable unavailable page for an item whose source is off or
+    /// whose detail request failed: no Play, Download or watchlist action can
+    /// reach a stale id. Replaced by applyMovie() if the source comes back.
+    void showUnavailable(const std::string& reason);
     /// renders the fiche from an Item — shared by the server and local-catalog
     /// (offline / downloaded) paths
     void applyMovie(const media::Item& item);
@@ -90,6 +94,10 @@ private:
 
     DownloadManager::ProgressEvent::Subscription progressSub;
     DownloadManager::StatusEvent::Subscription statusSub;
+    brls::Event<>::Subscription sourcesSub {};
+    uint64_t detailGeneration = 0;
+    uint64_t relatedGeneration = 0;
+    bool unavailable = false;
 
     int64_t viewOffsetMs = 0;
     std::string itemId;

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <view/auto_tab_frame.hpp>
 
 class RecyclingGrid;
@@ -45,4 +46,7 @@ private:
     std::unique_ptr<SearchHistory> history;
     /// Re-runs the current query (or suggestions) when Sources changes.
     brls::Event<>::Subscription sourcesSub {};
+    /// Drops answers to a query started before the latest Sources change.
+    uint64_t searchGeneration = 0;
+    uint64_t suggestGeneration = 0;
 };

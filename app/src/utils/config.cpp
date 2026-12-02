@@ -306,6 +306,13 @@ bool AppConfig::init() {
         brls::sync([]() { brls::Application::notify(brls::getStr("main/setting/others/config_reset")); });
     }
 
+    // Freeze the source order that old "agg:<index>:…" ids mean, once, at
+    // startup. It must not depend on the unified library being built first:
+    // a household can reorder Sources in Classic mode before ever enabling
+    // it, and that reorder must still leave old ids pointing at the source
+    // that wrote them.
+    this->sourceIdBaseline();
+
 #if defined(_WIN32) && !defined(_WINRT_)
     misc::initCrashDump();
 #endif

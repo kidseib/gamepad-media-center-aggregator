@@ -19,7 +19,9 @@
         and "All shows" sections, so nothing that worked before is lost;
       * routes every follow-up call (detail, seasons, episodes, playback,
         progress) back to the source that owns the item, through the opaque
-        "agg:<child>:<native id>" item id.
+        "agg:s<source id>:<native id>" item id. The source is named by its
+        stable AppServer id, so a Sources reorder never retargets a saved id;
+        old "agg:<index>:…" ids decode through the frozen startup baseline.
 
     Item ids of rows the aggregator did NOT produce (offline cache, an old
     screenshots' saved link) carry no prefix and route to the preferred source,

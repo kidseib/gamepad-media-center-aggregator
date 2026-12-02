@@ -343,6 +343,9 @@ void SearchTab::launchSearch() {
 }
 
 void SearchTab::doSuggest() {
+    // a suggestion request from before a Sources change must not overwrite the
+    // reloaded grid (its backend may already be gone)
+    const uint64_t generation = ++this->suggestGeneration;
     // offline: the server suggestions (recentlyAdded) are unavailable — seed
     // the grid with the whole downloaded catalog instead (SPEC §4.4)
     if (NetworkState::isOffline()) {
@@ -360,18 +363,22 @@ void SearchTab::doSuggest() {
 
     ASYNC_RETAIN
     AppConfig::instance().backend().getRecentlyAdded(0, 24,
-        [ASYNC_TOKEN](const media::Container<media::Item>& r) {
+        [ASYNC_TOKEN, generation](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (generation != this->suggestGeneration) return;
             // poster grid: the suggestions are complete items
             this->searchSuggest->setDataSource(new VideoDataSource(r.Items));
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->suggestGeneration) return;
             this->searchSuggest->setError(ex);
         });
 }
 
 void SearchTab::doSearch(const std::string& searchTerm) {
+    // a query from before a Sources change must not replace the reloaded grid
+    const uint64_t generation = ++this->searchGeneration;
     // offline: search the local catalog (title contains, case-insensitive)
     // instead of the server (SPEC §4.4)
     if (NetworkState::isOffline()) {
@@ -390,8 +397,9 @@ void SearchTab::doSearch(const std::string& searchTerm) {
     ASYNC_RETAIN
     // a single page: search does not paginate reliably
     AppConfig::instance().backend().search(searchTerm, media::MediaKind::Any, 40,
-        [ASYNC_TOKEN](const media::Container<media::Item>& r) {
+        [ASYNC_TOKEN, generation](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (generation != this->searchGeneration) return;
             if (r.Items.empty()) {
                 this->searchSuggest->setEmpty(
                     "main/search/no_results"_i18n, "main/search/no_results_sub"_i18n, "icon/ico-search.svg");
@@ -399,8 +407,9 @@ void SearchTab::doSearch(const std::string& searchTerm) {
                 this->searchSuggest->setDataSource(new VideoDataSource(r.Items));
             }
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->searchGeneration) return;
             brls::Application::notify(ex);
         });
 }

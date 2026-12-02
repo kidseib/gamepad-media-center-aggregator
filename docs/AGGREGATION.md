@@ -95,11 +95,23 @@ library already has. Manual selection is untouched.
 
 ## Routing
 
-Merged rows carry `agg:<child>:<native id>` ids. Every follow-up verb (`getItemDetail`,
-`getChildren`, `getAllEpisodes`, `getNextUp`, `resolvePlayback`, `markWatched`, `reportProgress`,
-`getSubtitles`, watchlist) decodes the id and routes to that child with the native id, inside that
-child's binding. Rows without the prefix (offline cache, a saved link) route to the preferred source,
-which is exactly the single-source behaviour of Alpha 1.
+Merged rows carry `agg:s<source id>:<native id>` ids, where the source id is the stable
+`AppServer` id (escaped if it contains the delimiter). Reordering Sources therefore never changes
+what a saved offline-cache entry, watchlist row, download or link means. Old `agg:<index>:<native
+id>` rows still decode, through `cinema_source_id_baseline` frozen once at startup, never through
+today's order — and an id whose source is switched off or removed resolves to nothing rather than to
+the source now occupying that index.
+
+Every follow-up verb (`getItemDetail`, `getChildren`, `getAllEpisodes`, `getNextUp`,
+`resolvePlayback`, `markWatched`, `reportProgress`, `getSubtitles`, watchlist) decodes the id and
+routes to that source with the native id, inside its binding. Rows without the prefix (offline
+cache, a saved link) route to the preferred source, exactly as a single-source install would.
+
+A switched-off source's rows leave an open Home/Movies/Search immediately: `AppConfig` fires one
+`sourcesChanged` signal on enable/disable, reorder and server removal, and the library-owning tabs
+reload. A detail page of an item from that source becomes a clean "source unavailable" page (no
+Play/Download), and queued downloads of it fail at once instead of retrying. `downloadUrlFor` and
+`authHeadersFor` produce nothing for a missing source.
 
 `resolvePlayback` prefers the route recorded for the chosen file's part URL, so playing a Stremio
 file of a merged title talks to Stremio; progress is then reported to both that source and the row's

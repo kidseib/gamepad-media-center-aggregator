@@ -24,6 +24,20 @@
 
 namespace aggregate {
 
+/// An "agg:" id that names a source which is no longer configured/enabled.
+/// Distinct from -1 ("no source given"): it must never fall back to whichever
+/// source now occupies the old position.
+inline constexpr int kMissingSource = -2;
+
+/// Encoded source name for a row the backend could not attribute to a real
+/// source (an invalid child index). It resolves to nothing, so such a row gets
+/// the clean "source unavailable" state instead of borrowing another source.
+inline constexpr const char* kOrphanSourceId = "\x01orphan";
+
+/// The one plain-language answer for an item whose source was switched off or
+/// removed. Shared by routing, detail pages and downloads so they agree.
+inline constexpr const char* kSourceOffMessage = "This source is switched off or no longer configured.";
+
 /// Source ids are AppServer ids (Plex client identifiers, Jellyfin server ids,
 /// Stremio account ids). They normally contain no colon, but escaping keeps the
 /// format unambiguous even when they do.
