@@ -391,7 +391,7 @@ std::string MediaCollection::validSourceFilter(const std::string& id) const {
     const auto options = agg->sourcesWithKind(this->itemType);
     if (options.size() >= 2)
         for (const auto& s : options) kinds.push_back(s.first);
-    return aggregate::resolveSourceScope(id, agg->catalogsResolved(), active, kinds);
+    return aggregate::resolveSourceScope(id, agg->catalogResolved(id), active, kinds);
 }
 
 std::string MediaCollection::savedSourceId() const {
@@ -409,16 +409,19 @@ std::string MediaCollection::savedSourceId() const {
 }
 
 std::string MediaCollection::coverageNote(const media::GridQuery& q) const {
-    // Only an unfiltered combined grid makes an "all sources" promise. A source
-    // the user deliberately picked is not a partial load.
-    if (!this->combinedSection() || !q.sourceId.empty()) return {};
+    if (!this->combinedSection()) return {};
     auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
     if (!agg || agg->sources().size() < 2) return {};
 
     const auto& cfg = AppConfig::instance();
+    const auto report = agg->gridReport(this->itemId, q, this->pageSize);
+    // A deliberately scoped grid is not an "all sources" promise, but an empty
+    // page because the selected source died is not an empty library either.
+    if (!q.sourceId.empty()) return aggregate::gridFilteredNote(report);
+
     aggregate::SourceCoverage cov;
     cov.configured = cfg.getServers().size();
-    cov.grid = agg->gridReport(this->itemId, q, this->pageSize);
+    cov.grid = report;
     const auto disabled = cfg.disabledSources();
     for (const auto& server : cfg.getServers()) {
         bool active = false;

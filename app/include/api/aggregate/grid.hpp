@@ -20,18 +20,19 @@ namespace aggregate {
 /// retry unfiltered instead of leaving a permanent error page.
 inline constexpr const char* kNoLibraryOfKind = "This source has no library of this kind";
 
-/// Which saved source scope to use. `catalogsKnown` is false while a rebuilt
-/// backend has not yet resolved any source's libraries; in that state a saved
-/// id is kept if its source is still active, not cleared just because the
-/// catalog is temporarily empty. Once catalogs are known, only a source that
-/// actually carries this kind survives; everything else falls back to all.
-inline std::string resolveSourceScope(const std::string& saved, bool catalogsKnown,
+/// Which saved source scope to use. `savedCatalogResolved` is false while THIS
+/// source's own catalog has not resolved yet; another source resolving first is
+/// not enough. In that state the saved id is kept if its source is still active,
+/// so page 0 and page 1 cannot disagree about the scope. Once this source's
+/// catalog is known, only a source that actually carries this kind survives;
+/// everything else falls back to all.
+inline std::string resolveSourceScope(const std::string& saved, bool savedCatalogResolved,
     const std::vector<std::string>& activeIds, const std::vector<std::string>& kindIds) {
     if (saved.empty()) return {};
     const auto has = [&saved](const std::vector<std::string>& ids) {
         return std::find(ids.begin(), ids.end(), saved) != ids.end();
     };
-    if (!catalogsKnown) return has(activeIds) ? saved : std::string();
+    if (!savedCatalogResolved) return has(activeIds) ? saved : std::string();
     return has(kindIds) ? saved : std::string();
 }
 
@@ -161,6 +162,15 @@ inline std::string nameList(const std::vector<std::string>& names) {
 }
 
 }  // namespace detail
+
+/// The diagnostics line for a deliberately scoped grid whose selected source
+/// did not answer. Empty when it answered (even with zero rows: an empty library
+/// is a valid result) or when there is no scope to report.
+inline std::string gridFilteredNote(const GridReport& r) {
+    if (r.asked == 0 || r.answered > 0) return {};
+    if (r.failed.empty()) return "The selected source did not answer";
+    return detail::nameList(r.failed) + " did not answer";
+}
 
 /// The diagnostics line for a combined library that is not whole. Empty when
 /// there is nothing honest to say: a single-source install, or every configured

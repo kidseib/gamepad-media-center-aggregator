@@ -897,9 +897,14 @@ GridReport AggregatedBackend::gridReport(const std::string& sectionId, const med
     return gridChildrenReport(statuses, namesOf(sourceList));
 }
 
-bool AggregatedBackend::catalogsResolved() const {
+bool AggregatedBackend::catalogResolved(const std::string& id) const {
+    std::vector<std::string> ids;
+    ids.reserve(sourceList.size());
+    for (const auto& s : sourceList) ids.push_back(s.id);
+    const int idx = sourceIndexById(ids, id);
+    if (idx < 0) return true;  // no longer active: the caller must clear the scope
     std::lock_guard<std::mutex> lock(cacheMutex);
-    return !sectionsByChild.empty();
+    return sectionsByChild.count(idx) > 0 || sectionErrors.count(idx) > 0;
 }
 
 std::vector<std::pair<std::string, std::string>> AggregatedBackend::sourcesWithKind(const std::string& kind) const {

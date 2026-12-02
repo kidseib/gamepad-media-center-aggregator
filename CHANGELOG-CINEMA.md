@@ -9,6 +9,36 @@ GitHub release body (see `docs/RELEASING-CINEMA.md`).
 The `2.0.0-alpha.1` and `2.0.0-alpha.2` sections record CI-built package artifacts.
 The first tagged release is [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
 
+## [2.2.4-beta.3] - 2026-12-02 (testing prerelease)
+
+Third testing build of 2.2.4; closes two source-scope defects found in the final review of beta.2.
+It is a CI-built prerelease for hardware testing, not a stable release, and it has not run on a
+physical PS4.
+
+### The saved scope is judged per source
+
+Beta.2 kept a saved scope while "the catalog" was unresolved, but one source answering first made
+that flag true and cleared a scope whose own source was still loading: page 0 could be unfiltered
+while page 1 became filtered. Catalog resolution is now checked for the saved source itself
+(`AggregatedBackend::catalogResolved(id)`), so another source's answer cannot clear it; once its
+catalog is known, a source without the requested kind still falls back to all sources.
+
+### A filtered grid says when its source died
+
+A deliberately scoped grid had no partial-load notice, so a selected source that failed produced an
+empty `All movies` page that looked like an empty library. A scoped page now reports
+`Jellyfin · NAS did not answer` (or `The selected source did not answer`), while a source that
+answered with zero rows stays a valid empty library. The grid also retries unfiltered if the backend
+rejects the saved scope because the source has no library of that kind.
+
+### Verification for this build
+
+- L0: **54/54 files pass** on Linux; `tests/test_grid_source_filter.cpp` has **77 checks**, including
+  per-source scope resolution and the filtered-failure note.
+- `cinema-ps4` runs L0 before building the package; `ui-capture` still runs all five desktop scenarios.
+- **No physical console ran this build.** The package is CI-built from this tag with
+  `SHA256SUMS.txt` next to it.
+
 ## [2.2.4-beta.2] - 2026-12-02 (testing prerelease)
 
 Second testing build of 2.2.4. It fixes what the beta.1 desktop sources capture exposed in the
@@ -44,7 +74,7 @@ error page. The one-shot catalog resolver also clears its guard after a failed r
 ### Verification for this build
 
 - L0: **54/54 files pass** on Linux (`./tests/run.sh`); `tests/test_grid_source_filter.cpp` has
-  **72 checks**, including per-source folding, catalog-failure reporting, per-kind picker options
+  **77 checks**, including per-source folding, catalog-failure reporting, per-kind picker options
   and scope preservation across a rebuild.
 - The `cinema-ps4` workflow now runs the L0 suite before `build-ps4`, and the release job depends on
   that build, so a package cannot be published from a commit whose logic tests fail.
@@ -113,7 +143,7 @@ source's own order and total rather than a hidden subset of the merge; the filte
 grid cache key, and a saved source that no longer exists falls back to all sources. An unfiltered
 grid now reports a one-source page on the diagnostics line, naming whether the other sources failed,
 were switched off or missed the fan-out deadline (`api/aggregate/grid.hpp`,
-`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 72 checks). A source
+`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 77 checks). A source
 whose catalog (`/Views`) request fails is named too, and coverage counts distinct sources: one
 server with two movie libraries is one source, never a phantom "2 of 3".
 Movie details list the servers carrying the title and the provider the selected version will use.

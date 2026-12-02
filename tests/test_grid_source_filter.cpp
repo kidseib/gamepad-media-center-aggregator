@@ -137,8 +137,12 @@ int main() {
         // keep the saved id while its source is still active, so page 0 and page
         // 1 use the same scope instead of switching to all sources.
         CHECK(resolveSourceScope("srv-a", false, active, {}) == "srv-a");
+        // Another source answering first must not clear this one: the flag is
+        // per saved source, not a global "some catalog arrived".
+        CHECK(resolveSourceScope("srv-b", false, active, {"srv-a"}) == "srv-b");
         CHECK(resolveSourceScope("gone", false, active, {}).empty());
-        // Once catalogs are known, a source without this kind falls back to all.
+        // Once this source's catalog is known, a source without the kind falls
+        // back to all sources.
         CHECK(resolveSourceScope("srv-b", true, active, {"srv-a"}).empty());
         CHECK(resolveSourceScope("srv-a", true, active, {"srv-a", "srv-b"}) == "srv-a");
         CHECK(resolveSourceScope("", true, active, active).empty());
@@ -257,6 +261,27 @@ int main() {
         SourceCoverage noneConfigured;
         noneConfigured.grid.failed = {"A"};
         CHECK(gridCoverageNote(noneConfigured).empty());
+    }
+
+    // ---- a scoped grid whose selected source died --------------------------
+    {
+        GridReport noScope;
+        CHECK(gridFilteredNote(noScope).empty());
+        // The source answered with zero rows: that is a valid empty library, not
+        // a failure, and must not produce a warning.
+        GridReport emptyLibrary;
+        emptyLibrary.asked = 1;
+        emptyLibrary.answered = 1;
+        emptyLibrary.showing = "Jellyfin · NAS";
+        CHECK(gridFilteredNote(emptyLibrary).empty());
+        GridReport dead;
+        dead.asked = 1;
+        dead.answered = 0;
+        dead.failed = {"Jellyfin · NAS"};
+        CHECK(gridFilteredNote(dead) == "Jellyfin · NAS did not answer");
+        GridReport silent;
+        silent.asked = 1;
+        CHECK(has(gridFilteredNote(silent), "selected source"));
     }
 
     std::printf("test_grid_source_filter: %d checks passed\n", checks);

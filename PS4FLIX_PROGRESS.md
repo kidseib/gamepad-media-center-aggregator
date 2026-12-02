@@ -96,7 +96,7 @@ capture and review exposed.
   `baf00328…`) visibly shows
   `Movies · Only Second Server is contributing: Dead Server did not answer; Mock Jellyfin is switched off`.
 - L0 whole suite: **54/54 files pass** (`./tests/run.sh`, exit 0), including the
-  new `tests/test_grid_source_filter.cpp` (**72 checks**) for stable source-id
+  new `tests/test_grid_source_filter.cpp` (**77 checks**) for stable source-id
   selection, the filter inside the cache key, per-kind task selection and the
   notice wording. The same file pins per-source (not per-library) coverage (a
   server with two movie libraries is one contributing source) and a saved scope

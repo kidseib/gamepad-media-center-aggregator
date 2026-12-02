@@ -95,7 +95,7 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       mean a reorder cannot retarget a saved download/watchlist/offline row. The unified All
       movies / All shows grid also has a per-library **Source** selector (Y), applied in the backend
       before paging and kept in the grid cache key; a removed source falls back to all sources
-      (`api/aggregate/grid.hpp`, `tests/test_grid_source_filter.cpp`, 72 checks).
+      (`api/aggregate/grid.hpp`, `tests/test_grid_source_filter.cpp`, 77 checks).
 - [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.
@@ -112,7 +112,7 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       sticky diagnostics line (`Only Jellyfin · NAS is contributing: Dead Server did not answer`,
       `… Living Room is switched off`); several missing sources collapse to a count, a deliberate
       switch-off is worded apart from a failure, and a complete load or single-source install says
-      nothing. `aggregate/gridCoverageNote`, 72 checks. Visually captured in the sources scenario; that
+      nothing. `aggregate/gridCoverageNote`, 77 checks. Visually captured in the sources scenario; that
       capture also exposed a dead catalog (`/Views`) source being omitted, fixed in 2.2.4-beta.2 by
       including catalog failures and counting distinct sources rather than library sections.
 
