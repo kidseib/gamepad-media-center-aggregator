@@ -75,8 +75,9 @@ int main() {
     c[1].usable = false;
     CHECK(idsOf(c, chooseSources(c, types, userOrder)) == (std::vector<std::string>{"nas-jf", "stremio"}));
 
-    // Everything disabled: nothing is browsed (the library is empty rather than
-    // silently showing a source the user switched off).
+    // Everything disabled: buildUnifiedSources contributes nothing. (The app
+    // refuses to switch off the last usable source, and a hand-edited all-off
+    // config falls back to the legacy backend rather than an empty aggregate.)
     std::vector<SourceChoice> off = {
         {"a", "jellyfin", false, true},
         {"b", "plex", false, true},

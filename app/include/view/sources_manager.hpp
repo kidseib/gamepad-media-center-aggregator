@@ -13,7 +13,8 @@
       D-pad ▲▼ move the grabbed row (the order is persisted and becomes the
                routing preference: merged-row owner, autoplay, download fallback)
       Y        enable / disable the focused source (persisted; the backend is
-               rebuilt so browsing and playback stop using it at once)
+               rebuilt so playback and routing stop using it at once, and the
+               next tab visit shows the new library)
       X        check the focused source (its retry when in error; it never
                switches a disabled source on — that is Y)
       LB       refresh every source
@@ -46,8 +47,9 @@ public:
     void toggleEnabled(int index);
     void refreshOne(int index);
     void refreshAll();
-
-    const std::vector<SourceStatus>& items() const { return this->statuses; }
+    /// D-pad focus reaches a row: remember it so a probe answering mid-screen
+    /// does not pull the user back to the top.
+    void noteFocus(int index);
 
 private:
     void reload();    // snapshot from the board + rebuild rows
@@ -56,9 +58,8 @@ private:
 
     std::vector<SourceStatus> statuses;
     int grabbedIndex = -1;
-    int pendingFocus = 0;
+    int pendingFocus = -1;  // -1 until the first rebuild picks the active source
     bool live = false;
-    bool subscribed = false;
     brls::Event<>::Subscription sub {};
 
     brls::Box* rowsBox = nullptr;

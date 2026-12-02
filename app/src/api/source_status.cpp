@@ -159,8 +159,10 @@ void SourceStatusBoard::refreshAll() {
         else if (!usable) {
             e.status.state = SourceStatus::State::Error;
             e.status.error = "Not signed in — reconnect this server.";
-        } else
+        } else if (old == previous.end() || !old->second.enabled) {
+            // never probed (or was off): there is no last answer to keep
             e.status.state = SourceStatus::State::Unknown;
+        }
 
         aggregate::SourceChoice c;
         c.id = s.id;
@@ -200,7 +202,9 @@ void SourceStatusBoard::refreshAll() {
         {
             std::lock_guard<std::mutex> lock(mutex);
             for (auto& e : entries)
-                if (e.status.id == id && e.gen == gen) e.status.state = SourceStatus::State::Probing;
+                if (e.status.id == id && e.gen == gen &&
+                    e.status.state == SourceStatus::State::Unknown)
+                    e.status.state = SourceStatus::State::Probing;
         }
         probe(id, gen);
     }

@@ -185,7 +185,9 @@ public:
             mgr->toggleEnabled(index);
             return true;
         });
-        this->registerAction("Check", brls::BUTTON_X, [mgr, index](brls::View*) {
+        // The retry affordance appears on a failed row; a healthy row offers a check.
+        const char* checkLabel = s.state == SourceStatus::State::Error ? "Retry" : "Check";
+        this->registerAction(checkLabel, brls::BUTTON_X, [mgr, index](brls::View*) {
             mgr->refreshOne(index);
             return true;
         });
@@ -221,6 +223,7 @@ public:
 
     void onFocusGained() override {
         brls::Box::onFocusGained();
+        this->mgr->noteFocus(this->index);
         this->applyVisual(true);
     }
     void onFocusLost() override {
@@ -270,14 +273,11 @@ SourcesManager::SourcesManager() {
     // screen cannot be reached by a queued callback.
     this->sub = SourceStatusBoard::instance().changed.subscribe([this]() {
         if (!this->live) return;
-        const int keepFocus = this->pendingFocus;
         const int keepGrab = this->grabbedIndex;
         this->statuses = SourceStatusBoard::instance().snapshot();
         this->grabbedIndex = keepGrab;
-        this->pendingFocus = keepFocus;
-        this->rebuild();
+        this->rebuild();  // focused row is the one the user is on (noteFocus)
     });
-    this->subscribed = true;
 
     this->reload();
     this->live = true;
@@ -286,11 +286,22 @@ SourcesManager::SourcesManager() {
 
 SourcesManager::~SourcesManager() {
     this->live = false;
-    if (this->subscribed) SourceStatusBoard::instance().changed.unsubscribe(this->sub);
+    SourceStatusBoard::instance().changed.unsubscribe(this->sub);
 }
+
+void SourcesManager::noteFocus(int index) { this->pendingFocus = index; }
 
 void SourcesManager::reload() {
     this->statuses = SourceStatusBoard::instance().snapshot();
+    if (this->pendingFocus < 0) {
+        // open on the source that actually serves the library
+        this->pendingFocus = 0;
+        for (int i = 0; i < (int)this->statuses.size(); i++)
+            if (this->statuses[i].enabled && this->statuses[i].usable) {
+                this->pendingFocus = i;
+                break;
+            }
+    }
     this->rebuild();
 }
 
