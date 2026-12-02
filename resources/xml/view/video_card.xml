@@ -111,7 +111,7 @@
             backgroundColor="@theme/color/scrim">
             <brls:Label
                 id="video/card/badge/source/label"
-                singleLine="true"
+                singleLine="false"
                 maxWidth="200"
                 fontSize="10"
                 textColor="@theme/color/white" />

@@ -115,7 +115,17 @@ inline std::vector<std::string> labels(const std::vector<media::SourceRef>& uniq
 inline std::string sourceBadgeLabel(const std::vector<media::SourceRef>& refs) {
     const auto unique = detail::uniqueSources(refs);
     if (unique.size() < 2) return {};
-    return detail::join(detail::labels(unique), " + ");
+    // Duplicate display names need their host/id suffix visible. On a small
+    // poster chip a single line would truncate the suffix of every source after
+    // the first, so those labels stack; distinct names still read as one line.
+    bool duplicateName = false;
+    for (size_t i = 0; i < unique.size() && !duplicateName; ++i)
+        for (size_t j = i + 1; j < unique.size(); ++j)
+            if (!unique[i].name.empty() && unique[i].name == unique[j].name) {
+                duplicateName = true;
+                break;
+            }
+    return detail::join(detail::labels(unique), duplicateName ? "\n" : " + ");
 }
 
 /// How certain the selected playback route is.

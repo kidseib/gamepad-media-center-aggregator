@@ -1038,8 +1038,13 @@ void MediaMovie::updateSourceAttribution() {
     if (refs.empty()) {
         for (const auto& m : this->movieItem.media) {
             if (m.providerLabel.empty()) continue;
-            const bool seen = std::any_of(refs.begin(), refs.end(),
-                [&m](const media::SourceRef& r) { return r.name == m.providerLabel; });
+            // Prefer the stable provider id when a cached/legacy row has one:
+            // two servers may share a display name, and a name-only dedupe would
+            // hide one of them from the attribution line.
+            const bool seen = std::any_of(refs.begin(), refs.end(), [&m](const media::SourceRef& r) {
+                if (!m.providerId.empty() && !r.id.empty()) return r.id == m.providerId;
+                return r.name == m.providerLabel;
+            });
             if (!seen) refs.push_back({m.providerId, m.providerLabel, "", ""});
         }
     }

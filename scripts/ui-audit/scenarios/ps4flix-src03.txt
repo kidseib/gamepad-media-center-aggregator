@@ -27,6 +27,10 @@ shot? 02-all-movies
 # and the selected playback source without calling the route confirmed.
 key right
 sleep 1
+# On a library tab, the first A focuses/enters the grid; the second opens the
+# focused card. (The previous capture proved the first A stopped at the grid.)
+key a
+sleep 1
 key a
 sleep 4
 shot? 03-detail

@@ -313,8 +313,9 @@ jobs:
               grep -F "detail sources: Catalog lists Mock Jellyfin, Second Server" "$log" >/dev/null || {
                 echo "detail attribution did not name the merged catalog sources: $(grep -F 'detail sources:' "$log" || echo none)"
                 exit 1; }
-              grep -F "Selected playback source:" "$log" >/dev/null || {
-                echo "detail attribution hid the selected playback source"; exit 1; }
+              grep -E "Selected playback source: (Mock Jellyfin|Second Server)" "$log" >/dev/null || {
+                echo "detail attribution hid or misnamed the selected playback source: $(grep -F 'Selected playback source:' "$log" || echo none)"
+                exit 1; }
               if grep -F "Playback confirmed" "$log" >/dev/null; then
                 echo "catalog metadata was misreported as confirmed playback"; exit 1
               fi

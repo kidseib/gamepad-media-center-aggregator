@@ -56,7 +56,10 @@ int main() {
         CHECK(has(badge, "192.168.1.10:8096"));
         CHECK(has(badge, "192.168.1.11:8096"));
         CHECK(has(badge, "Jellyfin (jellyfin"));
-        CHECK(badge.find(" + ") != std::string::npos);
+        // One source per line, so a narrow poster chip cannot hide the second
+        // host behind an ellipsis.
+        CHECK(has(badge, "\n"));
+        CHECK(badge.find(" + ") == std::string::npos);
 
         // Same name, different provider type: the type alone is enough.
         const media::SourceRef emby{"emby", "Living Room", "emby", ""};
