@@ -288,7 +288,7 @@ SourcesManager::SourcesManager() {
     this->keySub = brls::Application::getPlatform()->getInputManager()
                        ->getKeyboardKeyStateChanged()
                        ->subscribe([this](brls::KeyState state) {
-                           if (!state.pressed || state.key != brls::BRLS_KBD_KEY_Y || !this->isAttached()) return;
+                           if (!state.pressed || state.key != brls::BRLS_KBD_KEY_Y || this->isDetached()) return;
                            if (this->anyGrabbed() || this->pendingFocus < 0) return;
                            if (this->pendingFocus < (int)this->statuses.size()) this->toggleEnabled(this->pendingFocus);
                        });
