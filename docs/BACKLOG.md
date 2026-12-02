@@ -75,15 +75,16 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       `cinema_disabled_sources` / `cinema_source_servers`, controller reorder A + D-pad, Y on/off,
       X retry only on an error row, LB check all. Live `sourcesChanged` reload, explicit unavailable
       states in movie/show/season details and downloads, last-source guard, source-keyed ids with a
-      frozen legacy baseline. `tests/test_source_arrangement.cpp` (16 checks), source-keyed identity
-      `tests/test_aggregate_identity.cpp` (53 checks), L0 49/49. Green on code HEAD `fa6d6d09`:
-      `cinema-ps4` 46817224337 (artifact `PS4flix-PS4-54`, 66,859,493 bytes, package SHA-256
-      `69c02ef5…c9a255`) and `ui-capture` 46817224338 (attempt 3), whose `sources` job captures the
-      enabled and disabled states: `03-sources.png` shows both mock Jellyfin sources Connected / ON
-      and `2 of 2 sources active`; `04-source-disabled.png` shows one Off, `1 of 2 sources active`,
-      and the footer names only the active server. Sources artifact `PS4flix-desktop-sources-40`
-      (334,311 bytes, ZIP SHA-256 `01346fd8…39b88d`). Not console-verified; capture uses two local
-      mock servers; screen strings English-only.
+      browsable legacy baseline, source epochs on details, one eligibility rule, and queued-download
+      revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
+      `tests/test_aggregate_identity.cpp` (53 checks), L0 49/49. Green on CI HEAD `0ab9a604`
+      (product code `a0da8d69`): `cinema-ps4` 46823449689 (artifact `PS4flix-PS4-56`, 66,859,494
+      bytes, package SHA-256 `228b05f2…a044f81`) and `ui-capture` 46823449620 (attempt 1), whose
+      `sources` job captures the enabled and disabled states: `03-sources.png` shows both mock
+      Jellyfin sources Connected / ON and `2 of 2 sources active`; `04-source-disabled.png` shows one
+      Off, `1 of 2 sources active`, and the footer names only the active server. Sources artifact
+      `PS4flix-desktop-sources-42` (334,817 bytes, ZIP SHA-256 `e1e69165…88764e`). Not
+      console-verified; capture uses two local mock servers; screen strings English-only.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
       restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
       row in Sources rewrites the order at once and that order is the routing preference;

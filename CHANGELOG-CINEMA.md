@@ -48,16 +48,17 @@ comes from a real probe of that source's own `/library/sections` through a bound
 backend — not a placeholder, and not the aggregate's mixed answer.
 
 - **A** grabs a row and the D-pad moves it; the saved order (`cinema_source_servers`) is what
-  `arrangeSources` puts first for both browsing and playback/download fallback, so the top source
-  really is the preferred one. **Y** switches a source on or off (`cinema_disabled_sources`), **X**
-  re-checks the focused source (the retry affordance when a row is in error), **LB** re-checks every
-  source. Focus is visible on the row, the screen opens on the active source, and B returns to
-  Settings.
+  `arrangeSources` displays and `chooseSources` uses for browsing and playback/download fallback, so
+  the top usable source really is the preferred one. **Y** switches a source on or off
+  (`cinema_disabled_sources`), **X** re-checks the focused source (the retry affordance when a row
+  is in error), **LB** re-checks every source. Focus is visible on the row, the screen opens on the
+  active source, and B returns to Settings.
 - A disabled source is dropped from `buildUnifiedSources` entirely: no merged row, no URL, no
   credentials, and the backend is rebuilt when the setting changes. The last source that can
   actually answer cannot be switched off — the screen explains why instead of leaving an empty
-  library — and an all-off configuration falls back rather than building an empty aggregate whose
-  detail requests could never call back.
+  library — a refused Classic-mode toggle is reported instead of logged as success, and a
+  hand-edited all-off configuration fails closed (a backend that cannot browse or produce a URL)
+  rather than silently using the source the household switched off.
 - Re-probing keeps each row's last answer until the new probe replaces it; toggling no longer
   flashes every healthy row back to "Not checked".
 - Both settings live in the same settings JSON as the rest of the app (`setting["cinema_disabled_sources"]`,
@@ -66,8 +67,11 @@ backend — not a placeholder, and not the aggregate's mixed answer.
 - **Rows are identified by source, not position.** A merged row's id names the source's stable
   `AppServer` id (`agg:s<source>:<native>`), so reordering the list no longer changes what an
   offline-cache entry, a saved link, a watchlist row or a queued download means. Old numeric ids
-  (`agg:<index>:…`) still decode, through the source order frozen in
-  `cinema_source_id_baseline` when this format first ran — never through today's order.
+  (`agg:<index>:…`) still decode, through the BROWSABLE source order frozen in
+  `cinema_source_id_baseline` when this format first ran — never through today's order. The old
+  format indexed only browsable sources, so a disabled predecessor must not take the first slot.
+  A source already off at freeze time was not in that list; its old ids stay unavailable instead
+  of being guessed onto another source.
 - **The library reloads at once.** `AppConfig` owns one `sourcesChanged` signal, fired on
   enable/disable, reorder and server removal; Home, library grids and Search subscribe and reload,
   so a switched-off source's rows leave the merged library the user is already looking at, without
@@ -75,29 +79,34 @@ backend — not a placeholder, and not the aggregate's mixed answer.
   downloaded afterwards gets a plain "switched off" answer — its id resolves to nothing, never to
   the source that now occupies the old slot — and no download URL or credentials are produced for it.
 - Focus is kept where the user is: a probe answering for another source does not snap the list back
-  to the first row, the screen opens on the first usable source, and only a failed row carries the
-  **Retry** action, with the failure reason on the row; a healthy row has no check action and
-  **LB** refreshes every source.
+  to the first row, one eligibility rule (`AppConfig::sourceUsable`) drives the backend, Sources
+  count and diagnostics, and only a failed row carries the **Retry** action, with the failure reason
+  on the row; a healthy row has no check action and **LB** refreshes every source.
+- Show and season pages carry a source epoch: a reply that started before a disable is ignored after
+  the page is restored, so it cannot repaint the new source's page with the old backend's data.
+  Queued downloads fail at once when their source disappears, not only when another transfer wakes
+  the queue.
 
-`tests/test_source_arrangement.cpp` (16 checks) covers disabled/unusable exclusion, the pinned
-order, the all-off case, same-provider pins, late-added sources and a baseline that retains
-disabled/unusable sources; `tests/test_aggregate_identity.cpp` (53 checks) covers source-keyed
-encode/decode, an id surviving a reorder, live disable through the real chooser, re-enable,
-old-format decode through the frozen baseline, and exclusion of a switched-off source without
-falling through to the source now at its old index. The whole L0 suite is 49/49.
+`tests/test_source_arrangement.cpp` (18 checks) covers disabled/unusable exclusion, the pinned
+order, the all-off case, same-provider pins, late-added sources, and the browsable baseline proving
+an old `agg:0` id follows the enabled source past a disabled display slot;
+`tests/test_aggregate_identity.cpp` (53 checks) covers source-keyed encode/decode, an id surviving a
+reorder, live disable through the real chooser, re-enable, old-format decode through the frozen
+baseline, and exclusion of a switched-off source without falling through to the source now at its
+old index. The whole L0 suite is 49/49.
 
-CI-built on `fa6d6d09`: `cinema-ps4` run
-[46817224337](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46817224337)
-succeeded and uploaded artifact `PS4flix-PS4-54` (66,859,493 bytes, package SHA-256
-`69c02ef5…c9a255`); `ui-capture` run
-[46817224338](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46817224338)
-is green (attempt 3) on all five scenarios. Its `sources` job uploaded the lifecycle capture:
+CI-built on `0ab9a604` (product code `a0da8d69`): `cinema-ps4` run
+[46823449689](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46823449689)
+succeeded and uploaded artifact `PS4flix-PS4-56` (66,859,494 bytes, package SHA-256
+`228b05f2…a044f81`); `ui-capture` run
+[46823449620](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46823449620)
+is green (attempt 1) on all five scenarios. Its `sources` job uploaded the lifecycle capture:
 `03-sources.png` shows both mock Jellyfin sources Connected / ON with two libraries each and
 `2 of 2 sources active`; `04-source-disabled.png` shows the first source Off with
 `1 of 2 sources active`, the log reports `config: unified library over 1 source(s)` and
-`sources: 'mock-server' disabled`, and the footer names only the active server. Sources artifact
-`PS4flix-desktop-sources-40` (334,311 bytes, ZIP SHA-256 `01346fd8…39b88d`). **Not
-console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
+`sources: 'mock-server' disabled`, and the footer names only the active server (`Second Server`).
+Sources artifact `PS4flix-desktop-sources-42` (334,817 bytes, ZIP SHA-256 `e1e69165…88764e`).
+**Not console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
 disconnected server. The screen's strings are English-only. Old numeric ids decode through the
 baseline frozen on first run of this format; an id written after a reorder performed by a pre-upgrade
 build cannot be told apart historically, so it decodes through that frozen order rather than an

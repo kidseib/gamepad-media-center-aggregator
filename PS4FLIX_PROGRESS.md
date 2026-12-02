@@ -9,11 +9,11 @@ are unchanged.
 
 | | |
 |---|---|
-| Current code HEAD | `fa6d6d09d1c9ac1373f41218ebac6f99e64effd6` |
+| Current CI HEAD | `0ab9a60488d0f28cb8e2b36f0116444a76192477` (product code `a0da8d69`; the docs checkpoint follows) |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Latest package | `PS4flix-PS4-54` — 66,859,493 bytes, `PS4flix-PS4-2.2.4.pkg` SHA-256 `69c02ef5…c9a255` |
-| Package ZIP | SHA-256 `0c3e679f…36d82c4` |
+| Latest package | `PS4flix-PS4-56` — 66,859,494 bytes, `PS4flix-PS4-2.2.4.pkg` SHA-256 `228b05f2…a044f81` |
+| Package ZIP | SHA-256 `a4f36ee5…c9c131` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -26,9 +26,11 @@ keeping the single-source and Classic paths intact.
   `AppServer` id (`agg:s<escaped-source-id>:<native>`), never a list position.
   Reordering, disabling and re-enabling a source cannot retarget a saved link,
   watchlist row, offline item or queued download. Old `agg:<index>:<native>`
-  ids decode through `cinema_source_id_baseline`, frozen from every configured
-  source — including disabled or unusable ones — at first run of this format,
-  never through today's order.
+  ids decode through `cinema_source_id_baseline`, frozen from the *browsable*
+  source order of the old format at first run of this one — never through
+  today's order. A disabled predecessor therefore cannot steal an old index;
+  a source that was already off at freeze time has no slot and its old ids stay
+  unavailable rather than being guessed onto another source.
 - **One live library.** `AppConfig::sourcesChanged` is the only configuration
   change signal. Home, MediaCollection, Search, movie/show/season details and
   DownloadManager subscribe. Disabling a source removes its rows from the
@@ -44,9 +46,14 @@ keeping the single-source and Classic paths intact.
   The last usable source cannot be switched off, and Classic mode keeps its
   chosen source. The toggle no longer logs through a reference into a status
   vector that the board rebuild replaces (that was a real `bad_alloc` abort).
-- **Accurate fan-out.** The diagnostics line and aggregate logs name only the
-  sources the library is actually asking, so a switched-off server disappears
-  even while its row remains visible as Off.
+- **Accurate fan-out and state.** One eligibility rule (`AppConfig::sourceUsable`)
+  drives the backend, the Sources count and diagnostics; Classic mode names only
+  its active server. A refused toggle no longer logs success, queued downloads
+  fail as soon as their source disappears, and a hand-edited all-off
+  configuration fails closed instead of browsing the legacy source.
+- **Source-change epochs.** Show and season pages, like movie details, ignore a
+  reply that started before a source was disabled: re-enabling a source cannot
+  repaint the restored page with the old backend's data.
 - **Persisted state.** `cinema_disabled_sources`, `cinema_source_servers`,
   `cinema_source_id_baseline` and `cinema_aggregate_ids` live in the existing
   settings JSON. Accounts, ids, playback and licensing behaviour are unchanged.
@@ -59,21 +66,23 @@ keeping the single-source and Classic paths intact.
   decode, stable ids across reorder, old-format baseline decode, live disable
   through the real chooser, re-enable, and no fall-through to the source now at
   an old index.
-- `tests/test_source_arrangement.cpp`: **16 checks** — disabled/unusable
-  exclusion, pinned order, all-off, same-provider pins, late-added sources and a
-  baseline that still retains disabled/unusable sources.
-- `cinema-ps4` run **46817224337** on code HEAD `fa6d6d09` is green:
-  `build-ps4` success, artifact `PS4flix-PS4-54`, 66,859,493 bytes, package
-  SHA-256 `69c02ef5a3cf67390eda6b2b43435fa14fc251acbaf80213b64fa6eb57c9a255`.
+- `tests/test_source_arrangement.cpp`: **18 checks** — disabled/unusable
+  exclusion, pinned order, all-off, same-provider pins, late-added sources, and
+  the browsable baseline proving an old `agg:0` id follows the enabled source
+  past a disabled display slot.
+- `cinema-ps4` run **46823449689** on code HEAD `0ab9a604` is green:
+  `build-ps4` success, artifact `PS4flix-PS4-56`, 66,859,494 bytes, package
+  SHA-256 `228b05f2343c94e6aebfc2e3d1e8e2ac55b6ac3664dd1f5e1d60af325a044f81`.
   The `release` job is correctly skipped for a development checkpoint.
-- `ui-capture` run **46817224338** on `fa6d6d09` is green on **attempt 3**
+- `ui-capture` run **46823449620** on `0ab9a604` is green on **attempt 1**
   (all five scenarios): the `sources` lifecycle job drives two local mock Jellyfin
   servers, presses Y, and captures `04-source-disabled.png` (Off row,
   `1 of 2 sources active`, footer naming only the active server); log evidence
-  includes `config: unified library over 1 source(s)` and
-  `sources: 'mock-server' disabled`. Artifact `PS4flix-desktop-sources-40`
-  (334,311 bytes, ZIP SHA-256 `01346fd8…39b88d`). **Not console-verified**: the
-  capture is the desktop GLFW build against mock servers, not a physical PS4.
+  includes `config: unified library over 1 source(s)`,
+  `sources: 'mock-server' disabled` and a baseline line naming its browsable
+  sources. Artifact `PS4flix-desktop-sources-42` (334,817 bytes, ZIP SHA-256
+  `e1e69165…88764e`). **Not console-verified**: the capture is the desktop GLFW
+  build against mock servers, not a physical PS4.
 
 ## Known limits
 
