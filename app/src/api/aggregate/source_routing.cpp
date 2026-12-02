@@ -21,10 +21,6 @@
 
 namespace aggregate {
 
-namespace {
-constexpr const char* kSourceOff = kSourceOffMessage;
-}
-
 #ifdef AGGREGATE_L0_TEST
 AggregatedBackend::AggregatedBackend(std::vector<Source> sources,
     std::vector<std::unique_ptr<media::Backend>> injected, int deadlineMs) : sourceList(std::move(sources)) {
@@ -128,7 +124,7 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
     const int idChild = childOf(item.ratingKey, idNative);
     if (idChild == kMissingSource) {
         brls::Logger::warning("aggregate: playback of '{}' refused: its source is switched off", item.title);
-        throw std::runtime_error(kSourceOff);
+        throw std::runtime_error(kSourceOffMessage);
     }
     int child = idChild;
     std::string native = idNative.empty() ? item.ratingKey : idNative;
