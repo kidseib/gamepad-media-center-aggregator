@@ -277,7 +277,7 @@ jobs:
               grep -F "sources: rendered 2 row(s)" "$log" >/dev/null || {
                 echo "Sources screen did not render: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
-              grep -F "froze source id baseline with 2 source(s)" "$log" >/dev/null || {
+              grep -F "froze source id baseline with 2 browsable source(s)" "$log" >/dev/null || {
                 echo "source id baseline was not frozen at startup"; exit 1; }
               # Y must reach AppConfig and rebuild from the new configuration.
               grep -E "sources: '[^']+' disabled" "$log" >/dev/null || {
