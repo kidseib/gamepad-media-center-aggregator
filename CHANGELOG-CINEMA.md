@@ -34,7 +34,9 @@ is one, and the preferred source (logged) when the path is ambiguous — never t
 registration happened to be recorded last.
 `tests/test_playback_route.cpp` holds the collision rules (36 checks).
 
-logic-tested only; not built, not packaged, not console-verified.
+CI-built: `cinema-ps4` run 46777122571 built and uploaded the PS4 package, and `ui-capture` run
+46777122443 passed all four desktop scenarios (happy, slow, hang, unavailable). Not console-verified;
+the route rules themselves are logic-tested (`tests/test_playback_route.cpp`, 36 checks).
 
 ## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 

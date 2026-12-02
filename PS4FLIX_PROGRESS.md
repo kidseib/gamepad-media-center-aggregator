@@ -40,13 +40,22 @@ Named runs checked first: `cinema-ps4` [46772449573](https://github.com/kidseib/
 (happy/hang/slow success; `unavailable` stuck in `Install desktop dependencies` — a stuck runner
 step to rerun, not a product failure).
 
-**HEAD:** the "fix the download worker build" commit on top of `77521ee2` (see `git log`); the
-`cinema-ps4` build of `f62ec12d` **failed** — the download worker lambda did not capture `item` —
-and the fix is what CI must turn green before this increment is claimed as built.
-**Next action:** confirm `cinema-ps4` builds the fix commit; then SRC-01 — the Sources screen
-(per-source status, enable/disable, refresh, retry, order, badges) on top of this routing.
-**Open CI note:** `ui-capture` run 46772449555's `unavailable` job was still stuck in `Install desktop
-dependencies`, which also blocks its rerun; a fresh push supersedes it.
+**HEAD:** `e8fde4de` — "Fix the download worker build and route fallback keys" (pushed to
+`ps4flix-freebuff` and fast-forwarded into `cinema-development`).
+**CI evidence on that commit:** `cinema-ps4` run
+[46777122571](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46777122571)
+succeeded — `build-ps4` built and uploaded artifact `PS4flix-PS4-34` (66,662,811 bytes, artifact
+SHA-256 `a1726663…e416b`; `release` skipped, as a branch push has no tag) — and `ui-capture` run
+[46777122443](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46777122443)
+succeeded on **all four** scenarios: happy, slow, hang and unavailable. (The build of `f62ec12d` had
+failed: the download worker lambda did not capture `item`; the fix is what turned CI green.)
+**Next action:** SRC-01 — the Sources screen (per-source status, enable/disable, refresh, retry,
+order, badges) on top of this routing; then SRC-02/03 UI for preferred ordering and per-source
+playback choice.
+**Limitations:** CI-built and desktop-captured, **not console-verified**; the route rules are
+logic-tested (36 checks), the integrated playback/download path has no automated UI test.
+**Open CI note:** `ui-capture` run 46772449555's `unavailable` job was stuck in `Install desktop
+dependencies` and blocked its own rerun; the newer runs above supersede it.
 **Not done:** no `.pkg` built or packaged here, no screenshots, no console verification.
 
 ## What this session set out to do

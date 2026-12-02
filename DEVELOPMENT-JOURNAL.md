@@ -76,9 +76,11 @@ showed a fallback key can name a path the hinted source does not serve, so `Rout
 now resolves a known path to a source that actually serves it when the hint does not, and only
 falls back to the hint when the table has no entry at all.
 
-Re-checked locally: the route test is now 36 checks, the L0 suite is 47/47. The build claim now rests
-on CI, not on this workspace: `7a7a9ce5` built (route table only), `f62ec12d` did not, and the fix
-commit is the one to watch. Nothing here is packaged or console-verified.
+Re-checked locally: the route test is now 36 checks, the L0 suite is 47/47. Then CI on the fix
+(`e8fde4de`) turned green: `cinema-ps4` run 46777122571 built and uploaded the PS4 package (`release`
+skipped, as designed for a branch push) and `ui-capture` run 46777122443 passed **all four** desktop
+scenarios — happy, slow, hang and unavailable. That is CI-built plus desktop-captured, and still not
+console-verified.
 
 ### Verification actually run here
 
