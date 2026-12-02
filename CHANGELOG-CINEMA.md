@@ -53,9 +53,12 @@ source is now runtime-tested at two levels: provider-free children
 aggregate (`tests/test_provider_source_runtime.cpp`, 29 checks): a disabled-only id throws before
 resolving, `downloadUrlFor` and `authHeadersFor` return empty, an enabled source returns its own
 signed URL and MediaBrowser credentials, and a version path owned by another source selects that
-source through the same `RouteTable::childFor` on playback, download and credentials. The real
-provider test uses its bound URL/header builders; it opens no HTTP connection, is not a live
-server exchange, and is not a captured Play/Download click or console verification.
+source through the same `RouteTable::childFor` on playback, download and credentials. The disabled
+assertions are scoped to playback and the source-qualified `downloadUrlFor`/`authHeadersFor(path,
+child)` used by the queue; the legacy one-argument helpers still fall back to the preferred source
+when no route is recorded and are not claimed as a disabled-source gate. The real provider test
+uses its bound URL/header builders; it opens no HTTP connection, is not a live server exchange,
+and is not a captured Play/Download click or console verification.
 
 ### Sources are managed inside the app (SRC-01)
 

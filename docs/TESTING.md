@@ -3,7 +3,7 @@
 Every claim in a commit, changelog or release note must map to one of the levels below. Say which
 one you used. Levels are not interchangeable.
 
-## L0 — Logic tests (fast, run anywhere)
+## L0 — Logic tests (fast, no device)
 
 `tests/test_*.cpp`, compiled standalone by g++ with `-Iapp/include` (no Borealis, no GPU, no
 network). Used for parsing, sorting, layout maths, channel rules, state machines.
@@ -23,8 +23,11 @@ init array for this standalone link, and drives the real provider's `downloadUrl
 must yield no URL or credentials, while an enabled source returns its own signed URL and
 MediaBrowser header. That object-stripping step needs `objcopy`/`llvm-objcopy` (ELF). On a host
 without either, the runner prints a `SKIP` line and returns failure for that required file rather
-than claiming a pass; use Linux for the full 53-file suite. Neither test is a provider/HTTP
-network exchange. Run the whole suite with:
+than claiming a pass; use Linux for the full 53-file suite. The disabled-source assertions cover
+`resolvePlayback` and the source-qualified `downloadUrlFor`/`authHeadersFor(path, child)` that the
+download queue uses. The older one-argument `downloadUrl(path)`/`authHeadersFor(path)` are legacy
+preferred-source helpers when no route is recorded and are not claimed as a disabled-source gate.
+Neither test is a provider/HTTP network exchange. Run the whole suite with:
 
 ```sh
 ./tests/run.sh

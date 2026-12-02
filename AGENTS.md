@@ -101,7 +101,7 @@ resources/xml/…                                        borealis layouts (infla
 resources/i18n/<lang>/main.json                        14 languages, kept in parity
 library/borealis                                       submodule + scripts/patches/borealis-fixes.patch
 tests/test_*.cpp                                       standalone logic tests (no CMake)
-tests/run.sh                                           runs them all on Linux/macOS (see below)
+tests/run.sh                                           full suite on Linux; macOS needs ELF objcopy (see below)
 ```
 
 The UI is borealis: XML layouts + C++ views, `RecyclingGrid`/`RecyclingVideo` for virtualized

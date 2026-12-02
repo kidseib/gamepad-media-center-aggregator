@@ -10,6 +10,7 @@ are unchanged.
 | | |
 |---|---|
 | Current code/CI HEAD | `c5dd3a3f2c83a1d984c14ecebb324cfe7e83dfd0` |
+| Evidence docs commit | `8c2625b9851a98f013c1eb55f7bc431c90a22cdd` (this file; final tip may be one metadata correction later) |
 | Repository tip | [ps4flix-freebuff](https://github.com/kidseib/gamepad-media-center-aggregator/tree/ps4flix-freebuff) — this checkpoint's commit; `cinema-development` points at the same commit |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
@@ -169,7 +170,12 @@ keeping the single-source and Classic paths intact.
   against the real `AggregatedBackend` with provider-free mocks
   (`tests/test_aggregate_source_runtime.cpp`, 18 checks) and at the real
   provider boundary with two `JellyfinBackend` children
-  (`tests/test_provider_source_runtime.cpp`, 29 checks). The provider test
+  (`tests/test_provider_source_runtime.cpp`, 29 checks). The disabled-source
+  assertions cover playback and the source-qualified
+  `downloadUrlFor`/`authHeadersFor(path, child)` used by the download queue.
+  The legacy one-argument `downloadUrl(path)`/`authHeadersFor(path)` helpers
+  still fall back to the preferred source when no route is recorded; they are
+  not a disabled-source gate and are not claimed as one here. The provider test
   exercises the real bound URL/header builders through the aggregate, but no
   TCP request reaches a Jellyfin server, so it is not a provider/HTTP exchange
   and not a live-server test. It is **not visually verified**: no captured
