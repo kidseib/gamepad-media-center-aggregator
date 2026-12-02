@@ -142,15 +142,24 @@ inline std::string secondsSince(std::chrono::steady_clock::time_point started) {
 
 /// "Mock Jellyfin" / "Mock Jellyfin + Dead Server" / "2 sources" — who is being
 /// asked, for the diagnostics line and the logs. A source the household switched
-/// off is not being asked, so naming it would overstate the live fan-out.
+/// off, or one that cannot answer for lack of a URL/token, is not being asked;
+/// Classic mode has one active backend and names only that server.
 inline std::string sourceSummary() {
-    const auto& servers = AppConfig::instance().getServers();
+    const auto& cfg = AppConfig::instance();
+    const auto& servers = cfg.getServers();
     if (servers.empty()) return "no source";
-    const auto disabled = AppConfig::instance().disabledSources();
+    auto nameOf = [](const AppServer& s) { return s.name.empty() ? s.id : s.name; };
     std::vector<std::string> active;
-    for (const auto& s : servers)
-        if (std::find(disabled.begin(), disabled.end(), s.id) == disabled.end())
-            active.push_back(s.name.empty() ? s.id : s.name);
+    if (!cfg.unifiedLibrary()) {
+        const auto& activeId = cfg.getUser().server_id;
+        for (const auto& s : servers)
+            if (s.id == activeId) return nameOf(s);
+    } else {
+        const auto disabled = cfg.disabledSources();
+        for (const auto& s : servers)
+            if (std::find(disabled.begin(), disabled.end(), s.id) == disabled.end() && cfg.sourceUsable(s))
+                active.push_back(nameOf(s));
+    }
     if (active.empty()) return "no source on";
     if (active.size() > 2) return std::to_string(active.size()) + " sources";
     std::string out;

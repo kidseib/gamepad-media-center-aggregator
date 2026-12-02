@@ -85,6 +85,10 @@ private:
     bool watchlisted = false;
     brls::Event<>::Subscription sourcesSub {};
     bool unavailable = false;
+    /// Bumped whenever the source lifecycle hides or restores this page. An
+    /// async reply that started before the bump must not repaint the restored
+    /// page with the old backend's data.
+    unsigned long sourceEpoch = 0;
     /// ratingKey of the season to open on top of the page once seasons are
     /// listed (item of type "season" or "go to season")
     std::string wantedSeason;

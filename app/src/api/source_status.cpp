@@ -38,28 +38,15 @@ bool bindFor(const AppServer& s, media::SourceBinding& b, bool& usable) {
     b.name = s.name.empty() ? s.type : s.name;
     b.token = s.access_token;
     b.addons = s.addons;
-    usable = true;
-    // Mirrors makeUnifiedSource: every browsable row needs a stable source id.
-    if (s.id.empty()) {
-        usable = false;
-        return true;
-    }
-    if (b.type == media::BackendType::Stremio) {
-        // The stable id above is all a Stremio account needs to browse; its
-        // catalogs need no server URL, and add-ons may sync after login.
-        return true;
-    }
-    if (s.urls.empty()) {
-        usable = false;
-        return true;
-    }
-    b.url = s.urls.front();
+    if (!s.urls.empty()) b.url = s.urls.front();
     for (const auto& u : AppConfig::instance().getUsers(s.id)) {
         b.userId = u.id;
         if (b.token.empty()) b.token = u.access_token;
         break;
     }
-    if (b.token.empty()) usable = false;
+    // One eligibility rule with the backend: an enabled but incomplete row must
+    // not count as "active" while the library cannot ask it anything.
+    usable = AppConfig::instance().sourceUsable(s);
     return true;
 }
 

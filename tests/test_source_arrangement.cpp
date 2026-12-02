@@ -75,21 +75,26 @@ int main() {
     c[1].usable = false;
     CHECK(idsOf(c, chooseSources(c, types, userOrder)) == (std::vector<std::string>{"nas-jf", "stremio"}));
 
-    // The frozen legacy-id baseline uses the display order, not the browsable
-    // subset: a source that is off or incomplete when the format first runs
-    // still gets a stable slot, so an old id saved while it was on is not
-    // guaranteed to be forgotten.
+    // The frozen legacy-id baseline is the OLD BROWSABLE order, not the display
+    // order: the numeric format indexed chooseSources(), so a disabled source
+    // before an enabled one must not take the first slot. Otherwise an old
+    // agg:0:<enabled> row would decode to the disabled source and be lost.
     std::vector<SourceChoice> baseline = {
-        {"on", "jellyfin", true, true},
         {"off", "jellyfin", false, true},
+        {"on", "jellyfin", true, true},
         {"incomplete", "plex", true, false},
     };
-    CHECK(idsOf(baseline, arrangeSources(baseline, types)) ==
-          (std::vector<std::string>{"on", "off", "incomplete"}));
+    auto frozen = chooseSources(baseline, types);
+    CHECK(idsOf(baseline, frozen) == (std::vector<std::string>{"on"}));
+    // The old agg:0 id now decodes to the enabled source, never to the disabled
+    // slot it occupied on the Sources screen. A source off at freeze time has no
+    // slot: its old ids stay unavailable instead of being guessed onto another.
+    CHECK(frozen.size() == 1);
+    CHECK(baseline[frozen[0]].id == "on");
 
     // Everything disabled: buildUnifiedSources contributes nothing. (The app
-    // refuses to switch off the last usable source, and a hand-edited all-off
-    // config falls back to the legacy backend rather than an empty aggregate.)
+    // refuses to switch off the last usable source; a hand-edited all-off config
+    // must fail closed rather than silently browsing the legacy active source.)
     std::vector<SourceChoice> off = {
         {"a", "jellyfin", false, true},
         {"b", "plex", false, true},

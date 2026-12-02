@@ -110,27 +110,50 @@ void DownloadManager::init() {
 }
 
 void DownloadManager::onSourcesChanged() {
-    std::lock_guard<std::mutex> lock(this->mutex);
-    if (!this->downloading || !this->currentCancel) return;
-    DownloadItem* active = nullptr;
-    for (auto& item : this->items)
-        if (item.status == DownloadStatus::Downloading) {
-            active = &item;
-            break;
+    std::vector<std::string> failed;
+    {
+        std::lock_guard<std::mutex> lock(this->mutex);
+        auto& backend = AppConfig::instance().backend();
+        auto unavailable = [&](const DownloadItem& item) {
+            const int source = backend.sourceOf(item.itemId);
+            const bool aggregateId = aggregate::isAggregatedItemId(item.itemId);
+            // A legacy backend cannot decode the aggregator's own ids. Treat such
+            // a saved row as unavailable instead of asking the active server.
+            return source == aggregate::kMissingSource || (aggregateId && source < 0) ||
+                   this->buildDownloadUrl(item).empty();
+        };
+
+        // Reordering or adding a source leaves an active transfer's source
+        // untouched, so it keeps running. Cancelling is for the case the
+        // URL/credentials no longer resolve: the source was switched off or
+        // removed. A source change has already rebuilt the backend before
+        // sourcesChanged fires.
+        if (this->downloading && this->currentCancel) {
+            for (auto& item : this->items)
+                if (item.status == DownloadStatus::Downloading) {
+                    if (unavailable(item)) {
+                        this->currentCancel->store(true);
+                        brls::Logger::info(
+                            "download: source unavailable after a configuration change; stopping the active transfer");
+                    }
+                    break;
+                }
         }
-    if (!active) return;
-    // Reordering or adding a source leaves this transfer's source untouched, so
-    // it keeps running. Cancelling is for the case the URL/credentials no longer
-    // resolve: the source was switched off or removed. A source change has
-    // already rebuilt the backend before sourcesChanged fires.
-    auto& backend = AppConfig::instance().backend();
-    const int source = backend.sourceOf(active->itemId);
-    const bool aggregateId = aggregate::isAggregatedItemId(active->itemId);
-    if (source == aggregate::kMissingSource || (aggregateId && source < 0) ||
-        this->buildDownloadUrl(*active).empty()) {
-        this->currentCancel->store(true);
-        brls::Logger::info("download: source unavailable after a configuration change; stopping the active transfer");
+
+        // Queued rows are not woken by a transfer that has already stopped, so
+        // re-check them now: otherwise a switched-off source keeps showing
+        // Queued until some unrelated action runs the queue.
+        for (auto& item : this->items) {
+            if (item.status != DownloadStatus::Queued || !unavailable(item)) continue;
+            item.status = DownloadStatus::Failed;
+            item.errorMessage = aggregate::kSourceOffMessage;
+            failed.push_back(item.itemId);
+            brls::Logger::warning("Download {}: source unavailable after a configuration change", item.itemId);
+        }
+        if (!failed.empty()) this->saveIndex();
     }
+    for (const auto& id : failed)
+        brls::sync([this, id]() { this->statusEvent.fire(id, DownloadStatus::Failed); });
 }
 
 void DownloadManager::loadIndex() {

@@ -394,9 +394,11 @@ public:
         this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
             const bool available = seriesSourceAvailable(this->season.ratingKey, this->localContext);
             if (!available) {
+                ++this->sourceEpoch;
                 this->sourceOff = true;
                 this->recycler->setError(aggregate::kSourceOffMessage);
             } else if (this->sourceOff) {
+                ++this->sourceEpoch;
                 this->sourceOff = false;
                 if (this->season.summary.empty() && this->fallbackSummary.empty() && !this->season.parentRatingKey.empty())
                     this->doSummary();
@@ -418,6 +420,7 @@ public:
     /// to refresh watched badges / progress (Presenter)
     void doRequest() override {
         if (this->sourceOff) return;
+        const unsigned long epoch = this->sourceEpoch;
         // downloads area / offline: episodes from the local catalog — the full
         // season is shown, non-downloaded ones greyed and non-playable (AC9)
         if (media::preferLocal(this->localContext)) {
@@ -431,14 +434,15 @@ public:
         // season episodes
         AppConfig::instance().backend().getChildren(
             this->season.ratingKey,
-            [ASYNC_TOKEN](const media::Container<media::Item>& r) {
+            [ASYNC_TOKEN, epoch](const media::Container<media::Item>& r) {
                 ASYNC_RELEASE
-                if (this->sourceOff) return;
+                if (this->sourceOff || epoch != this->sourceEpoch) return;
                 this->recycler->setDataSource(
                     new SeasonEpisodesDataSource(this->season, this->fallbackSummary, r.Items));
             },
-            [ASYNC_TOKEN](const std::string& ex) {
+            [ASYNC_TOKEN, epoch](const std::string& ex) {
                 ASYNC_RELEASE
+                if (this->sourceOff || epoch != this->sourceEpoch) return;
                 this->recycler->setError(ex);
             });
     }
@@ -446,15 +450,17 @@ public:
 private:
     brls::Event<>::Subscription sourcesSub {};
     bool sourceOff = false;
+    unsigned long sourceEpoch = 0;
 
     /// fallback summary (the show's) when the season has none
     void doSummary() {
+        const unsigned long epoch = this->sourceEpoch;
         ASYNC_RETAIN
         AppConfig::instance().backend().getItemDetail(
             this->season.parentRatingKey, false,
-            [ASYNC_TOKEN](const media::Item& item) {
+            [ASYNC_TOKEN, epoch](const media::Item& item) {
                 ASYNC_RELEASE
-                if (item.summary.empty()) return;
+                if (this->sourceOff || epoch != this->sourceEpoch || item.summary.empty()) return;
                 this->fallbackSummary = item.summary;
                 // data already displayed: update the source and the header
                 // if it is attached (otherwise the next bind is enough)
@@ -646,11 +652,13 @@ void MediaSeries::doPlay() {
 
 void MediaSeries::doDownloadSeries() {
     if (this->unavailable) return;
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     // whole show: all episodes -> filter not-downloaded -> confirm -> queue
     AppConfig::instance().backend().getAllEpisodes(this->seriesId, false,
-        [ASYNC_TOKEN](const media::Container<media::Item>& r) {
+        [ASYNC_TOKEN, epoch](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             auto& dm = DownloadManager::instance();
             std::vector<std::string> wanted;
             for (auto& ep : r.Items) {
@@ -668,8 +676,9 @@ void MediaSeries::doDownloadSeries() {
                     brls::Application::notify("main/download/season_queued"_i18n);
                 });
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, epoch](const std::string& ex) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             brls::Application::notify(ex);
         });
 }
@@ -731,6 +740,7 @@ void MediaSeries::updateWatchlistButton() {
 }
 
 void MediaSeries::showUnavailable(const std::string& reason) {
+    ++this->sourceEpoch;
     this->unavailable = true;
     this->onDeck = media::Item();
     this->contentRow->setVisibility(brls::Visibility::GONE);
@@ -801,6 +811,7 @@ void MediaSeries::showUnavailable(const std::string& reason) {
 }
 
 void MediaSeries::restoreAfterSource() {
+    ++this->sourceEpoch;
     this->unavailable = false;
     this->noticeBox->setVisibility(brls::Visibility::GONE);
     this->noticeBox->clearViews();
@@ -834,16 +845,18 @@ void MediaSeries::doSeries() {
         }
     }
 
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     AppConfig::instance().backend().getItemDetail(
         this->seriesId, true,
-        [ASYNC_TOKEN](const media::Item& item) {
+        [ASYNC_TOKEN, epoch](const media::Item& item) {
             ASYNC_RELEASE
-            if (this->unavailable) return;
+            if (this->unavailable || epoch != this->sourceEpoch) return;
             this->applySeries(item);
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, epoch](const std::string& ex) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             this->labelPeople->setVisibility(brls::Visibility::GONE);
             this->people->setVisibility(brls::Visibility::GONE);
         });
@@ -956,12 +969,13 @@ void MediaSeries::doSeason() {
         return;
     }
 
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     // seasons
     AppConfig::instance().backend().getChildren(this->seriesId,
-        [ASYNC_TOKEN](const media::Container<media::Item>& r) {
+        [ASYNC_TOKEN, epoch](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
-            if (this->unavailable) return;
+            if (this->unavailable || epoch != this->sourceEpoch) return;
             if (r.Items.empty()) {
                 this->labelSeasons->setVisibility(brls::Visibility::GONE);
                 this->seasons->setVisibility(brls::Visibility::GONE);
@@ -980,8 +994,9 @@ void MediaSeries::doSeason() {
                 this->wantedSeason.clear();
             }
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, epoch](const std::string& ex) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             brls::Logger::warning("doSeason {}", ex);
         });
 }
@@ -995,12 +1010,13 @@ void MediaSeries::doNextup() {
         return;
     }
 
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     AppConfig::instance().backend().getNextUp(
         this->seriesId,
-        [ASYNC_TOKEN](media::Item item, bool fromStart) {
+        [ASYNC_TOKEN, epoch](media::Item item, bool fromStart) {
             ASYNC_RELEASE
-            if (this->unavailable) return;
+            if (this->unavailable || epoch != this->sourceEpoch) return;
             // feeds the "Play"/"Replay" button (replaces the "Up next" row);
             // empty item -> hidden
             this->replay = fromStart;
@@ -1027,8 +1043,9 @@ void MediaSeries::doNextup() {
                 ASYNC_RETAIN
                 be.getItemDetail(
                     epId, true,
-                    [ASYNC_TOKEN, fs](const media::Item& full) {
+                    [ASYNC_TOKEN, fs, epoch](const media::Item& full) {
                         ASYNC_RELEASE
+                        if (epoch != this->sourceEpoch) return;
                         bool playable = false;
                         for (auto& m : full.media)
                             if (m.playable()) {
@@ -1043,8 +1060,9 @@ void MediaSeries::doNextup() {
                                 ? (fs ? "main/media/replay"_i18n : "main/media/play"_i18n)
                                 : "main/stremio/source/unavailable"_i18n);
                     },
-                    [ASYNC_TOKEN](const std::string& ex) {
+                    [ASYNC_TOKEN, epoch](const std::string& ex) {
                         ASYNC_RELEASE
+                        if (epoch != this->sourceEpoch) return;
                         brls::Logger::warning("MediaSeries next episode sources: {}", ex);
                         this->searching = false;
                         this->btnPlay->setText("main/stremio/source/unavailable"_i18n);
@@ -1064,12 +1082,13 @@ void MediaSeries::doRelated() {
         return;
     }
 
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     // all the server's "related" rows, localized titles
     AppConfig::instance().backend().getRelated(this->seriesId, 12,
-        [ASYNC_TOKEN](const media::Container<media::Hub>& r) {
+        [ASYNC_TOKEN, epoch](const media::Container<media::Hub>& r) {
             ASYNC_RELEASE
-            if (this->unavailable) return;
+            if (this->unavailable || epoch != this->sourceEpoch) return;
             this->boxRelated->clearViews();
             for (auto& hub : r.Items) {
                 if (hub.items.empty()) continue;
@@ -1087,8 +1106,9 @@ void MediaSeries::doRelated() {
                 this->boxRelated->addView(row);
             }
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, epoch](const std::string& ex) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             brls::Application::notify(ex);
         });
 }
@@ -1101,12 +1121,13 @@ void MediaSeries::doSpecial() {
         return;
     }
 
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     // extras: type "clip" -> direct playback handled by VideoDataSource
     AppConfig::instance().backend().getExtras(this->seriesId,
-        [ASYNC_TOKEN](const media::Container<media::Item>& r) {
+        [ASYNC_TOKEN, epoch](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
-            if (this->unavailable) return;
+            if (this->unavailable || epoch != this->sourceEpoch) return;
             if (r.Items.size() > 0) {
                 this->special->setDataSource(new VideoDataSource(r.Items));
                 this->special->setVisibility(brls::Visibility::VISIBLE);
@@ -1117,8 +1138,9 @@ void MediaSeries::doSpecial() {
                 this->special->clearData();
             }
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, epoch](const std::string& ex) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             this->special->setVisibility(brls::Visibility::GONE);
             this->labelSpecial->setSubtitle(ex);
             brls::Application::notify(ex);

@@ -51,7 +51,9 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 #include "api/http.hpp"
 #include "utils/atomic_file.hpp"
 #include "api/aggregate/aggregated_backend.hpp"
+#include "api/aggregate/identity.hpp"
 #include "api/aggregate/order.hpp"
+#include <stdexcept>
 #include "utils/config.hpp"
 #include "utils/theme_palette.hpp"
 #include "utils/keybind.hpp"
@@ -595,6 +597,91 @@ std::string typeToken(media::BackendType t) {
     return "plex";
 }
 
+/// Fail-closed backend for a hand-edited configuration with every source off.
+/// It never reads a URL, token or catalog: every browsing verb answers with the
+/// switched-off message, every id is missing, and no download/playback URL is
+/// produced. The app stays responsive with an empty/error library instead of
+/// silently browsing the configured source the user switched off.
+class NoSourceBackend final : public media::Backend {
+public:
+    media::BackendType type() const override { return media::BackendType::Jellyfin; }
+    const media::Capabilities& caps() const override {
+        static const media::Capabilities none = [] {
+            media::Capabilities c;
+            c.listKind = media::ListKind::None;
+            return c;
+        }();
+        return none;
+    }
+
+    void listSections(media::Then<media::Container<media::Section>>, media::OnError error) override { fail(error); }
+    void getHomeHubs(int, bool, media::Then<media::Container<media::Hub>>, media::OnError error) override { fail(error); }
+    void getSectionHubs(const std::string&, int, media::Then<media::Container<media::Hub>>, media::OnError error) override {
+        fail(error);
+    }
+    void getContinueWatching(int, media::Then<media::Container<media::Hub>>, media::OnError error) override { fail(error); }
+    void getLibraryGrid(const std::string&, const media::GridQuery&, size_t, size_t,
+        media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getCollectionChildren(const std::string&, size_t, size_t,
+        media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getHubPage(const std::string&, size_t, size_t, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getItemDetail(const std::string&, bool, media::Then<media::Item>, media::OnError error) override { fail(error); }
+    void getChildren(const std::string&, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getAllEpisodes(const std::string&, bool, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getNextUp(const std::string&, std::function<void(media::Item, bool)> then, media::OnError) override {
+        if (then) then(media::Item{}, false);
+    }
+    void getExtras(const std::string&, media::Then<media::Container<media::Item>>, media::OnError error) override { fail(error); }
+    void getRelated(const std::string&, int, media::Then<media::Container<media::Hub>>, media::OnError error) override {
+        fail(error);
+    }
+    void getPersonMedia(const std::string&, int, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void search(const std::string&, media::MediaKind, int, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getRecentlyAdded(size_t, size_t, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getGenres(const std::string&, media::MediaKind, media::Then<media::Container<media::Section>>, media::OnError error) override {
+        fail(error);
+    }
+    void getCollections(const std::string&, size_t, size_t, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getPlaylists(size_t, size_t, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void getPlaylistItems(const std::string&, size_t, size_t, media::Then<media::Container<media::Item>>, media::OnError error) override {
+        fail(error);
+    }
+    void markWatched(const std::string&) override {}
+    void markUnwatched(const std::string&) override {}
+    media::PlaybackSource resolvePlayback(const media::Item&, const media::Media&, const media::PlaybackOptions&) override {
+        throw std::runtime_error(aggregate::kSourceOffMessage);
+    }
+    std::string imageUrl(const std::string&, int, int) const override { return ""; }
+    std::string downloadUrl(const std::string&) const override { return ""; }
+    int sourceOf(const std::string&) const override { return aggregate::kMissingSource; }
+    HTTP::Header authHeaders() const override { return {}; }
+
+private:
+    static void fail(const media::OnError& error) {
+        if (error) error(aggregate::kSourceOffMessage);
+    }
+};
+
 }  // namespace
 
 bool AppConfig::unifiedLibrary() const {
@@ -642,7 +729,7 @@ std::vector<std::string> AppConfig::disabledSources() const {
 
 static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggregate::Source& src, bool& enabled);
 
-void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
+bool AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
     auto list = this->disabledSources();
     if (disabled) {
         // Classic mode has one active backend and no way to route around a
@@ -650,7 +737,7 @@ void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
         // app browsing it anyway. The unified backend can exclude it safely.
         if (!this->unifiedLibrary() && this->getUser().server_id == serverId) {
             brls::Logger::warning("config: '{}' is the active source in Classic mode; keeping it enabled", serverId);
-            return;
+            return false;
         }
         // Refuse to switch off the last source that is usable and on: the app
         // would have nothing to browse, and a request with no source behind it
@@ -667,7 +754,7 @@ void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
         }
         if (others == 0) {
             brls::Logger::warning("config: '{}' is the last source on; keeping it enabled", serverId);
-            return;
+            return false;
         }
     }
     auto it = std::find(list.begin(), list.end(), serverId);
@@ -676,11 +763,12 @@ void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
     else if (!disabled && it != list.end())
         list.erase(it);
     else
-        return;
+        return false;
     this->setting["cinema_disabled_sources"] = list;
     this->save();
     this->resetBackend();
     this->sourcesChanged.fire();
+    return true;
 }
 
 std::vector<std::string> AppConfig::sourceServerOrder() const {
@@ -702,6 +790,19 @@ void AppConfig::setSourceServerOrder(const std::vector<std::string>& order) {
     this->sourcesChanged.fire();
 }
 
+/// One owner for "can this configured source answer a request?". A stable id is
+/// required for every row; Stremio needs only that, the HTTP backends need a
+/// URL and a token from the server row or its profile.
+bool AppConfig::sourceUsable(const AppServer& s) const {
+    if (s.id.empty()) return false;
+    if (backendTypeFromString(s.type) == media::BackendType::Stremio) return true;
+    if (s.urls.empty()) return false;
+    if (!s.access_token.empty()) return true;
+    for (const auto& u : this->getUsers(s.id))
+        if (!u.access_token.empty()) return true;
+    return false;
+}
+
 /// Every configured source the unified library should browse, in preference
 /// order (Jellyfin first, Stremio last by default). One entry per server; the
 /// profile whose id is `server_id` supplies the Jellyfin/Emby user id, and the
@@ -716,38 +817,28 @@ static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggrega
     src.name = s.name.empty() ? s.type : s.name;
     src.addons = s.addons;
     src.token = s.access_token;
-    bool usable = true;
-    // Every row id needs a stable owner. A source without one cannot be encoded
-    // (encodeId would orphan every row), so it is not browsable until the
-    // provider derives an id for it — the Sources screen shows it as unusable.
-    if (s.id.empty()) {
-        usable = false;
-    } else if (src.type == media::BackendType::Stremio) {
-        // A Stremio account only needs its stable id; its catalogs need no
-        // server URL, and add-ons may sync after the account exists.
-    } else if (s.urls.empty()) {
-        usable = false;
-    } else {
-        src.url = s.urls.front();
-        for (const auto& u : conf.getUsers(s.id)) {
-            src.userId = u.id;
-            if (src.token.empty()) src.token = u.access_token;
-            break;
-        }
-        // never browse a server we cannot authenticate to
-        if (src.token.empty()) usable = false;
+    if (!s.urls.empty()) src.url = s.urls.front();
+    for (const auto& u : conf.getUsers(s.id)) {
+        src.userId = u.id;
+        if (src.token.empty()) src.token = u.access_token;
+        break;
     }
+    const bool usable = conf.sourceUsable(s);
     const auto disabled = conf.disabledSources();
     enabled = std::find(disabled.begin(), disabled.end(), s.id) == disabled.end();
     return usable;
 }
 
-/// The order source indexes had when source-keyed ids arrived. Computed once
-/// from the settings in effect at that moment, then frozen: a reorder must not
-/// change what an old "agg:<index>:…" id means.
+/// The order source indexes had when source-keyed ids arrived. The old numeric
+/// format indexed the BROWSABLE list, not the display list, so the baseline is
+/// the chooseSources() order of that moment. It is frozen: a later reorder, or
+/// switching a source off, must not change what an old "agg:<index>:…" means.
+/// A source that was already off at upgrade was not in that old list; its old
+/// ids are the documented ambiguity rather than a guessed slot.
 std::vector<std::string> AppConfig::sourceIdBaseline() {
     auto it = this->setting.find("cinema_source_id_baseline");
-    if (it != this->setting.end() && it->is_array()) {
+    const bool frozen = this->setting.value("cinema_source_id_baseline_order", std::string()) == "browsable";
+    if (frozen && it != this->setting.end() && it->is_array()) {
         std::vector<std::string> out;
         for (auto& e : *it)
             if (e.is_string()) out.push_back(e.get<std::string>());
@@ -763,23 +854,22 @@ std::vector<std::string> AppConfig::sourceIdBaseline() {
         aggregate::SourceChoice choice;
         choice.id = s.id;
         choice.type = typeToken(src.type);
-        // Freeze every configured source, including one that happens to be off
-        // or incomplete at upgrade time: an old numeric id may still name a
-        // download/watchlist row saved while it was on. Its exact historical
-        // position cannot always be recovered (documented in the changelog), but
-        // omitting it would guarantee it can never decode.
         choice.enabled = enabled;
         choice.usable = usable;
         choices.push_back(std::move(choice));
         ids.push_back(s.id);
     }
-    const auto order = aggregate::arrangeSources(choices, this->sourcePreference(), this->sourceServerOrder());
+    const auto order = aggregate::chooseSources(choices, this->sourcePreference(), this->sourceServerOrder());
     std::vector<std::string> baseline;
     baseline.reserve(order.size());
     for (size_t i : order) baseline.push_back(ids[i]);
     this->setting["cinema_source_id_baseline"] = baseline;
+    // Development baselines before this fix were built from the display order;
+    // 2.2.4 is not released, so replace that key once with the real old index
+    // order. Keeping the marker freezes the result for every later run.
+    this->setting["cinema_source_id_baseline_order"] = "browsable";
     this->save();
-    brls::Logger::info("config: froze source id baseline with {} source(s)", baseline.size());
+    brls::Logger::info("config: froze source id baseline with {} browsable source(s)", baseline.size());
     return baseline;
 }
 
@@ -853,16 +943,16 @@ media::Backend& AppConfig::backend() {
         // all at once (one row per title, every source's playback rows kept).
         // Sources the household switched off are left out of this list, so they
         // are also absent from playback/download routing. The Sources screen
-        // refuses to switch off the last usable source; a hand-edited all-off
-        // config falls back to the legacy backend instead of an empty aggregate.
+        // refuses to switch off the last usable source, and a hand-edited all-off
+        // configuration fails closed instead of browsing the legacy source.
         if (this->unifiedLibrary()) {
             auto sources = buildUnifiedSources(*this);
-            // Multi-source only, and only with at least one source to browse: an
-            // empty aggregate would have nothing to answer its non-fan-out verbs,
-            // so a configuration with every source off falls back to the previous
-            // single-backend behaviour instead of an empty library that hangs
-            // detail pages. Sources refuses to switch off the last usable source.
-            //
+            if (sources.empty() && !this->servers.empty()) {
+                brls::Logger::warning("config: every configured source is off or unusable; library unavailable");
+                this->activeBackend = std::make_shared<NoSourceBackend>();
+                return *this->activeBackend;
+            }
+            // Multi-source only, and only with at least one source to browse.
             // Once source-keyed ids have been issued, stay on the aggregate even
             // with one source left: existing rows, watchlists and downloads still
             // carry those ids across a restart, and the legacy backend cannot

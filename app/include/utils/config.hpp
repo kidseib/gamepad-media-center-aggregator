@@ -299,7 +299,15 @@ public:
     /// Switching a source off persists immediately and rebuilds the backend, so
     /// browsing and playback resolution stop using it at once (and after a
     /// restart, because this lives in the same settings JSON).
-    void setSourceDisabled(const std::string& serverId, bool disabled);
+    /// Returns false when the change was refused (Classic mode's active source,
+    /// or the last usable source) or the state already matched; true when the
+    /// configuration was saved and sourcesChanged fired.
+    bool setSourceDisabled(const std::string& serverId, bool disabled);
+    /// True when one configured source has everything a backend needs to browse
+    /// it: a stable id, and for a server URL plus some account token. The one
+    /// owner of source eligibility used by the backend, the Sources screen and
+    /// diagnostics, so their "active" counts cannot drift apart.
+    bool sourceUsable(const AppServer& source) const;
     /// Server ids in the exact order the household set in Settings ▸ Sources.
     /// The topmost is the routing preference (merged-row owner, automatic picks,
     /// download fallback); ids not listed keep provider preference after the

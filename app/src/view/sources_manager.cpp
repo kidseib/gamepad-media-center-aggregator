@@ -354,7 +354,7 @@ void SourcesManager::rebuild() {
 
     int active = 0;
     for (const auto& s : this->statuses)
-        if (s.enabled) ++active;
+        if (s.enabled && s.usable) ++active;
     if (this->desc)
         this->desc->setText(std::to_string(active) + " of " + std::to_string(this->statuses.size()) +
                             " sources active. A moves, Y switches on/off, X retries a source in error, LB refreshes all.");
@@ -425,7 +425,14 @@ void SourcesManager::toggleEnabled(int index) {
             return;
         }
     }
-    AppConfig::instance().setSourceDisabled(sourceId, disable);
+    if (!AppConfig::instance().setSourceDisabled(sourceId, disable)) {
+        // Classic mode's active source and the last usable source refuse the
+        // change; reporting "disabled" here would contradict the row still ON.
+        brls::Application::notify(disable
+                ? "This source has to stay on while the app is using it."
+                : "This source could not be switched on.");
+        return;
+    }
     this->pendingFocus = index;
     // Live state for the new configuration (disabled sources are not probed).
     SourceStatusBoard::instance().refreshAll();
