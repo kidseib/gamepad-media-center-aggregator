@@ -26,9 +26,9 @@ Download the PKG and `SHA256SUMS.txt`, run `sha256sum -c SHA256SUMS.txt`, then i
 | Stremio | Real account login and automatic installed add-on sync, not manual manifest entry | Existing backend inherited; regression testing pending |
 | Plex and Emby | Keep existing connections, playback and provider-specific features | Existing backends inherited |
 | Unified Home, Movies and Shows | All enabled sources visible simultaneously; optional source filters | Shipped in 2.2.4 testing builds; console test pending |
-| Universal search | Search once across connected sources, merge matching titles and select an available playback source | Core requirement, planned |
+| Universal search | Search once across connected sources, merge matching titles and select an available playback source | Cross-source search shipped in 2.2.4 testing builds; console test pending |
 | Cinema UI | Artwork-rich hero, horizontal carousels, continuous vertical browsing, rich details and episode pages | Planned |
-| Continue Watching | Combined resume row with provider-aware progress and playback | Planned |
+| Continue Watching | Combined resume row with provider-aware progress and playback | Combined row shipped in testing builds; Cinema card treatment planned |
 | Classic layout | Retain existing GMCA browsing as an alternative | Inherited layout; switch planned |
 | Live TV / IPTV | Authorized M3U/M3U8 playlists, groups, channel logos, favorites and EPG where available | Planned |
 | Kids & Family | Curated section and restricted profiles with PIN-protected adult access | Planned |
