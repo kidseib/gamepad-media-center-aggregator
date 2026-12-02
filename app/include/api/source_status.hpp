@@ -44,6 +44,7 @@ struct SourceStatus {
     std::string name;  // display name
     std::string type;  // "jellyfin" | "emby" | "plex" | "stremio"
     bool enabled = true;
+    bool usable = true;  // complete enough to browse (url/token/addons present)
     State state = State::Unknown;
     std::string error;   // plain-language reason, empty when connected/disabled
     int libraries = -1;  // sections reported (-1 unknown); Stremio: add-ons loaded

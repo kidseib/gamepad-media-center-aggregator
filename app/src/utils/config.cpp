@@ -762,10 +762,12 @@ media::Backend& AppConfig::backend() {
         // the unified library is empty rather than falling back to one of them.
         if (this->unifiedLibrary()) {
             auto sources = buildUnifiedSources(*this);
-            // Multi-source only: an empty aggregate would have nothing to answer
-            // its non-fan-out verbs, and Sources refuses to switch off the last
-            // source, so this list is non-empty for every UI path.
-            if (this->servers.size() > 1) {
+            // Multi-source only, and only with at least one source to browse: an
+            // empty aggregate would have nothing to answer its non-fan-out verbs,
+            // so a configuration with every source off falls back to the previous
+            // single-backend behaviour instead of an empty library that hangs
+            // detail pages. Sources refuses to switch off the last usable source.
+            if (this->servers.size() > 1 && !sources.empty()) {
                 brls::Logger::info("config: unified library over {} source(s)", sources.size());
                 this->activeBackend = new aggregate::AggregatedBackend(std::move(sources));
                 return *this->activeBackend;

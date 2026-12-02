@@ -359,9 +359,12 @@ void SourcesManager::toggleEnabled(int index) {
     const SourceStatus& s = this->statuses[index];
     const bool disable = s.enabled;
     if (disable) {
+        // Only a source that can actually answer counts as "on": an enabled but
+        // unusable source (not signed in) must not be the reason the last
+        // working one is switched off.
         int active = 0;
         for (const auto& other : this->statuses)
-            if (other.enabled) ++active;
+            if (other.enabled && other.usable) ++active;
         if (active <= 1) {
             // Nothing would be left to browse: say so instead of switching the
             // library off behind the user's back.

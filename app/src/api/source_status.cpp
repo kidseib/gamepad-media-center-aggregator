@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 
 #include <borealis/core/logger.hpp>
 #include <borealis/core/thread.hpp>
@@ -123,6 +124,14 @@ void SourceStatusBoard::refreshAll() {
     const auto& servers = AppConfig::instance().getServers();
     const auto disabled = AppConfig::instance().disabledSources();
 
+    // Keep the last answer for a source that is still there: re-probing must not
+    // flash every healthy row back to "Not checked".
+    std::map<std::string, SourceStatus> previous;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        for (const auto& e : entries) previous[e.status.id] = e.status;
+    }
+
     std::vector<aggregate::SourceChoice> choices;
     std::vector<Entry> next;
     next.reserve(servers.size());
@@ -131,10 +140,18 @@ void SourceStatusBoard::refreshAll() {
         e.status.id = s.id;
         e.status.name = s.name.empty() ? s.type : s.name;
         e.status.type = s.type;
+        auto old = previous.find(s.id);
+        if (old != previous.end() && old->second.enabled) {
+            // carry the previous state; the probe below refreshes it
+            e.status.state = old->second.state;
+            e.status.error = old->second.error;
+            e.status.libraries = old->second.libraries;
+        }
         e.bind = std::make_shared<media::SourceBinding>();
         bool usable = false;
         bindFor(s, *e.bind, usable);
         e.usable = usable;
+        e.status.usable = usable;
         e.status.type = typeToken(e.bind->type);
         e.status.enabled = std::find(disabled.begin(), disabled.end(), s.id) == disabled.end();
         if (!e.status.enabled)
