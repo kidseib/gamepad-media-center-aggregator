@@ -10,7 +10,7 @@ release tag is unchanged.
 | | |
 |---|---|
 | Current code HEAD | `7318b42c` — beta.4: provenance badges, honest attribution, visible scope |
-| Repository tip | `ps4flix-freebuff` and `cinema-development` share this work |
+| Repository tip | Both branches share the same docs-only closeout commit; no code changed after `7318b42c` |
 | Version | 2.2.4, published as **`cinema-v2.2.4-beta.4`**; beta.3/beta.2/beta.1 testing prereleases remain available |
 | Release assets | beta.4 has exactly `PS4flix-PS4-2.2.4.pkg` + `SHA256SUMS.txt`; SHA-256 **`dd772955c34df9b51814b4835ed8253ea2fecd0bb7234dc15980cf57c55864bc`**, verified below |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
@@ -50,9 +50,11 @@ are accepted and are not reopened here.
   only the catalog-known state. Single-source titles hide the line, and legacy
   path-only routing callers are untouched.
 - **The filtered grid shows its scope.** `aggregate::gridStageLabel` appends the
-  selected source to the persistent Movies/Shows stage (`Movies · Second
-  Server`), and an empty scope removes the suffix, so a fallback to all sources
-  cannot leave a stale label. The Y-dialog filter itself is unchanged.
+  selected source to the persistent Movies/Shows stage. The same duplicate-name
+  helper is used by the picker and status line, so the capture reads
+  `Movies · Mock Jellyfin (jellyfin · 127.0.0.1:8097)`; an empty scope removes the
+  suffix, so a fallback to all sources cannot leave a stale label. The Y-dialog
+  filter itself is unchanged.
 - **Proof in the capture harness.** New `badges-on`, `badges-off`, `filtered`
   and `badges-duplicate` scenarios use two reachable mock sources and assert the
   rendered text in the app log: the exact badge label, catalog-only detail
@@ -224,6 +226,9 @@ are accepted and are not reopened here.
   notice, which is about sources, not library slots.
 - The provider attribution line is display-only; playback selection remains the
   real `(path, source)` route. It is hidden for single-source titles.
+- The runtime detail line is **catalog-only**: opening a detail resolves no
+  playback, so the “Playback confirmed from …” wording is test-pinned but never
+  shown. It never upgrades catalog metadata into a playable-route claim.
 - No live Jellyfin/Plex/Emby server was exercised; the provider-boundary test
   uses real URL/header builders with no socket. Desktop captures use local mocks.
 
