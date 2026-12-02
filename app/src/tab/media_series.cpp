@@ -3,6 +3,7 @@
 */
 
 #include "activity/player_view.hpp"
+#include "api/aggregate/identity.hpp"
 #include "api/plex.hpp"
 #include "api/plex/watchlist.hpp"
 #include "api/backend.hpp"
@@ -20,6 +21,7 @@
 #include "view/context_menu.hpp"
 #include "utils/keybind.hpp"
 #include "utils/rating.hpp"
+#include "utils/config.hpp"
 #include "utils/download.hpp"
 #include "utils/dialog.hpp"
 #include "utils/media_source.hpp"
@@ -29,6 +31,16 @@
 #include <fmt/ranges.h>
 
 using namespace brls::literals;  // for _i18n
+
+/// A show page can only be served while its owning source is still enabled and
+/// decodable. Offline/local rows are served by the local catalog instead.
+static bool seriesSourceAvailable(const std::string& itemId, bool localContext) {
+    if (media::preferLocal(localContext)) return true;
+    const int source = AppConfig::instance().backend().sourceOf(itemId);
+    if (source == aggregate::kMissingSource) return false;
+    if (source < 0 && aggregate::isAggregatedItemId(itemId)) return false;
+    return true;
+}
 
 class EpisodeCardCell : public BaseCardCell {
 public:
@@ -376,14 +388,36 @@ public:
         // season summary missing AND show summary not yet known ("go to
         // season" path: doSeries has not answered) -> fetch it ourselves,
         // lightweight request (metadata without checkFiles)
-        if (item.summary.empty() && fallbackSummary.empty() && !item.parentRatingKey.empty()) this->doSummary();
-
-        this->doRequest();
+        // Same source contract as the show page: switching its source off
+        // replaces the episode list with an error/notice, and switching it back
+        // on reloads the list. No stale episode can be played from the error.
+        this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
+            const bool available = seriesSourceAvailable(this->season.ratingKey, this->localContext);
+            if (!available) {
+                this->sourceOff = true;
+                this->recycler->setError(aggregate::kSourceOffMessage);
+            } else if (this->sourceOff) {
+                this->sourceOff = false;
+                if (this->season.summary.empty() && this->fallbackSummary.empty() && !this->season.parentRatingKey.empty())
+                    this->doSummary();
+                this->doRequest();
+            }
+        });
+        if (!seriesSourceAvailable(this->season.ratingKey, this->localContext)) {
+            this->sourceOff = true;
+            this->recycler->setError(aggregate::kSourceOffMessage);
+        } else {
+            if (item.summary.empty() && fallbackSummary.empty() && !item.parentRatingKey.empty()) this->doSummary();
+            this->doRequest();
+        }
     }
+
+    ~MediaSeason() override { AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub); }
 
     /// (re)loads the episodes — also triggered when the player closes
     /// to refresh watched badges / progress (Presenter)
     void doRequest() override {
+        if (this->sourceOff) return;
         // downloads area / offline: episodes from the local catalog — the full
         // season is shown, non-downloaded ones greyed and non-playable (AC9)
         if (media::preferLocal(this->localContext)) {
@@ -399,6 +433,7 @@ public:
             this->season.ratingKey,
             [ASYNC_TOKEN](const media::Container<media::Item>& r) {
                 ASYNC_RELEASE
+                if (this->sourceOff) return;
                 this->recycler->setDataSource(
                     new SeasonEpisodesDataSource(this->season, this->fallbackSummary, r.Items));
             },
@@ -409,6 +444,9 @@ public:
     }
 
 private:
+    brls::Event<>::Subscription sourcesSub {};
+    bool sourceOff = false;
+
     /// fallback summary (the show's) when the season has none
     void doSummary() {
         ASYNC_RETAIN
@@ -546,15 +584,31 @@ MediaSeries::MediaSeries(const plex::Item& item, bool localContext)
     if (!AppConfig::instance().backend().caps().downloadOriginal || NetworkState::isOffline())
         this->btnDownload->setVisibility(brls::Visibility::GONE);
 
-    this->doSeason();
-    this->doSeries();
-    this->doNextup();
-    this->doRelated();
-    this->doSpecial();
+    // One owner for source changes (same contract as MediaMovie): an open show
+    // must not keep a Play/Download path into a source the household just
+    // switched off. Re-enabling it reloads the page in place.
+    this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
+        if (!seriesSourceAvailable(this->seriesId, this->localContext)) {
+            this->showUnavailable(aggregate::kSourceOffMessage);
+            return;
+        }
+        if (this->unavailable) this->restoreAfterSource();
+    });
+
+    if (!seriesSourceAvailable(this->seriesId, this->localContext)) {
+        this->showUnavailable(aggregate::kSourceOffMessage);
+    } else {
+        this->doSeason();
+        this->doSeries();
+        this->doNextup();
+        this->doRelated();
+        this->doSpecial();
+    }
 }
 
 MediaSeries::~MediaSeries() {
     brls::Logger::debug("Tab MediaSeries: delete");
+    AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub);
     Image::cancel(this->imageLogo);
     Image::cancel(this->imagePoster);
     Image::cancel(this->imageBackdrop);
@@ -568,7 +622,7 @@ void MediaSeries::doRequest() {
 }
 
 void MediaSeries::doPlay() {
-    if (this->onDeck.ratingKey.empty()) return;
+    if (this->unavailable || this->onDeck.ratingKey.empty()) return;
     // "Finding streams...": nothing to play or explain yet
     if (this->searching) return;
     // Muted Play (Stremio, no playable source for the next episode): explain
@@ -591,6 +645,7 @@ void MediaSeries::doPlay() {
 }
 
 void MediaSeries::doDownloadSeries() {
+    if (this->unavailable) return;
     ASYNC_RETAIN
     // whole show: all episodes -> filter not-downloaded -> confirm -> queue
     AppConfig::instance().backend().getAllEpisodes(this->seriesId, false,
@@ -675,6 +730,95 @@ void MediaSeries::updateWatchlistButton() {
         this->watchlisted ? "@res/icon/ico-bookmark-fill-light.svg" : "@res/icon/ico-bookmark-light.svg");
 }
 
+void MediaSeries::showUnavailable(const std::string& reason) {
+    this->unavailable = true;
+    this->onDeck = media::Item();
+    this->contentRow->setVisibility(brls::Visibility::GONE);
+    this->labelSeasons->setVisibility(brls::Visibility::GONE);
+    this->seasons->setVisibility(brls::Visibility::GONE);
+    this->labelPeople->setVisibility(brls::Visibility::GONE);
+    this->people->setVisibility(brls::Visibility::GONE);
+    this->labelSpecial->setVisibility(brls::Visibility::GONE);
+    this->special->setVisibility(brls::Visibility::GONE);
+    this->boxRelated->setVisibility(brls::Visibility::GONE);
+    this->noticeBox->clearViews();
+
+    auto theme = brls::Application::getTheme();
+    NVGcolor accent = theme.getColor("color/app");
+    NVGcolor tint = accent;
+    tint.a = 0.12f;
+    NVGcolor border = accent;
+    border.a = 0.55f;
+
+    auto* notice = new brls::Box();
+    notice->setAxis(brls::Axis::COLUMN);
+    notice->setAlignItems(brls::AlignItems::CENTER);
+    notice->setCornerRadius(10);
+    notice->setHighlightCornerRadius(10);
+    notice->setBackgroundColor(tint);
+    notice->setBorderColor(border);
+    notice->setBorderThickness(1.5f);
+    notice->setPadding(18, 18, 18, 18);
+    notice->setFocusable(true);
+    notice->setHideHighlightBackground(true);
+    notice->setId("series/source/off");
+
+    auto* title = new brls::Label();
+    title->setText("Source unavailable");
+    title->setFontSize(17);
+    title->setTextColor(theme.getColor("brls/text"));
+    title->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    title->setWidthPercentage(100);
+    title->setMarginBottom(6);
+    notice->addView(title);
+
+    auto* msg = new brls::Label();
+    msg->setText(reason);
+    msg->setFontSize(14);
+    msg->setTextColor(theme.getColor("brls/text"));
+    msg->setSingleLine(false);
+    msg->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    msg->setWidthPercentage(100);
+    notice->addView(msg);
+
+    auto* hint = new brls::Label();
+    hint->setText("Switch it back on in Settings \xE2\x86\x92 Sources to play or download it.");
+    hint->setFontSize(13);
+    hint->setTextColor(theme.getColor("font/grey"));
+    hint->setSingleLine(false);
+    hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    hint->setWidthPercentage(100);
+    hint->setMarginTop(8);
+    notice->addView(hint);
+
+    this->noticeBox->addView(notice);
+    this->noticeBox->setVisibility(brls::Visibility::VISIBLE);
+    ASYNC_RETAIN
+    brls::sync([ASYNC_TOKEN, notice]() {
+        ASYNC_RELEASE
+        if (notice->getParent()) brls::Application::giveFocus(notice);
+    });
+}
+
+void MediaSeries::restoreAfterSource() {
+    this->unavailable = false;
+    this->noticeBox->setVisibility(brls::Visibility::GONE);
+    this->noticeBox->clearViews();
+    this->contentRow->setVisibility(brls::Visibility::VISIBLE);
+    this->labelSeasons->setVisibility(brls::Visibility::VISIBLE);
+    this->seasons->setVisibility(brls::Visibility::VISIBLE);
+    this->labelPeople->setVisibility(brls::Visibility::VISIBLE);
+    this->people->setVisibility(brls::Visibility::VISIBLE);
+    this->labelSpecial->setVisibility(brls::Visibility::VISIBLE);
+    this->special->setVisibility(brls::Visibility::VISIBLE);
+    this->boxRelated->setVisibility(brls::Visibility::VISIBLE);
+    this->doSeries();
+    this->doSeason();
+    this->doNextup();
+    this->doRelated();
+    this->doSpecial();
+}
+
 void MediaSeries::doSeries() {
     // downloaded show opened from the downloads area, or fully offline: render
     // from the local catalog (SPEC AC5/AC6)
@@ -695,6 +839,7 @@ void MediaSeries::doSeries() {
         this->seriesId, true,
         [ASYNC_TOKEN](const media::Item& item) {
             ASYNC_RELEASE
+            if (this->unavailable) return;
             this->applySeries(item);
         },
         [ASYNC_TOKEN](const std::string& ex) {
@@ -706,6 +851,7 @@ void MediaSeries::doSeries() {
 
 // Renders the show fiche from an Item — shared by the server and local paths.
 void MediaSeries::applySeries(const media::Item& item) {
+    if (this->unavailable) return;
     this->labelTitle->setText(item.title);
     Image::load(this->imagePoster, item.thumb, 325);
     // banner: backdrop (art) + cut-out logo nested at the bottom of
@@ -815,6 +961,7 @@ void MediaSeries::doSeason() {
     AppConfig::instance().backend().getChildren(this->seriesId,
         [ASYNC_TOKEN](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (this->unavailable) return;
             if (r.Items.empty()) {
                 this->labelSeasons->setVisibility(brls::Visibility::GONE);
                 this->seasons->setVisibility(brls::Visibility::GONE);
@@ -853,6 +1000,7 @@ void MediaSeries::doNextup() {
         this->seriesId,
         [ASYNC_TOKEN](media::Item item, bool fromStart) {
             ASYNC_RELEASE
+            if (this->unavailable) return;
             // feeds the "Play"/"Replay" button (replaces the "Up next" row);
             // empty item -> hidden
             this->replay = fromStart;
@@ -921,6 +1069,7 @@ void MediaSeries::doRelated() {
     AppConfig::instance().backend().getRelated(this->seriesId, 12,
         [ASYNC_TOKEN](const media::Container<media::Hub>& r) {
             ASYNC_RELEASE
+            if (this->unavailable) return;
             this->boxRelated->clearViews();
             for (auto& hub : r.Items) {
                 if (hub.items.empty()) continue;
@@ -957,6 +1106,7 @@ void MediaSeries::doSpecial() {
     AppConfig::instance().backend().getExtras(this->seriesId,
         [ASYNC_TOKEN](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (this->unavailable) return;
             if (r.Items.size() > 0) {
                 this->special->setDataSource(new VideoDataSource(r.Items));
                 this->special->setVisibility(brls::Visibility::VISIBLE);

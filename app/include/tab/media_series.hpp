@@ -55,8 +55,14 @@ private:
     BRLS_BIND(HRecyclerFrame, people, "series/people");
     BRLS_BIND(HRecyclerFrame, special, "series/special");
     BRLS_BIND(brls::Box, boxRelated, "series/related/box");
+    BRLS_BIND(brls::Box, noticeBox, "series/notice");
 
     void doSeries();
+    /// Replaces the fiche with a focusable notice when the source that owns this
+    /// show is switched off or removed; no play/download action survives.
+    void showUnavailable(const std::string& reason);
+    /// Reloads the fiche and rows after that source is switched back on.
+    void restoreAfterSource();
     /// renders the show fiche from an Item — shared by server and local paths
     void applySeries(const media::Item& item);
     void doSeason();
@@ -77,6 +83,8 @@ private:
     media::Item listItem;  // item backing the personal-list (watchlist/favorite) button
     bool localContext = false;  // opened from the offline downloads area
     bool watchlisted = false;
+    brls::Event<>::Subscription sourcesSub {};
+    bool unavailable = false;
     /// ratingKey of the season to open on top of the page once seasons are
     /// listed (item of type "season" or "go to season")
     std::string wantedSeason;

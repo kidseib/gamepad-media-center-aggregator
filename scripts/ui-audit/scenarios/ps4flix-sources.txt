@@ -48,5 +48,11 @@ shot? 02b-settings-focus
 key a
 sleep 5
 shot? 03-sources
+# Y on the focused source: the screen must rebuild from live state, not just
+# repaint the old row. (A second Y would re-enable it; one direction is enough
+# to prove the control reaches AppConfig.)
+key y
+sleep 4
+shot? 04-source-disabled
 dump
 # no `quit`: CI attaches gdb to the live process for a backtrace, then stops it

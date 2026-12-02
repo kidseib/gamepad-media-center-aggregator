@@ -4,12 +4,13 @@ name: ui-capture
 # under Xvfb with Mesa's software renderer, drives it through Home / Movies / Shows
 # against a mock Jellyfin server, and uploads the real frames as artifacts.
 #
-# Four scenarios, one job each, so a single run proves all of them:
+# Five scenarios, one job each, so a single run proves all of them:
 #   happy        - normal server: the regression guard for everything that works
 #   slow         - every browsing endpoint delayed (terminate, don't freeze)
 #   hang         - TWO sources, one stalling every /Items request: the reachable
 #                  source's rows must render and the stalled one must be named
 #   unavailable  - a dead Jellyfin next to the mock (partial results must render)
+#   sources      - Settings ▸ Sources with two live sources; Y disables one
 #
 # `hang` needs two sources because a single source never takes the unified path
 # (AppConfig::backend() only aggregates with 2+ sources), so a one-source run can
@@ -76,7 +77,8 @@ jobs:
             dead: "http://127.0.0.1:8097"
             second: ""
           # Settings ▸ Sources itself: two reachable sources, capture the screen
-          # SRC-01 added (the other scenarios never leave the browsing tabs).
+          # SRC-01 added and its Y toggle (the other scenarios never leave the
+          # browsing tabs).
           - name: sources
             scenario: ps4flix-sources.txt
             delay: "0"
@@ -277,6 +279,10 @@ jobs:
                 exit 1; }
               grep -F "froze source id baseline with 2 source(s)" "$log" >/dev/null || {
                 echo "source id baseline was not frozen at startup"; exit 1; }
+              # Y must reach AppConfig and rebuild from the new configuration.
+              grep -E "sources: '[^']+' disabled" "$log" >/dev/null || {
+                echo "the Y toggle did not disable a source: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
               pid=$(cat /tmp/app.pid 2>/dev/null)
               [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || {
                 echo "the app died on the Sources screen"; exit 1; }

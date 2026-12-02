@@ -238,6 +238,15 @@
                 </brls:Box>
             </brls:Box>
 
+            <!-- shown instead of the fiche when the owning source is switched
+                 off or removed while this page is open (media_series.cpp) -->
+            <brls:Box
+                id="series/notice"
+                visibility="gone"
+                marginTop="24"
+                paddingLeft="@style/main/content_padding_sides"
+                paddingRight="@style/main/content_padding_sides" />
+
             <!-- full-width rows: insets inside the scroll (full-bleed),
                  ~28 between the end of a row and the next Header.
                  The "Seasons" row replaces the tabs. -->

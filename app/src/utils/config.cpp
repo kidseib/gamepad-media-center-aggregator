@@ -602,6 +602,11 @@ bool AppConfig::unifiedLibrary() const {
     return it == this->setting.end() ? true : it->get<bool>();
 }
 
+bool AppConfig::aggregateIdsIssued() const {
+    auto it = this->setting.find("cinema_aggregate_ids");
+    return it != this->setting.end() && it->is_boolean() && it->get<bool>();
+}
+
 void AppConfig::setUnifiedLibrary(bool on) {
     this->setting["cinema_unified"] = on;
     this->save();
@@ -635,16 +640,29 @@ std::vector<std::string> AppConfig::disabledSources() const {
     return out;
 }
 
+static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggregate::Source& src, bool& enabled);
+
 void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
     auto list = this->disabledSources();
     if (disabled) {
-        // Refuse to switch off the last source that is on: the app would have
-        // nothing to browse, and a request with no source behind it is how
-        // "enabled" turns into a hang rather than an empty library.
+        // Classic mode has one active backend and no way to route around a
+        // disabled source, so switching that source off would leave the whole
+        // app browsing it anyway. The unified backend can exclude it safely.
+        if (!this->unifiedLibrary() && this->getUser().server_id == serverId) {
+            brls::Logger::warning("config: '{}' is the active source in Classic mode; keeping it enabled", serverId);
+            return;
+        }
+        // Refuse to switch off the last source that is usable and on: the app
+        // would have nothing to browse, and a request with no source behind it
+        // is how "enabled" turns into a hang rather than an empty library. An
+        // incomplete second connection must not satisfy this guard.
         int others = 0;
         for (const auto& s : this->servers) {
             if (s.id == serverId) continue;
             if (std::find(list.begin(), list.end(), s.id) != list.end()) continue;
+            aggregate::Source src;
+            bool enabled = true;
+            if (!makeUnifiedSource(*this, s, src, enabled)) continue;
             ++others;
         }
         if (others == 0) {
@@ -705,9 +723,8 @@ static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggrega
     if (s.id.empty()) {
         usable = false;
     } else if (src.type == media::BackendType::Stremio) {
-        // A Stremio account is usable once it has an auth key or addons; its
-        // catalogs need no server URL.
-        if (s.id.empty() && s.addons.empty()) usable = false;
+        // A Stremio account only needs its stable id; its catalogs need no
+        // server URL, and add-ons may sync after the account exists.
     } else if (s.urls.empty()) {
         usable = false;
     } else {
@@ -845,10 +862,19 @@ media::Backend& AppConfig::backend() {
             // so a configuration with every source off falls back to the previous
             // single-backend behaviour instead of an empty library that hangs
             // detail pages. Sources refuses to switch off the last usable source.
-            if ((this->servers.size() > 1 || this->aggregateActive) && !sources.empty()) {
+            //
+            // Once source-keyed ids have been issued, stay on the aggregate even
+            // with one source left: existing rows, watchlists and downloads still
+            // carry those ids across a restart, and the legacy backend cannot
+            // decode them.
+            const bool aggregateIds = this->aggregateIdsIssued();
+            if ((this->servers.size() > 1 || aggregateIds) && !sources.empty()) {
+                if (!aggregateIds) {
+                    this->setting["cinema_aggregate_ids"] = true;
+                    this->save();
+                }
                 brls::Logger::info("config: unified library over {} source(s)", sources.size());
                 this->activeBackend = std::make_shared<aggregate::AggregatedBackend>(std::move(sources));
-                this->aggregateActive = true;
                 return *this->activeBackend;
             }
         }

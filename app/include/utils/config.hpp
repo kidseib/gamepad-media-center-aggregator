@@ -353,6 +353,11 @@ private:
     /// (Re)builds activeBackend from the active server's type on next backend().
     void resetBackend();
 
+    /// True once source-keyed ids have been handed out; persisted so a restart
+    /// with one remaining source still decodes them instead of treating them as
+    /// foreign native ids.
+    bool aggregateIdsIssued() const;
+
     /// Writes one palette variant onto the matching borealis Theme singleton.
     void applyThemeVariant(brls::ThemeVariant tv, const plenx::ThemePalette& p);
 
@@ -360,10 +365,7 @@ private:
     // shared ownership lets a download worker keep its backend alive across a
     // source change; resetBackend drops the app's reference only.
     std::shared_ptr<media::Backend> activeBackend;
-    // Once the unified backend has been built, keep using it while any source
-    // remains: an open merged page can still hold source-keyed ids after the
-    // household removes all but one source. Cleared only by an app restart.
-    bool aggregateActive = false;
+
     std::string user_id;
     std::string server_url;
     std::string server_token;

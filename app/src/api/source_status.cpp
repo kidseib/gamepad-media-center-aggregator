@@ -45,7 +45,8 @@ bool bindFor(const AppServer& s, media::SourceBinding& b, bool& usable) {
         return true;
     }
     if (b.type == media::BackendType::Stremio) {
-        if (s.id.empty() && s.addons.empty()) usable = false;
+        // The stable id above is all a Stremio account needs to browse; its
+        // catalogs need no server URL, and add-ons may sync after login.
         return true;
     }
     if (s.urls.empty()) {
