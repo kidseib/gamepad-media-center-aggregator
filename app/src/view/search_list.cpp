@@ -26,12 +26,20 @@ void SearchList::doRequest(const std::string& searchTerm) {
     // "Episode" column has no /library/search equivalent (removed from the XML)
     bool series = this->itemType == "Series";
     std::string wanted = series ? media::mediaTypeShow : media::mediaTypeMovie;
+    // A source change re-runs this request. Clear the rows the switched-off
+    // source contributed before waiting, so they cannot remain on screen while
+    // the new answer is in flight (or forever when it fails).
+    const uint64_t generation = ++this->requestGeneration;
+    this->recycler->clearData();
+    this->setVisibility(brls::Visibility::VISIBLE);
+    this->title->setSubtitle("");
 
     ASYNC_RETAIN
     AppConfig::instance().backend().search(
         searchTerm, series ? media::MediaKind::Show : media::MediaKind::Movie, (int)this->pageSize,
-        [ASYNC_TOKEN, wanted](const media::Container<media::Item>& r) {
+        [ASYNC_TOKEN, wanted, generation](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
+            if (generation != this->requestGeneration) return;
             // /library/search returns mixed types -> client-side filter
             std::vector<plex::Item> items;
             for (auto& it : r.Items) {
@@ -44,8 +52,10 @@ void SearchList::doRequest(const std::string& searchTerm) {
                 this->recycler->setDataSource(new VideoDataSource(items));
             }
         },
-        [ASYNC_TOKEN](const std::string& ex) {
+        [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
+            if (generation != this->requestGeneration) return;
+            this->recycler->clearData();
             this->title->setSubtitle(ex);
             brls::Application::notify(ex);
         });

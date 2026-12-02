@@ -346,6 +346,9 @@ void SearchTab::doSuggest() {
     // a suggestion request from before a Sources change must not overwrite the
     // reloaded grid (its backend may already be gone)
     const uint64_t generation = ++this->suggestGeneration;
+    // Clear the old rows first: a Sources change starts this request while the
+    // previous source's suggestions are still on screen.
+    this->searchSuggest->showSkeleton();
     // offline: the server suggestions (recentlyAdded) are unavailable — seed
     // the grid with the whole downloaded catalog instead (SPEC §4.4)
     if (NetworkState::isOffline()) {
@@ -379,6 +382,9 @@ void SearchTab::doSuggest() {
 void SearchTab::doSearch(const std::string& searchTerm) {
     // a query from before a Sources change must not replace the reloaded grid
     const uint64_t generation = ++this->searchGeneration;
+    // The source-change callback runs this without going through updateInput;
+    // clear the old results before waiting so they cannot look current.
+    this->searchSuggest->showSkeleton();
     // offline: search the local catalog (title contains, case-insensitive)
     // instead of the server (SPEC §4.4)
     if (NetworkState::isOffline()) {
@@ -410,6 +416,7 @@ void SearchTab::doSearch(const std::string& searchTerm) {
         [ASYNC_TOKEN, generation](const std::string& ex) {
             ASYNC_RELEASE
             if (generation != this->searchGeneration) return;
+            this->searchSuggest->setError(ex);
             brls::Application::notify(ex);
         });
 }
@@ -421,7 +428,6 @@ void SearchTab::updateInput() {
         this->inputLabel->setTextColor(theme.getColor("font/grey"));
         this->buildHistoryChips();
         this->suggestHeader->setTitle("main/search/suggest"_i18n);
-        this->searchSuggest->showSkeleton();
         this->doSuggest();
     } else {
         this->inputLabel->setText(this->currentSearch);
@@ -430,7 +436,6 @@ void SearchTab::updateInput() {
             this->historyBox->setVisibility(brls::Visibility::GONE);
         }
         this->suggestHeader->setTitle("main/search/results"_i18n);
-        this->searchSuggest->showSkeleton();
         this->doSearch(this->currentSearch);
     }
 }

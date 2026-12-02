@@ -6,6 +6,8 @@
 
 #include <borealis.hpp>
 
+#include <string>
+
 class SearchList;
 
 class SearchResult : public brls::Box {
@@ -16,6 +18,10 @@ public:
     static brls::View* create();
 
 private:
+    void reload();
+
     BRLS_BIND(SearchList, searchMovie, "search/movie");
     BRLS_BIND(SearchList, searchSeries, "search/series");
+    std::string searchTerm;
+    brls::Event<>::Subscription sourcesSub {};
 };

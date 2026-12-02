@@ -6,6 +6,8 @@
 
 #include <borealis.hpp>
 
+#include <cstdint>
+
 class HRecyclerFrame;
 
 class SearchList : public brls::Box {
@@ -23,4 +25,7 @@ private:
     
     std::string itemType;
     size_t pageSize = 10;
+    // A source change starts a new request for the same term; a reply that
+    // started before it must not repaint the cleared list.
+    uint64_t requestGeneration = 0;
 };
