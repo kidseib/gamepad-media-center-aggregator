@@ -22,7 +22,7 @@ Hard-won details (each one cost a CI run):
 
 Usage:
   run_desktop.py run scenarios/ps4flix-desktop.txt
-  run_desktop.py launch | key down right a | shot home | bt | sleep 2 | quit
+  run_desktop.py launch | key down right a | click 350 850 | shot home | bt | sleep 2 | quit
 
 Environment: APP_BINARY (default build_desktop/GMCACinema), DISPLAY, SHOTS_DIR,
 KEY_DELAY, WINDOW_NAME.
@@ -125,6 +125,20 @@ def focus():
     if _run(["xdotool", "windowfocus", wid]).returncode != 0:
         log(f"windowfocus {wid} failed")
     time.sleep(0.2)
+
+
+def click(args):
+    """Tap a screen coordinate (root-window pixels). The sidebar's footer gear
+    is a tap target the D-pad route reaches only after every middle tab, so a
+    scenario that wants Settings can go straight to it."""
+    focus()
+    if len(args) != 2:
+        sys.exit("click needs x y")
+    x, y = args
+    r = _run(["xdotool", "mousemove", x, y, "click", "1"])
+    if r.returncode != 0:
+        log(f"click {x},{y} rc={r.returncode} {r.stderr.strip()}")
+    time.sleep(KEY_DELAY * 1.5)
 
 
 def key(names):
@@ -273,6 +287,8 @@ def run_scenario(path):
                 quit_app()
             elif cmd == "key":
                 key(args)
+            elif cmd == "click":
+                click(args)
             elif cmd == "shot":
                 shot(args[0])
             elif cmd == "shot?":
@@ -306,6 +322,8 @@ if __name__ == "__main__":
         launch()
     elif action == "key":
         key(sys.argv[2:])
+    elif action == "click":
+        click(sys.argv[2:])
     elif action == "shot":
         shot(sys.argv[2])
     elif action == "quit":

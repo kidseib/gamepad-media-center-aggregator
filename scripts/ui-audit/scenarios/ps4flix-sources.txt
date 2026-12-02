@@ -16,16 +16,10 @@ key left
 sleep 1
 key left
 sleep 2
-key down
-sleep 2
-key down
-sleep 2
-key down
-sleep 2
-key down
-sleep 2
-key down
-sleep 3
+# Settings is the gear in the sidebar footer; tapping it avoids depending on
+# how many D-pad steps each tab layout puts between Home and the footer.
+click 352 848
+sleep 4
 shot? 02-settings
 key right
 sleep 1
