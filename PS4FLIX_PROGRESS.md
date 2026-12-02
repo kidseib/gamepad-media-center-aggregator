@@ -9,10 +9,10 @@ release tag is unchanged.
 
 | | |
 |---|---|
-| Current code HEAD | `5bb5efa0` — beta.2: catalog coverage + scope-survives-rebuild fix |
+| Current code HEAD | `efd804e4` — beta.3: per-source scope + filtered-failure notice |
 | Repository tip | `ps4flix-freebuff` and `cinema-development` share this work |
-| Version | 2.2.4, published as **`cinema-v2.2.4-beta.2`** (latest) and beta.1 testing prereleases |
-| Release assets | beta.2 `PS4flix-PS4-2.2.4.pkg` (67,502,080 B, SHA-256 `fa6d19eb…`) + `SHA256SUMS.txt`; beta.1 remains available |
+| Version | 2.2.4, published as **`cinema-v2.2.4-beta.3`** (latest), beta.2 and beta.1 testing prereleases |
+| Release assets | beta.3 `PS4flix-PS4-2.2.4.pkg` (67,502,080 B, SHA-256 `b3875dbf…`) + `SHA256SUMS.txt`; beta.1/beta.2 remain available |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 This checkpoint publishes the validated 2.2.4 development line as clearly
@@ -20,7 +20,8 @@ marked prereleases and closes the remaining source-management UI gaps from
 SRC-01: per-source filtering of the unified grid, an honest partial-load line,
 and provider attribution on details. SRC-01 itself is not reopened. Beta.2
 repairs the diagnostics and saved-scope defects that beta.1's first desktop
-capture and review exposed.
+capture and review exposed; beta.3 makes the scope check per source and reports
+a filtered source that dies.
 
 ## 2.2.4-beta.1 — testing release
 
@@ -82,6 +83,22 @@ capture and review exposed.
 - **L0 gates the package.** `cinema-ps4` now runs all 54 L0 files in a separate
   job before `build-ps4`, and the release job depends on the build.
 
+## 2.2.4-beta.3 — per-source scope and filtered failure
+
+- **Scope resolution is per saved source.** `AggregatedBackend::catalogResolved(id)`
+  answers for that source's own catalog (a resolved section list or a recorded
+  failure), not for the backend as a whole. Another source answering first can
+  no longer clear a scope whose source is still loading, so page 0 and page 1
+  stay on one `GridQuery::sourceId` and one cache key.
+- **A scoped grid names a dead source.** A filtered page whose selected source
+  failed now posts `Jellyfin · NAS did not answer` (or `The selected source did
+  not answer`) through `gridFilteredNote`. A source that answered with zero rows
+  remains a valid empty library and stays quiet. The backend-rejected-scope
+  fallback still clears the saved id and retries unfiltered.
+- **Tested:** `resolveSourceScope` per-source semantics and `gridFilteredNote`
+  are pure L0 checks; the picker/dialog and a real filtered page are still not
+  driven end-to-end or captured.
+
 ## Verification
 
 - **beta.2 release:** `cinema-ps4` tag run **46931289402** passed the new L0 job,
@@ -90,6 +107,14 @@ capture and review exposed.
   package is **67,502,080 bytes**, SHA-256
   **`fa6d19ebc937e561d4d7149649b09366403dd5086116abc5ee373ea6e5ae201e`**;
   `sha256sum -c SHA256SUMS.txt` and GitHub's asset digest agree.
+- **beta.3 release:** `cinema-ps4` tag run **46933898730** passed the L0 job,
+  built artifact `PS4flix-PS4-85` and published the **prerelease**
+  `cinema-v2.2.4-beta.3`. The downloaded package is **67,502,080 bytes**,
+  SHA-256 **`b3875dbf772b536e3995d4030c8f64aa384e450e9aa57d3b9d198e313be5e884`**;
+  `sha256sum -c SHA256SUMS.txt` and GitHub's asset digest agree.
+- **beta.3 branch validation:** `cinema-ps4` run **46933220932** passed `l0` and
+  `build-ps4` on `efd804e4`; `ui-capture` run **46933220941** passed all five
+  scenarios.
 - **beta.2 branch validation:** `cinema-ps4` run **46929877171** passed `l0` and
   `build-ps4` on `5bb5efa0`; `ui-capture` run **46929877170** passed all five
   scenarios. The sources frame (artifact `PS4flix-desktop-sources-59`, SHA-256
@@ -132,7 +157,8 @@ capture and review exposed.
   described above. The **Source picker dialog and the movie detail
   attribution line were not captured**; the pure selection and coverage helpers
   are exercised by L0, but the dialog itself and the real backend filter branch
-  are compiled rather than driven end-to-end.
+  are compiled rather than driven end-to-end. The **filtered-source failure
+  note** is also pure-tested, not captured.
 - The notice and picker strings are English-only, like the Sources screen.
 - The notice covers a combined grid. A source whose catalog listing fails is
   now counted in the notice as "did not answer"; the `Library` fan-out's own
