@@ -66,8 +66,9 @@ The unified **All movies** / **All shows** grid gains a per-library **Source** s
 applied by the aggregate backend (`GridQuery::sourceId`) before paging, so a filtered page is that
 source's own order and total rather than a hidden subset of the merge; the filter is part of the
 grid cache key, and a saved source that no longer exists falls back to all sources. An unfiltered
-grid now reports a one-source page on the diagnostics line, naming whether the other sources failed
-or were switched off (`api/aggregate/grid.hpp`, `tests/test_grid_source_filter.cpp`, 32 checks).
+grid now reports a one-source page on the diagnostics line, naming whether the other sources failed,
+were switched off or missed the fan-out deadline (`api/aggregate/grid.hpp`,
+`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 32 checks).
 Movie details list the servers carrying the title and the provider the selected version will use.
 
 ### Playback follows the source the row came from, not the file path alone

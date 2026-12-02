@@ -9,10 +9,10 @@ release tag is unchanged.
 
 | | |
 |---|---|
-| Current code HEAD | `b4bf61f7` — SRC-02/03/04 increment |
+| Current code HEAD | `794aede3` — SRC-02/03/04 increment + deadline notice fix |
 | Repository tip | `ps4flix-freebuff` and `cinema-development` share this work |
 | Version | 2.2.4, published as the **`cinema-v2.2.4-beta.1` testing prerelease** |
-| Release assets | one `PS4flix-PS4-2.2.4.pkg` + `SHA256SUMS.txt`, built by CI from the tag |
+| Release assets | one `PS4flix-PS4-2.2.4.pkg` (67,436,544 B, SHA-256 `8cd56c01…`) + `SHA256SUMS.txt` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 This checkpoint publishes the validated 2.2.4 development line as a clearly
@@ -62,13 +62,21 @@ and provider attribution on details. SRC-01 itself is not reopened.
 - The changed UI/aggregate sources pass a standalone syntax check against the
   in-tree Borealis headers. `media_movie.cpp` needs the CI toolchain's mpv and
   lunasvg headers, so its full compile is the PS4 CI job, not a local check.
-- `cinema-ps4` builds one package from `cinema-v2.2.4-beta.1` and attaches it
-  with `SHA256SUMS.txt`; the release job verifies the tag against
-  `CMakeLists.txt` and exactly one `.pkg`. Run/artifact data is recorded below
-  once the tag run finishes.
-- `ui-capture` runs the five desktop scenarios against local mock servers; it is
-  dispatched for this commit because the UI files changed. A green capture is
-  desktop GLFW/llvmpipe evidence, not a PS4 result.
+- `cinema-ps4` tag run **46920243769** (build-ps4 and release jobs) succeeded at
+  `794aede3` and published the **prerelease**
+  `cinema-v2.2.4-beta.1` with exactly two assets, `PS4flix-PS4-2.2.4.pkg` and
+  `SHA256SUMS.txt`, from artifact `PS4flix-PS4-80`. The downloaded package is
+  67,436,544 bytes, its computed SHA-256 is
+  `8cd56c01fc2cbae0baa4b7b70111a61a443d109d463dbcdb3946a7cf3171cccd`, and
+  `sha256sum -c SHA256SUMS.txt` plus GitHub's own asset digest both agree.
+  Branch run **46920230198** also succeeded on the same commit.
+- `ui-capture` run **46920230185** passed all five desktop scenarios (happy,
+  slow, unavailable, hang, sources) on `794aede3`. The sources frames show the
+  real diagnostics line under the unfiltered merged grid:
+  `Movies · Only Second Server is contributing: Mock Jellyfin is switched off`,
+  while the single-source happy Movies frame shows no notice. The Sources
+  screen renders three rows with Connected/Error state and its controller
+  hints. A green capture is desktop GLFW/llvmpipe evidence, not a PS4 result.
 - Earlier on the 2.2.4 line: `cinema-ps4` run 46862293319 on `c5dd3a3f` built
   artifact `PS4flix-PS4-73` (package SHA-256
   `e1f76a62e4d221ace7fa3ddb283c948a203e24f0ab4dcc6a4d46920c12d2be30`), and
@@ -78,10 +86,10 @@ and provider attribution on details. SRC-01 itself is not reopened.
 
 - **No physical PS4** ran this build. No console verification, no install, no
   controller session on hardware.
-- The new grid picker, diagnostics line and detail attribution were **not
-  visually inspected**. The desktop capture job exercises the app and its mock
-  servers, but a green job is not a reviewed frame; no frame content from this
-  commit is claimed here.
+- The diagnostics line was visually inspected in the sources capture frame
+  described above. The **Source picker dialog and the movie detail
+  attribution line were not captured**; the picker's behaviour is covered by
+  L0 logic tests and the PS4 compile, not by a reviewed frame.
 - The notice and picker strings are English-only, like the Sources screen.
 - The notice covers a combined grid. A source that fails during the section
   listing is reported by the existing `Library` fan-out diagnostics, not by the
