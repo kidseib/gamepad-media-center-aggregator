@@ -54,6 +54,10 @@ previous source name cannot remain on screen.
 
 - `cinema-ps4` run **46953889732** (build 95) passed L0 and the PS4 build on `7318b42c`;
   `ui-capture` run **46953889617** passed all nine scenarios.
+- Release run **46959618228** published `cinema-v2.2.4-beta.4` with exactly one
+  `PS4flix-PS4-2.2.4.pkg` (67,567,616 bytes) and `SHA256SUMS.txt`; SHA-256
+  `dd772955c34df9b51814b4835ed8253ea2fecd0bb7234dc15980cf57c55864bc`, verified
+  with `sha256sum -c` and against GitHub's asset digest.
 - L0: **55/55 files pass** on Linux. `tests/test_source_badges.cpp` adds 45 checks for duplicate
   labels, stable-id ordering, catalog-only/confirmed wording and the unattributed legacy case;
   `tests/test_grid_source_filter.cpp` grows to 80 checks, including the no-stale-label rule.

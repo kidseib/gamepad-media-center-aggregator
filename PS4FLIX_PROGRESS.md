@@ -11,8 +11,8 @@ release tag is unchanged.
 |---|---|
 | Current code HEAD | `7318b42c` — beta.4: provenance badges, honest attribution, visible scope |
 | Repository tip | `ps4flix-freebuff` and `cinema-development` share this work |
-| Version | 2.2.4, release candidate **`cinema-v2.2.4-beta.4`**; beta.3/beta.2/beta.1 testing prereleases remain available |
-| Release assets | beta.4 publishes one `PS4flix-PS4-2.2.4.pkg` + `SHA256SUMS.txt`; the verified hash is recorded below after publication |
+| Version | 2.2.4, published as **`cinema-v2.2.4-beta.4`**; beta.3/beta.2/beta.1 testing prereleases remain available |
+| Release assets | beta.4 has exactly `PS4flix-PS4-2.2.4.pkg` + `SHA256SUMS.txt`; SHA-256 **`dd772955c34df9b51814b4835ed8253ea2fecd0bb7234dc15980cf57c55864bc`**, verified below |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 This checkpoint closes SRC-03 and the SRC milestone: an opt-in, persisted
@@ -160,8 +160,11 @@ are accepted and are not reopened here.
   (`PS4flix-desktop-badges-duplicate-70`) stacks both hosts under each poster
   and its detail line names both catalogs and the selected playback source; the
   `filtered` frame shows `Movies · Mock Jellyfin (jellyfin · 127.0.0.1:8097)`.
-  Exact asset hash and release
-  run are recorded after the tag is published.
+- **beta.4 release:** tag run **46959618228** passed `l0`, `build-ps4` and the
+  `release` job, publishing the **prerelease** `cinema-v2.2.4-beta.4` with
+  exactly two assets. The downloaded package is **67,567,616 bytes**, SHA-256
+  **`dd772955c34df9b51814b4835ed8253ea2fecd0bb7234dc15980cf57c55864bc`**;
+  `sha256sum -c SHA256SUMS.txt` and GitHub's asset digest agree.
 - **beta.3 branch validation:** `cinema-ps4` run **46933220932** passed `l0` and
   `build-ps4` on `efd804e4`; `ui-capture` run **46933220941** passed all five
   scenarios.
