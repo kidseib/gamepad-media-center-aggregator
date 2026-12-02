@@ -9,6 +9,51 @@ GitHub release body (see `docs/RELEASING-CINEMA.md`).
 The `2.0.0-alpha.1` and `2.0.0-alpha.2` sections record CI-built package artifacts.
 The first tagged release is [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
 
+## [2.2.4-beta.2] - 2026-12-02 (testing prerelease)
+
+Second testing build of 2.2.4. It fixes what the beta.1 desktop sources capture exposed in the
+merged library. This is a prerelease for hardware testing, not a stable channel release, and it has
+not been installed or run on a physical PS4.
+
+### A failed catalog is named, not omitted
+
+A configured source whose catalog request (`/Views`) fails or times out has no libraries in the
+merge, so beta.1 dropped it from the diagnostics line entirely: the line named only a source the
+user had deliberately switched off. Catalog failures and timeouts are now recorded per source and
+counted in the same notice as `did not answer`. The sources capture that revealed this now runs an
+assertion that both the switched-off and the dead source are named.
+
+### Coverage counts sources, not libraries
+
+A server with two movie libraries contributed two tasks to one grid window, so a two-server install
+could read `2 of 3 sources are contributing` and a complete library could look partial. Task
+statuses are now folded per source: duplicate libraries count once, a source counts as contributing
+when any of its libraries answered, and a catalog failure is counted once even though it has no
+task. The picker also offers only sources that actually carry the current kind, so a show-only
+server can no longer be saved as a Movies scope that always errors.
+
+### A saved scope survives a live Sources change
+
+Switching a source off or reordering one rebuilds the aggregate. The rebuilt backend has no
+catalogs yet, and beta.1 cleared the saved per-library scope at that moment, fetching page 0
+unfiltered and potentially page 1 filtered under a different cache key. An active saved source is
+now kept while the new backend resolves its catalogs; once they are known, a source that does not
+carry the kind falls back to all sources and the grid retries unfiltered instead of keeping an
+error page. The one-shot catalog resolver also clears its guard after a failed retry.
+
+### Verification for this build
+
+- L0: **54/54 files pass** on Linux (`./tests/run.sh`); `tests/test_grid_source_filter.cpp` has
+  **72 checks**, including per-source folding, catalog-failure reporting, per-kind picker options
+  and scope preservation across a rebuild.
+- The `cinema-ps4` workflow now runs the L0 suite before `build-ps4`, and the release job depends on
+  that build, so a package cannot be published from a commit whose logic tests fail.
+- `ui-capture` runs the five desktop scenarios against local mock servers; the sources scenario
+  asserts the exact notice text for the switched-off and dead sources. A green capture is desktop
+  GLFW/llvmpipe evidence, not a PS4 result.
+- **No physical console ran this build.** The package is produced by GitHub Actions from this tag
+  with `SHA256SUMS.txt` next to it.
+
 ## [2.2.4-beta.1] - 2026-12-02 (testing prerelease)
 
 First testing build of 2.2.4: one PS4 package and `SHA256SUMS.txt`, built by CI from this tag.
@@ -68,7 +113,7 @@ source's own order and total rather than a hidden subset of the merge; the filte
 grid cache key, and a saved source that no longer exists falls back to all sources. An unfiltered
 grid now reports a one-source page on the diagnostics line, naming whether the other sources failed,
 were switched off or missed the fan-out deadline (`api/aggregate/grid.hpp`,
-`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 67 checks). A source
+`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 72 checks). A source
 whose catalog (`/Views`) request fails is named too, and coverage counts distinct sources: one
 server with two movie libraries is one source, never a phantom "2 of 3".
 Movie details list the servers carrying the title and the provider the selected version will use.

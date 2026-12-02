@@ -15,6 +15,26 @@
 
 namespace aggregate {
 
+/// Error text when a saved/filter scope names a source that has no library of
+/// the requested kind. The UI uses the same constant to clear the scope and
+/// retry unfiltered instead of leaving a permanent error page.
+inline constexpr const char* kNoLibraryOfKind = "This source has no library of this kind";
+
+/// Which saved source scope to use. `catalogsKnown` is false while a rebuilt
+/// backend has not yet resolved any source's libraries; in that state a saved
+/// id is kept if its source is still active, not cleared just because the
+/// catalog is temporarily empty. Once catalogs are known, only a source that
+/// actually carries this kind survives; everything else falls back to all.
+inline std::string resolveSourceScope(const std::string& saved, bool catalogsKnown,
+    const std::vector<std::string>& activeIds, const std::vector<std::string>& kindIds) {
+    if (saved.empty()) return {};
+    const auto has = [&saved](const std::vector<std::string>& ids) {
+        return std::find(ids.begin(), ids.end(), saved) != ids.end();
+    };
+    if (!catalogsKnown) return has(activeIds) ? saved : std::string();
+    return has(kindIds) ? saved : std::string();
+}
+
 /// Index of the configured source with this stable AppServer id, or -1.
 /// Ids, not list positions: a Sources reorder must not retarget a filter.
 inline int sourceIndexById(const std::vector<std::string>& ids, const std::string& id) {

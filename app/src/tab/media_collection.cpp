@@ -379,9 +379,19 @@ std::vector<std::pair<std::string, std::string>> MediaCollection::sourceFilterOp
 
 std::string MediaCollection::validSourceFilter(const std::string& id) const {
     if (id.empty() || !this->combinedSection()) return {};
-    for (const auto& s : this->sourceFilterOptions())
-        if (s.first == id) return id;
-    return {};  // the source was disabled or removed while the grid was open
+    auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
+    if (!agg) return {};
+    std::vector<std::string> active;
+    for (const auto& s : agg->sources()) active.push_back(s.id);
+    // Only a real choice (two or more applicable sources) is persisted. While a
+    // rebuilt backend has not resolved its catalogs, keep an active id instead
+    // of clearing it: the backend will resolve sections and apply it to page 0,
+    // so page 0 and page 1 cannot end up under different cache keys.
+    std::vector<std::string> kinds;
+    const auto options = agg->sourcesWithKind(this->itemType);
+    if (options.size() >= 2)
+        for (const auto& s : options) kinds.push_back(s.first);
+    return aggregate::resolveSourceScope(id, agg->catalogsResolved(), active, kinds);
 }
 
 std::string MediaCollection::savedSourceId() const {
@@ -560,7 +570,7 @@ void MediaCollection::doRequest() {
                 this->recycler->notifyDataChanged();
             }
     };
-    auto onError = [ASYNC_TOKEN, reqStart, stage, started, source, generation](const std::string& ex) {
+    auto onError = [ASYNC_TOKEN, reqStart, stage, started, source, generation, q](const std::string& ex) {
         ASYNC_RELEASE
         if (generation != this->loadGeneration) return;
         this->pagePending = false;
@@ -570,6 +580,17 @@ void MediaCollection::doRequest() {
         // look identical from the outside.
         brls::Logger::warning("MediaCollection {}: page {} failed after {}: {}", this->itemId, reqStart,
             ui::secondsSince(started), ex);
+        // A saved scope can outlive its source's library (show-only server, or a
+        // catalog that returned only one kind). Drop it and retry unfiltered
+        // instead of leaving a permanent error page for the whole library.
+        if (reqStart == 0 && !q.sourceId.empty() && ex == aggregate::kNoLibraryOfKind) {
+            brls::Logger::info("MediaCollection {}: saved source has no {} library; showing all sources",
+                this->itemId, this->itemType);
+            this->sourceFilter.clear();
+            if (AppConfig::SYNC) this->saveFilter();
+            this->reload();
+            return;
+        }
         if (reqStart > 0) {
             brls::Application::notify(ex);
         } else {

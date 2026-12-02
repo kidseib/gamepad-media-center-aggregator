@@ -57,10 +57,11 @@ and provider attribution on details. SRC-01 itself is not reopened.
 ## Verification
 
 - L0 whole suite: **54/54 files pass** (`./tests/run.sh`, exit 0), including the
-  new `tests/test_grid_source_filter.cpp` (**67 checks**) for stable source-id
+  new `tests/test_grid_source_filter.cpp` (**72 checks**) for stable source-id
   selection, the filter inside the cache key, per-kind task selection and the
-  notice wording. The same file pins per-source (not per-library) coverage: a
-  server with two movie libraries is one contributing source.
+  notice wording. The same file pins per-source (not per-library) coverage (a
+  server with two movie libraries is one contributing source) and a saved scope
+  surviving a live Sources rebuild while the new backend resolves its catalogs.
 - The changed UI/aggregate sources pass a standalone syntax check against the
   in-tree Borealis headers. `media_movie.cpp` needs the CI toolchain's mpv and
   lunasvg headers, so its full compile is the PS4 CI job, not a local check.

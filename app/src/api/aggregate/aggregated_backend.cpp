@@ -70,9 +70,10 @@ void reportFanout(const std::string& label, const Fanout::Report& r) {
         }
         return;
     }
-    // Every source answered before the deadline: the line the capture job quotes
-    // to prove a load really finished on its own.
-    brls::Logger::info("aggregate: {} all {}/{} source(s) answered in {} ms ({})", label, r.answered, r.total, r.ms,
+    // Every slot returned before the deadline. "Returned", not "answered": an
+    // error callback also completes a slot, and naming it as success would
+    // contradict the catalog/grid warnings that name the actual failure.
+    brls::Logger::info("aggregate: {} all {}/{} source(s) returned in {} ms ({})", label, r.answered, r.total, r.ms,
         ui::sourceSummary());
 }
 
@@ -743,7 +744,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
         for (auto& task : tasks)
             if (task.first == scoped) kept.push_back(task);
         if (kept.empty()) {
-            if (error) error("This source has no library of this kind");
+            if (error) error(kNoLibraryOfKind);
             return;
         }
         tasks.swap(kept);
@@ -894,6 +895,11 @@ GridReport AggregatedBackend::gridReport(const std::string& sectionId, const med
         }
     }
     return gridChildrenReport(statuses, namesOf(sourceList));
+}
+
+bool AggregatedBackend::catalogsResolved() const {
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    return !sectionsByChild.empty();
 }
 
 std::vector<std::pair<std::string, std::string>> AggregatedBackend::sourcesWithKind(const std::string& kind) const {

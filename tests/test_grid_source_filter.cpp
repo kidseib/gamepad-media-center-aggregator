@@ -130,6 +130,20 @@ int main() {
         CHECK(outOfRange.failed[0] == "source 7");
     }
 
+    // ---- a saved scope across a live catalog rebuild ------------------------
+    {
+        const std::vector<std::string> active{"srv-a", "srv-b"};
+        // Right after a Sources change the rebuilt backend has no catalogs yet:
+        // keep the saved id while its source is still active, so page 0 and page
+        // 1 use the same scope instead of switching to all sources.
+        CHECK(resolveSourceScope("srv-a", false, active, {}) == "srv-a");
+        CHECK(resolveSourceScope("gone", false, active, {}).empty());
+        // Once catalogs are known, a source without this kind falls back to all.
+        CHECK(resolveSourceScope("srv-b", true, active, {"srv-a"}).empty());
+        CHECK(resolveSourceScope("srv-a", true, active, {"srv-a", "srv-b"}) == "srv-a");
+        CHECK(resolveSourceScope("", true, active, active).empty());
+    }
+
     // ---- cache identity -----------------------------------------------------
     {
         const std::string all = gridCacheKey("agg:all:movie", "addedAt", true, false, "", 0, "", 60);

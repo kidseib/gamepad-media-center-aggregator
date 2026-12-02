@@ -204,6 +204,10 @@ public:
     /// must not offer a source that has no such library: choosing it would be a
     /// saved scope that can only error. Empty until listSections() has run.
     std::vector<std::pair<std::string, std::string>> sourcesWithKind(const std::string& kind) const;
+    /// Whether any source has answered its catalog on this backend instance.
+    /// False right after a live Sources rebuild: a saved scope must be kept if
+    /// its source is still active instead of being cleared before resolution.
+    bool catalogsResolved() const;
 
 private:
     struct Child {
