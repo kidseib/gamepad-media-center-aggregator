@@ -72,8 +72,18 @@ public:
     /// serves the path, else the preferred source.
     int childFor(const std::string& partKey, int hint, int childCount) const {
         const int fallback = (hint >= 0 && hint < childCount) ? hint : 0;
-        auto route = find(partKey, fallback);
-        return route ? route->child : fallback;
+        auto owners = ownersOf(partKey);
+        // No entry: the hint is all we know, and the clicked row's source is
+        // authoritative (the table is a bounded cache that clears itself).
+        if (owners.empty()) return fallback;
+        for (const auto& r : owners)
+            if (r.child == fallback) return fallback;
+        // The path is known but not on the hinted source: a fallback key chosen
+        // from another row, or a stale id. Use a source that actually serves it.
+        SourceRoute best = owners.front();
+        for (const auto& r : owners)
+            if (r.child < best.child) best = r;
+        return best.child;
     }
 
     /// The preferred source that serves this path, for a caller with no row

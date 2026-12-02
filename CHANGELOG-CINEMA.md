@@ -32,7 +32,7 @@ Downloads are source-qualified too: the queue asks the backend which source the 
 credentials. A part with no source of its own uses the only source that serves the path when there
 is one, and the preferred source (logged) when the path is ambiguous — never the server whose
 registration happened to be recorded last.
-`tests/test_playback_route.cpp` holds the collision rules (34 checks).
+`tests/test_playback_route.cpp` holds the collision rules (36 checks).
 
 logic-tested only; not built, not packaged, not console-verified.
 

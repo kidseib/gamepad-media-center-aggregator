@@ -112,6 +112,10 @@ int main() {
     CHECK(table.childFor(path, 1, 2) == 1);
     CHECK(table.childFor(path, -1, 2) == 0);
     CHECK(table.childFor("/media/Movies/Heat.mkv", -1, 2) == 1);
+    // A hint that names a source the table knows does NOT serve the path (a
+    // fallback key taken from another row) resolves to a source that has it.
+    CHECK(table.childFor("/media/Movies/Heat.mkv", 0, 2) == 1);
+    CHECK(table.childFor(path, 2, 3) == 0);
 
     // Clearing drops every route (the bounded cache being rebuilt).
     table.clear();

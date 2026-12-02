@@ -431,6 +431,9 @@ void DownloadManager::doDownload(DownloadItem& item) {
     std::string partKey = item.partKey;
     std::string url = this->buildDownloadUrl(item);
     std::string itemDir = this->downloadDir() + "/" + itemId;
+    // The source the row came from, read before the worker starts: the worker
+    // only gets copies, and the URL and token must belong to the same server.
+    const int sourceChild = AppConfig::instance().backend().sourceOf(itemId);
     // whose bytes the partial file holds, if any: this source's continue (download_end.hpp);
     // from now on they're this source's
     std::string resumeKey = item.resumeKey;
@@ -447,7 +450,8 @@ void DownloadManager::doDownload(DownloadItem& item) {
     // per-worker HTTP session and open a fresh one below: this transfer installs
     // a progress callback + cancel token that would otherwise linger on the
     // shared session and leak into the next image/version task on that worker.
-    ThreadPool::instance().submit([this, itemId, thumb, partKey, url, itemDir, cancel, resumeKey](HTTP&) {
+    ThreadPool::instance().submit(
+        [this, itemId, thumb, partKey, url, itemDir, cancel, resumeKey, sourceChild](HTTP&) {
         // before the transfer: a cancel at startup, or no folder. A remove that came meanwhile
         // left the "removed" marker, which must win here too.
         auto resetQueue = [this, itemId](const std::string& error) {
@@ -491,7 +495,7 @@ void DownloadManager::doDownload(DownloadItem& item) {
         // per part, not per backend: on a merged row the file may live on another
         // server than the preferred one (its URL and its token belong together)
         auto& backend = AppConfig::instance().backend();
-        HTTP::Header header = backend.authHeadersFor(partKey, backend.sourceOf(item.itemId));
+        HTTP::Header header = backend.authHeadersFor(partKey, sourceChild);
 
         if (cancel->load()) {
             resetQueue("Cancelled");

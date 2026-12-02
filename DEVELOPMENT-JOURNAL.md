@@ -67,8 +67,18 @@ no entry, an out-of-range hint (a saved id for a removed source) falls back to t
 and only a hint-less ambiguous path uses the preferred source — logged. `sourceOf` now also rejects
 an out-of-range decoded source.
 
-Re-checked: the route test is now 34 checks, the L0 suite is still 47/47. Still logic-tested only —
-no desktop build, no package, no console.
+A third audit checked CI rather than the working tree and found the increment **did not build**: at
+`f62ec12d`, `build-ps4` failed at "Build PS4 package" and all four capture jobs at "Build (desktop)",
+because `doDownload`'s worker lambda never captured `item`
+(`app/src/utils/download.cpp:494: 'item' is not captured`). Fixed by reading the source once before
+`submit` (`const int sourceChild = backend.sourceOf(itemId)`) and passing that copy. The same audit
+showed a fallback key can name a path the hinted source does not serve, so `RouteTable::childFor`
+now resolves a known path to a source that actually serves it when the hint does not, and only
+falls back to the hint when the table has no entry at all.
+
+Re-checked locally: the route test is now 36 checks, the L0 suite is 47/47. The build claim now rests
+on CI, not on this workspace: `7a7a9ce5` built (route table only), `f62ec12d` did not, and the fix
+commit is the one to watch. Nothing here is packaged or console-verified.
 
 ### Verification actually run here
 

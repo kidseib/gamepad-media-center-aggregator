@@ -40,10 +40,11 @@ Named runs checked first: `cinema-ps4` [46772449573](https://github.com/kidseib/
 (happy/hang/slow success; `unavailable` stuck in `Install desktop dependencies` — a stuck runner
 step to rerun, not a product failure).
 
-**HEAD:** `77521ee2` — "Make a part's source hint authoritative and bounded" (on `ps4flix-freebuff`
-and fast-forwarded into `cinema-development`; CI run on this commit is the build evidence).
-**Next action:** confirm `cinema-ps4` builds `77521ee2`; then SRC-01 — the Sources screen (per-source
-status, enable/disable, refresh, retry, order, badges) on top of this routing.
+**HEAD:** the "fix the download worker build" commit on top of `77521ee2` (see `git log`); the
+`cinema-ps4` build of `f62ec12d` **failed** — the download worker lambda did not capture `item` —
+and the fix is what CI must turn green before this increment is claimed as built.
+**Next action:** confirm `cinema-ps4` builds the fix commit; then SRC-01 — the Sources screen
+(per-source status, enable/disable, refresh, retry, order, badges) on top of this routing.
 **Open CI note:** `ui-capture` run 46772449555's `unavailable` job was still stuck in `Install desktop
 dependencies`, which also blocks its rerun; a fresh push supersedes it.
 **Not done:** no `.pkg` built or packaged here, no screenshots, no console verification.
