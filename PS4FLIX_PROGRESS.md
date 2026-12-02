@@ -9,11 +9,11 @@ are unchanged.
 
 | | |
 |---|---|
-| Current CI HEAD | `ef87dacd75af21a78cdb53795cf0fced0ba59f1f` (the docs checkpoint follows) |
+| Current CI HEAD | `eea335eaedcae7b8152fcfdc8fa160ca77dd5ee5` (the docs checkpoint follows) |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Package on code HEAD | `PS4flix-PS4-62` — 66,859,490-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `323a802a…6b956d5d` |
-| Package ZIP | SHA-256 `7fa7e9b2…4696795f` |
+| Package on code HEAD | `PS4flix-PS4-64` — 24,835,541-byte artifact, `PS4flix-PS4-2.2.4.pkg` 25,427,968 bytes, SHA-256 `04bc7773…10ddb3` |
+| Package ZIP | SHA-256 `9d174df8…ca4e2fa` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -32,11 +32,13 @@ keeping the single-source and Classic paths intact.
   a source that was already off at freeze time has no slot and its old ids stay
   unavailable rather than being guessed onto another source.
 - **One live library.** `AppConfig::sourcesChanged` is the only configuration
-  change signal. Home, MediaCollection, Search, movie/show/season details and
-  DownloadManager subscribe. Disabling a source removes its rows from the
-  library already on screen and reloads, without a restart. A grid that held
-  the controller remembers that before its skeleton is shown and gives focus
-  back to the rebuilt first page, unless the user already moved to the sidebar.
+  change signal. Home, MediaCollection, SearchTab and the detailed SearchResult
+  page, movie/show/season details and DownloadManager subscribe. Disabling a
+  source removes its rows from the library already on screen and reloads,
+  without a restart. SearchTab and both SearchResult lists clear before their
+  new request; a stale reply is dropped by generation. A grid that held the
+  controller remembers that before its skeleton is shown and gives focus back
+  to the rebuilt first page, unless the user already moved to the sidebar.
 - **Unavailable states are explicit.** An item from a switched-off source can
   no longer open, play or download: details show a plain notice, playback and
   download refuse to resolve the id, and no URL, token or artwork is produced.
@@ -83,13 +85,13 @@ keeping the single-source and Classic paths intact.
   the browsable baseline proving an old `agg:0` id follows the enabled source
   past a disabled display slot.
 - `cinema-ps4` run
-  [46838801590](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838801590)
-  on code HEAD `ef87dacd` is green: `build-ps4` success, artifact
-  `PS4flix-PS4-62` (66,859,490 bytes; package 67,436,544 bytes, SHA-256
-  `323a802a8d0f8935f0b53797d307539b38bb35682eed7c43ad6bcb0c6b956d5d`); the
+  [46841730153](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730153)
+  on code HEAD `eea335ea` is green: `build-ps4` success, artifact
+  `PS4flix-PS4-64` (24,835,541 bytes; package 25,427,968 bytes, SHA-256
+  `04bc77739b51ad34c86dd6d58fd859cba8e18bb8a21797f9c36b16675010ddb3`); the
   `release` job is correctly skipped for a development checkpoint.
 - `ui-capture` run
-  [46838802034](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838802034)
+  [46841730339](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730339)
   is green on **attempt 1** (all five scenarios). The `sources` lifecycle job
   drives three local Jellyfin configurations — Mock :8096, Dead :8098 and
   Second :8097 — presses Y, and captures the complete lifecycle:
@@ -119,8 +121,8 @@ keeping the single-source and Classic paths intact.
     `aggregate: grid rendered 8 row(s) ... (Dead Server + Second Server)` and
     `config: unified library over 2 source(s)`.
 
-  Artifact `PS4flix-desktop-sources-48` (724,862 bytes, ZIP SHA-256
-  `08eb2517…68cd6949`). **Not console-verified**: the capture is the desktop
+  Artifact `PS4flix-desktop-sources-49` (725,966 bytes, ZIP SHA-256
+  `42ae0a02…caad70a8`). **Not console-verified**: the capture is the desktop
   GLFW build against local mock servers, not a physical PS4. **Not visually
   exercised**: Search and detail pages after the disable, and a refused
   playback/download, are code- and route-test-verified below, not captured.
@@ -130,7 +132,10 @@ keeping the single-source and Classic paths intact.
 ## Known limits
 
 - No physical PS4 or real remote Jellyfin/Plex/Emby server was exercised here;
-  the desktop capture uses local mock servers, including one dead source.
+  the desktop capture uses local mock servers, including one dead source. The
+  CI package size has varied between runs with no packaging change (25,427,968
+  bytes on artifact 64 vs 67,436,544 on artifacts 60–62); the SHA-256 in the
+  artifact is the identity to verify, and CI built the package successfully.
 - The source lifecycle is captured on Sources, Home and Movies. Search and
   movie/show/season detail after a disable are covered by their subscriptions,
   generation guards and unavailable notice in code, but are not visual captures.

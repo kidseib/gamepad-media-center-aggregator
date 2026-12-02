@@ -40,8 +40,8 @@ by another configured source goes there, and an ambiguous path falls back to the
 stale row source can no longer play a part that only another source owns while its download goes
 to that owner.
 
-CI-built on `ef87dacd`: `cinema-ps4` run 46838801590 uploaded the PS4 package, and `ui-capture`
-run 46838802034 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
+CI-built on `eea335ea`: `cinema-ps4` run 46841730153 uploaded the PS4 package, and `ui-capture`
+run 46841730339 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
 console-verified; the route rules themselves are logic-tested (`tests/test_playback_route.cpp`,
 36 checks).
 
@@ -84,9 +84,11 @@ backend — not a placeholder, and not the aggregate's mixed answer.
   A source already off at freeze time was not in that list; its old ids stay unavailable instead
   of being guessed onto another source.
 - **The library reloads at once.** `AppConfig` owns one `sourcesChanged` signal, fired on
-  enable/disable, reorder and server removal; Home, library grids and Search subscribe and reload,
-  so a switched-off source's rows leave the merged library the user is already looking at, without
-  reopening the tab or restarting. An item from a now-disabled source that is opened, played or
+  enable/disable, reorder and server removal; Home, library grids, SearchTab and the detailed
+  SearchResult page subscribe and reload, so a switched-off source's rows leave the merged library
+  the user is already looking at, without reopening the tab or restarting. SearchTab and both
+  SearchResult lists clear before the new request, and a reply that started before the change is
+  dropped by its generation. An item from a now-disabled source that is opened, played or
   downloaded afterwards gets a plain "switched off" answer — its id resolves to nothing, never to
   the source that now occupies the old slot — and no download URL or credentials are produced for it.
 - Focus is kept where the user is: a probe answering for another source does not snap the list back
@@ -108,11 +110,11 @@ baseline, and exclusion of a switched-off source without falling through to the 
 old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseline marker used from
 `AppConfig::init()` on a fresh install. The whole L0 suite is 50/50.
 
-CI-built on `ef87dacd`: `cinema-ps4` run
-[46838801590](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838801590)
-succeeded and uploaded artifact `PS4flix-PS4-62` (66,859,490 bytes; package 67,436,544 bytes,
-SHA-256 `323a802a8d0f8935f0b53797d307539b38bb35682eed7c43ad6bcb0c6b956d5d`); `ui-capture` run
-[46838802034](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838802034)
+CI-built on `eea335ea`: `cinema-ps4` run
+[46841730153](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730153)
+succeeded and uploaded artifact `PS4flix-PS4-64` (24,835,541 bytes; package 25,427,968 bytes,
+SHA-256 `04bc77739b51ad34c86dd6d58fd859cba8e18bb8a21797f9c36b16675010ddb3`); `ui-capture` run
+[46841730339](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730339)
 is green on all five scenarios on **attempt 1**. Its `sources` job uploaded the lifecycle capture:
 `03-sources.png` shows Mock Jellyfin, Dead Server and Second Server with `3 of 3 sources on`;
 `04-source-disabled.png` shows Mock Disabled/Off with `2 of 3 sources on` (the dead source is
@@ -128,7 +130,7 @@ leaving Sources,
 `07-home-after-disable.png` keeps focus visible on Home's first card with footer
 `Dead Server + Second Server`, and `08-movies-after-disable.png` shows the reloaded Movies grid with
 the same footer and focus visible on the Movies sidebar item. Sources artifact
-`PS4flix-desktop-sources-48` (724,862 bytes, ZIP SHA-256 `08eb2517…68cd6949`).
+`PS4flix-desktop-sources-49` (725,966 bytes, ZIP SHA-256 `42ae0a02…caad70a8`).
 **Not console-verified**: the capture uses local mock servers, including one dead source, not a
 physical PS4. **Not visually verified**: Search and detail pages after a disable, a refused
 Play/Download, and the neutral unresolved-row copy (all captured Sources shots were taken after

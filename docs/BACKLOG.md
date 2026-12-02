@@ -78,16 +78,16 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       browsable legacy baseline, source epochs on details, one eligibility rule, and queued-download
       revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
       `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), L0
-      50/50. Green on CI HEAD `ef87dacd`: `cinema-ps4` 46838801590 (artifact `PS4flix-PS4-62`,
-      66,859,490 bytes; package 67,436,544 bytes, SHA-256 `323a802a…6b956d5d`) and `ui-capture`
-      46838802034 (attempt 1, all five scenarios), whose
+      50/50. Green on CI HEAD `eea335ea`: `cinema-ps4` 46841730153 (artifact `PS4flix-PS4-64`,
+      24,835,541 bytes; package 25,427,968 bytes, SHA-256 `04bc7773…10ddb3`) and `ui-capture`
+      46841730339 (attempt 1, all five scenarios), whose
       `sources` job captures the enabled, disabled and error states: `03-sources.png` shows three
       rows and `3 of 3 sources on`; `04-source-disabled.png` shows Mock Off and `2 of 3 sources on`
       with the footer naming only `Dead Server + Second Server`; `05-source-error.png` has
       `X Retry` on the Error row and `06-source-healthy.png` has none; Y on the last connected row
       is refused in `06b-last-connected-guard.png`, while `06c-dead-disabled.png` and
       `06d-dead-reenabled.png` show the failed row is still switchable. Sources artifact
-      `PS4flix-desktop-sources-48` (724,862 bytes, ZIP SHA-256 `08eb2517…68cd6949`). Not
+      `PS4flix-desktop-sources-49` (725,966 bytes, ZIP SHA-256 `42ae0a02…caad70a8`). Not
       console-verified; capture uses local mock servers including one dead source; screen strings
       English-only.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
