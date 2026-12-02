@@ -333,6 +333,7 @@
       "font_q3": "No se muestran los subtítulos",
       "font_a3": "Coloca cualquier archivo ttf en {}/subfont.ttf"
     },
+    "sources": "Fuentes",
     "libraries": {
       "header": "Barra lateral",
       "description": "Reordena y oculta las pestañas de la barra lateral. Inicio y el perfil se quedan en su sitio. Este ajuste se guarda por servidor.",

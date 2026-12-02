@@ -345,6 +345,7 @@
       "font_q3": "Les sous-titres ne peuvent être affichés correctement.",
       "font_a3": "Copiez le fichier de police TTF approprié dans {}/subfont.ttf"
     },
+    "sources": "Sources",
     "libraries": {
       "header": "Barre latérale",
       "description": "Réorganisez et masquez les onglets de la barre latérale. L'onglet Accueil et le profil restent fixes. Réglage propre à ce serveur.",

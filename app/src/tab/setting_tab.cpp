@@ -26,6 +26,7 @@
 #include "view/mpv_core.hpp"
 #include "view/selector_cell.hpp"
 #include "view/library_manager.hpp"
+#include "view/sources_manager.hpp"
 #include "api/plex.hpp"
 #include "api/media/langs.hpp"
 #include "utils/dialog.hpp"
@@ -564,6 +565,14 @@ void SettingTab::onCreate() {
         brls::Dialog* dialog = new brls::Dialog(new SettingAbout());
         dialog->addButton("hints/ok"_i18n, []() {});
         dialog->open();
+        return true;
+    });
+
+    // Sources (SRC-01): every configured connection with its live state, an
+    // on/off switch, a connection check/retry and the order routing prefers.
+    // A detail view, like the sidebar manager, so the app shell stays visible.
+    btnSources->registerClickAction([](brls::View* view) -> bool {
+        ui::presentDetail(view, new SourcesManager());
         return true;
     });
 

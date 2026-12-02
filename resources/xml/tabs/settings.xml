@@ -19,6 +19,11 @@
             paddingBottom="@style/main/content_padding_top_bottom">
 
             <DisclosureCell
+                title="@i18n/main/setting/sources"
+                id="setting/sources"
+                marginBottom="16px" />
+
+            <DisclosureCell
                 title="@i18n/main/setting/libraries/header"
                 id="setting/libraries"
                 marginBottom="16px" />

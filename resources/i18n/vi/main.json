@@ -333,6 +333,7 @@
       "font_q3": "Phụ đề không hiển thị",
       "font_a3": "Đặt bất kỳ tệp ttf nào vào {}/subfont.ttf"
     },
+    "sources": "Nguồn",
     "libraries": {
       "header": "Thanh bên",
       "description": "Sắp xếp lại và ẩn các thẻ ở thanh bên. Nhà và hồ sơ giữ nguyên vị trí. Cài đặt này được lưu riêng cho từng máy chủ.",

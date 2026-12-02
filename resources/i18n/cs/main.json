@@ -333,6 +333,7 @@
       "font_q3": "Titulky se nezobrazily",
       "font_a3": "Vložte libovolný soubor ttf do {}/subfont.ttf"
     },
+    "sources": "Zdroje",
     "libraries": {
       "header": "Postranní panel",
       "description": "Změňte pořadí a skryjte karty postranního panelu. Domů a profil zůstávají na svém místě. Toto nastavení se ukládá pro každý server zvlášť.",

@@ -333,6 +333,7 @@
       "font_q3": "Untertitel werden nicht angezeigt",
       "font_a3": "Lege eine beliebige ttf-Datei unter {}/subfont.ttf ab"
     },
+    "sources": "Quellen",
     "libraries": {
       "header": "Seitenleiste",
       "description": "Ordne die Tabs der Seitenleiste neu an oder blende sie aus. Home und Profil bleiben an ihrem Platz. Diese Einstellung wird pro Server gespeichert.",

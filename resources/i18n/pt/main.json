@@ -333,6 +333,7 @@
       "font_q3": "As legendas não foram apresentadas",
       "font_a3": "Coloque qualquer ficheiro ttf em {}/subfont.ttf"
     },
+    "sources": "Fontes",
     "libraries": {
       "header": "Barra lateral",
       "description": "Reordene e oculte as abas da barra lateral. O Início e o perfil ficam no lugar. Esta definição é guardada por servidor.",

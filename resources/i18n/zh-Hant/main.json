@@ -333,6 +333,7 @@
       "font_q3": "字幕無法顯示",
       "font_a3": "將任意 ttf 檔案放到 {}/subfont.ttf"
     },
+    "sources": "來源",
     "libraries": {
       "header": "側邊欄",
       "description": "重新排序或隱藏側邊欄標籤。首頁和個人檔案保持固定。此設定會依伺服器分別儲存。",
