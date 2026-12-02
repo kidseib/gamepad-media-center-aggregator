@@ -629,6 +629,21 @@ std::vector<std::string> AppConfig::disabledSources() const {
 
 void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
     auto list = this->disabledSources();
+    if (disabled) {
+        // Refuse to switch off the last source that is on: the app would have
+        // nothing to browse, and a request with no source behind it is how
+        // "enabled" turns into a hang rather than an empty library.
+        int others = 0;
+        for (const auto& s : this->servers) {
+            if (s.id == serverId) continue;
+            if (std::find(list.begin(), list.end(), s.id) != list.end()) continue;
+            ++others;
+        }
+        if (others == 0) {
+            brls::Logger::warning("config: '{}' is the last source on; keeping it enabled", serverId);
+            return;
+        }
+    }
     auto it = std::find(list.begin(), list.end(), serverId);
     if (disabled && it == list.end())
         list.push_back(serverId);
@@ -747,8 +762,10 @@ media::Backend& AppConfig::backend() {
         // the unified library is empty rather than falling back to one of them.
         if (this->unifiedLibrary()) {
             auto sources = buildUnifiedSources(*this);
-            const bool allDisabled = sources.empty() && !this->disabledSources().empty();
-            if (this->servers.size() > 1 || allDisabled) {
+            // Multi-source only: an empty aggregate would have nothing to answer
+            // its non-fan-out verbs, and Sources refuses to switch off the last
+            // source, so this list is non-empty for every UI path.
+            if (this->servers.size() > 1) {
                 brls::Logger::info("config: unified library over {} source(s)", sources.size());
                 this->activeBackend = new aggregate::AggregatedBackend(std::move(sources));
                 return *this->activeBackend;

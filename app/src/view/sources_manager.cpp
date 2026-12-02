@@ -80,7 +80,7 @@ const std::string sourcesXML = R"xml(
             id="sources/desc"
             fontSize="15"
             horizontalAlign="center"
-            text="Every connection the library uses. A is move, Y is on/off, X checks the connection."
+            text="Every connection the library uses. A is move, Y is on/off, X checks this source, LB checks all."
             marginBottom="20" />
 
         <brls:ScrollingFrame
@@ -187,6 +187,10 @@ public:
         });
         this->registerAction("Check", brls::BUTTON_X, [mgr, index](brls::View*) {
             mgr->refreshOne(index);
+            return true;
+        });
+        this->registerAction("Refresh all", brls::BUTTON_LB, [mgr](brls::View*) {
+            mgr->refreshAll();
             return true;
         });
         this->registerAction(
@@ -311,7 +315,7 @@ void SourcesManager::rebuild() {
         if (s.enabled) ++active;
     if (this->desc)
         this->desc->setText(std::to_string(active) + " of " + std::to_string(this->statuses.size()) +
-                            " sources active. A is move, Y is on/off, X checks the connection.");
+                            " sources active. A is move, Y is on/off, X checks this source, LB checks all.");
 
     for (int i = 0; i < (int)this->statuses.size(); i++)
         this->rowsBox->addView(new SourceRow(this, i, this->statuses[i]));
@@ -354,6 +358,18 @@ void SourcesManager::toggleEnabled(int index) {
     if (index < 0 || index >= (int)this->statuses.size()) return;
     const SourceStatus& s = this->statuses[index];
     const bool disable = s.enabled;
+    if (disable) {
+        int active = 0;
+        for (const auto& other : this->statuses)
+            if (other.enabled) ++active;
+        if (active <= 1) {
+            // Nothing would be left to browse: say so instead of switching the
+            // library off behind the user's back.
+            brls::Logger::warning("sources: '{}' is the last source on; keep it", s.id);
+            brls::Application::notify("Keep at least one source on. Add another source first.");
+            return;
+        }
+    }
     AppConfig::instance().setSourceDisabled(s.id, disable);
     this->pendingFocus = index;
     // Live state for the new configuration (disabled sources are not probed).
@@ -367,9 +383,9 @@ void SourcesManager::refreshOne(int index) {
     if (index < 0 || index >= (int)this->statuses.size()) return;
     const SourceStatus& s = this->statuses[index];
     if (!s.enabled) {
-        // Retry of a disabled row: switch it back on (its state cannot improve
-        // while it is excluded from every request).
-        this->toggleEnabled(index);
+        // Checking must not change configuration: a disabled row is only ever
+        // switched on with Y, never as a side effect of X.
+        brls::Application::notify("This source is off. Press Y to switch it on.");
         return;
     }
     this->pendingFocus = index;

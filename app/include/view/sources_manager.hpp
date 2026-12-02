@@ -14,7 +14,8 @@
                routing preference: merged-row owner, autoplay, download fallback)
       Y        enable / disable the focused source (persisted; the backend is
                rebuilt so browsing and playback stop using it at once)
-      X        refresh the focused source (its retry affordance when in error)
+      X        check the focused source (its retry when in error; it never
+               switches a disabled source on — that is Y)
       LB       refresh every source
       B        back (host)
 
