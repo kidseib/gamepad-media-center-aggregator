@@ -1280,10 +1280,12 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
         int owners = 0;
         {
             std::lock_guard<std::mutex> lock(cacheMutex);
-            route = routes.find(key, idChild);
-            // An id with no source (offline cache, a saved link) must still go to
-            // a server that actually serves this path: prefer the first owner.
-            if (!route && !prefixed) route = routes.firstOwner(key);
+            // Use the same (path, source) selection as downloadUrlFor and
+            // authHeadersFor: a row's source is authoritative when it serves the
+            // path; a version/path only another configured source serves goes to
+            // that source; an ambiguous path falls back to the row's source.
+            const int routed = routes.childFor(key, prefixed ? idChild : -1, (int)children.size());
+            route = routes.find(key, routed);
             owners = routes.owners(key);
         }
         if (route) {

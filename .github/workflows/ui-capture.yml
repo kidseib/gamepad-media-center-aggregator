@@ -288,6 +288,11 @@ jobs:
               grep -E "sources: '[^']+' disabled" "$log" >/dev/null || {
                 echo "the Y toggle did not disable a source: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
+              # The dead source is enabled but unreachable: it must not satisfy the
+              # last-source guard, or the next Y would leave a dead-only library.
+              grep -F "sources: 'second-server' is the last connected source; keep it" "$log" >/dev/null || {
+                echo "the last connected source guard did not fire: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
               grep -F "config: unified library over 2 source(s)" "$log" >/dev/null || {
                 echo "the backend was not rebuilt with the switched-off source removed"
                 exit 1; }

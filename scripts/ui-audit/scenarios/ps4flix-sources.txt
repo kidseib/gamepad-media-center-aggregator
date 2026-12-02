@@ -64,6 +64,11 @@ shot? 05-source-error
 key down
 sleep 1
 shot? 06-source-healthy
+# Y on the last connected source: the dead one is configured but unreachable,
+# so the app must keep this working source on instead of leaving a dead end.
+key y
+sleep 1
+shot? 06b-last-connected-guard
 # Leave the overlay, return to the sidebar and open Home: the disabled source's
 # rows and its name must be gone from the reloaded library.
 key b

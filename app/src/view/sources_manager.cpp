@@ -55,9 +55,9 @@ std::string detailFor(const SourceStatus& s) {
         case SourceStatus::State::Error: return s.error;
         case SourceStatus::State::Disabled: return "Off: not browsed, not played, not used for downloads.";
         case SourceStatus::State::Probing: return "Contacting the source…";
-        case SourceStatus::State::Unknown: break;
+        case SourceStatus::State::Unknown: return "Not checked yet.";
     }
-    return "Press X to check the connection.";
+    return "Not checked yet.";
 }
 
 const std::string sourcesXML = R"xml(
@@ -416,14 +416,15 @@ void SourcesManager::toggleEnabled(int index) {
         // Only a source that can actually answer counts as "on": an enabled but
         // unusable source (not signed in) must not be the reason the last
         // working one is switched off.
-        int active = 0;
+        int connected = 0;
         for (const auto& other : this->statuses)
-            if (other.enabled && other.usable) ++active;
-        if (active <= 1) {
-            // Nothing would be left to browse: say so instead of switching the
-            // library off behind the user's back.
-            brls::Logger::warning("sources: '{}' is the last source on; keep it", sourceId);
-            brls::Application::notify("Keep at least one source on. Add another source first.");
+            if (other.enabled && other.state == SourceStatus::State::Connected) ++connected;
+        if (connected <= 1) {
+            // A configured but unreachable source is not a fallback: switching
+            // this one off would leave only a dead end. Wait for the other
+            // source to connect before removing the last working one.
+            brls::Logger::warning("sources: '{}' is the last connected source; keep it", sourceId);
+            brls::Application::notify("Keep one connected source on. Check the other source first.");
             return;
         }
     }

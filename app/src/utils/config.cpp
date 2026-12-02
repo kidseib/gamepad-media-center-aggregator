@@ -740,10 +740,12 @@ bool AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
             brls::Logger::warning("config: '{}' is the active source in Classic mode; keeping it enabled", serverId);
             return false;
         }
-        // Refuse to switch off the last source that is usable and on: the app
-        // would have nothing to browse, and a request with no source behind it
-        // is how "enabled" turns into a hang rather than an empty library. An
-        // incomplete second connection must not satisfy this guard.
+        // Refuse to leave no other configured usable source: the app would have
+        // nothing to browse, and a request with no source behind it is how
+        // "enabled" turns into a hang rather than an empty library. An incomplete
+        // second connection must not satisfy this guard. The Sources screen adds
+        // the live rule: it also refuses to switch off the last connected source
+        // (a configured but unreachable one is not a fallback).
         int others = 0;
         for (const auto& s : this->servers) {
             if (s.id == serverId) continue;
