@@ -144,21 +144,6 @@ def key(names):
         time.sleep(KEY_DELAY)
 
 
-def click(x, y):
-    """Left-click at window-relative coordinates (touch/pointer path)."""
-    focus()
-    wid = _wid or _find_window()
-    args = ["xdotool"]
-    if wid:
-        args += ["mousemove", "--window", wid, str(x), str(y)]
-    else:
-        args += ["mousemove", str(x), str(y)]
-    args += ["click", "1"]
-    r = _run(args)
-    if r.returncode != 0:
-        log(f"click ({x},{y}) rc={r.returncode} {r.stderr.strip()}")
-
-
 def _frame_ok(path):
     r = _run(["identify", "-format", "%w %h %[fx:standard_deviation]", path])
     if r.returncode != 0:
@@ -289,8 +274,6 @@ def run_scenario(path):
                 quit_app()
             elif cmd == "key":
                 key(args)
-            elif cmd == "click":
-                click(int(args[0]), int(args[1]))
             elif cmd == "shot":
                 shot(args[0])
             elif cmd == "shot?":
@@ -324,8 +307,6 @@ if __name__ == "__main__":
         launch()
     elif action == "key":
         key(sys.argv[2:])
-    elif action == "click":
-        click(int(sys.argv[2]), int(sys.argv[3]))
     elif action == "shot":
         shot(sys.argv[2])
     elif action == "quit":

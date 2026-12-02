@@ -282,6 +282,17 @@ SourcesManager::SourcesManager() {
         this->scheduleRebuild();
     });
 
+    // Desktop builds have no gamepad face buttons and the GLFW shim does not
+    // map Y, so the same on/off action is available on the Y key. The gamepad
+    // action remains the primary one; this only forwards the keyboard event.
+    this->keySub = brls::Application::getPlatform()->getInputManager()
+                       ->getKeyboardKeyStateChanged()
+                       ->subscribe([this](brls::KeyState state) {
+                           if (!state.pressed || state.key != brls::BRLS_KBD_KEY_Y || !this->isAttached()) return;
+                           if (this->anyGrabbed() || this->pendingFocus < 0) return;
+                           if (this->pendingFocus < (int)this->statuses.size()) this->toggleEnabled(this->pendingFocus);
+                       });
+
     this->reload();
     this->live = true;
     brls::Logger::info("sources: screen opened with {} row(s)", this->statuses.size());
@@ -292,6 +303,7 @@ SourcesManager::~SourcesManager() {
     this->live = false;
     *this->alive = false;
     SourceStatusBoard::instance().changed.unsubscribe(this->sub);
+    brls::Application::getPlatform()->getInputManager()->getKeyboardKeyStateChanged()->unsubscribe(this->keySub);
 }
 
 void SourcesManager::noteFocus(int index) { this->pendingFocus = index; }

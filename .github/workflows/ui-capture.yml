@@ -279,11 +279,9 @@ jobs:
                 exit 1; }
               grep -F "froze source id baseline with 2 source(s)" "$log" >/dev/null || {
                 echo "source id baseline was not frozen at startup"; exit 1; }
-              # Tapping a row must reach AppConfig and rebuild from the new
-              # configuration (desktop has no Y key mapping; gamepad Y calls
-              # the same toggleEnabled seam).
+              # Y must reach AppConfig and rebuild from the new configuration.
               grep -E "sources: '[^']+' disabled" "$log" >/dev/null || {
-                echo "the source toggle did not disable a source: $(grep -F 'sources:' "$log" || echo none)"
+                echo "the Y toggle did not disable a source: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
               pid=$(cat /tmp/app.pid 2>/dev/null)
               [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || {

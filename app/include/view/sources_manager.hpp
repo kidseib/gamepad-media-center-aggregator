@@ -66,6 +66,7 @@ private:
     bool rebuildQueued = false;
     std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);
     brls::Event<>::Subscription sub {};
+    brls::Event<brls::KeyState>::Subscription keySub {};
 
     brls::Box* rowsBox = nullptr;
     brls::Label* desc = nullptr;

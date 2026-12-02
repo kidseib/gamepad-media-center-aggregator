@@ -48,11 +48,10 @@ shot? 02b-settings-focus
 key a
 sleep 5
 shot? 03-sources
-# Tap the focused source row: the screen must rebuild from live state, not just
-# repaint the old row. The desktop build has no keyboard mapping for the Y face
-# button, so the pointer path exercises the same toggleEnabled() seam; the Y
-# action is compiled but can only be pressed on a gamepad.
-click 640 135
+# Y on the focused source: the screen must rebuild from live state, not just
+# repaint the old row. (A second Y would re-enable it; one direction is enough
+# to prove the control reaches AppConfig.)
+key y
 sleep 4
 shot? 04-source-disabled
 dump
