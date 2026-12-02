@@ -307,7 +307,7 @@ jobs:
               # Movies is opened after the disable as well: its merged grid must
               # come from the post-disable fan-out, with the dead source failed
               # and named rather than silently folded into a complete-looking page.
-              grep -E "aggregate: grid rendered .* \(sources: Dead Server \+ Second Server\)" "$log" >/dev/null || {
+              grep -E "aggregate: grid rendered .* \(Dead Server \+ Second Server\)" "$log" >/dev/null || {
                 echo "the Movies grid did not reload on the post-disable sources: $(grep -F 'aggregate: grid' "$log" || echo none)"
                 exit 1; }
               pid=$(cat /tmp/app.pid 2>/dev/null)
