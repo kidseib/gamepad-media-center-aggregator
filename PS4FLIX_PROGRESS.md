@@ -9,19 +9,58 @@ release tag is unchanged.
 
 | | |
 |---|---|
-| Current code HEAD | `efd804e4` — beta.3: per-source scope + filtered-failure notice |
+| Current code HEAD | `7318b42c` — beta.4: provenance badges, honest attribution, visible scope |
 | Repository tip | `ps4flix-freebuff` and `cinema-development` share this work |
-| Version | 2.2.4, published as **`cinema-v2.2.4-beta.3`** (latest), beta.2 and beta.1 testing prereleases |
-| Release assets | beta.3 `PS4flix-PS4-2.2.4.pkg` (67,502,080 B, SHA-256 `b3875dbf…`) + `SHA256SUMS.txt`; beta.1/beta.2 remain available |
+| Version | 2.2.4, release candidate **`cinema-v2.2.4-beta.4`**; beta.3/beta.2/beta.1 testing prereleases remain available |
+| Release assets | beta.4 publishes one `PS4flix-PS4-2.2.4.pkg` + `SHA256SUMS.txt`; the verified hash is recorded below after publication |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
-This checkpoint publishes the validated 2.2.4 development line as clearly
-marked prereleases and closes the remaining source-management UI gaps from
-SRC-01: per-source filtering of the unified grid, an honest partial-load line,
-and provider attribution on details. SRC-01 itself is not reopened. Beta.2
-repairs the diagnostics and saved-scope defects that beta.1's first desktop
-capture and review exposed; beta.3 makes the scope check per source and reports
-a filtered source that dies.
+This checkpoint closes SRC-03 and the SRC milestone: an opt-in, persisted
+poster badge names the sources behind a merged item (including duplicate
+server names), the merged detail line separates catalog metadata from the
+selected playback source without claiming it is confirmed, and a filtered grid
+shows its active source in the persistent stage line. Beta.2 and beta.3 had
+already repaired the aggregate diagnostics and per-source scope; SRC-01/02/04
+are accepted and are not reopened here.
+
+## 2.2.4-beta.4 — SRC milestone closed
+
+- **Provider badges are real and opt-in (SRC-03).** `media::SourceRef` carries
+  each merged row's stable `AppServer` id, display name, provider type and URL
+  through the aggregate. Settings ▸ **Provider badges on posters** writes
+  `library_provider_badges` (default false) through `AppConfig::setItem`, so it
+  survives restarts; an open grid rebinds its cards on the change event without
+  refetching or rebuilding the backend. With the setting off, the card does no
+  label work and the badge stays `gone`, so the previous layout is unchanged.
+- **Merged provenance survives detail-cache eviction.** The small cached-row
+  map is still bounded, but the contributing source refs are kept separately
+  (8192 ids), so opening an earlier merged title after browsing hundreds of
+  others still names every source and the selected playback source.
+- **Duplicate names stay distinguishable.** `aggregate::sourceBadgeLabel`
+  expands duplicate display names by provider type and host, then by stable
+  source id when two accounts share a host; duplicate labels stack one per line
+  under the poster-width cap so the second host stays visible, and the same pure
+  label logic feeds the detail line. `tests/test_source_badges.cpp` pins the
+  ordering and duplicate cases (45 checks).
+- **Detail attribution is catalog-honest.** A merged detail reads
+  `Catalog lists Mock Jellyfin, Second Server  ·  Selected playback source:
+  Second Server`. It never says a catalog-only route is playable or confirmed;
+  the `Playback confirmed from …` wording is implemented and test-pinned for a
+  real resolve, but this detail screen resolves no playback and therefore uses
+  only the catalog-known state. Single-source titles hide the line, and legacy
+  path-only routing callers are untouched.
+- **The filtered grid shows its scope.** `aggregate::gridStageLabel` appends the
+  selected source to the persistent Movies/Shows stage (`Movies · Second
+  Server`), and an empty scope removes the suffix, so a fallback to all sources
+  cannot leave a stale label. The Y-dialog filter itself is unchanged.
+- **Proof in the capture harness.** New `badges-on`, `badges-off`, `filtered`
+  and `badges-duplicate` scenarios use two reachable mock sources and assert the
+  rendered text in the app log: the exact badge label, catalog-only detail
+  wording with a visible selected source, no badge log with the setting off, the
+  scoped stage label, and both host suffixes when two servers share a name. The
+  duplicate frame also caught a wrapped attribution crowding the synopsis, so
+  the detail spacing now keeps it clear. The existing non-blank frame check
+  applies to all four.
 
 ## 2.2.4-beta.1 — testing release
 
@@ -112,6 +151,17 @@ a filtered source that dies.
   `cinema-v2.2.4-beta.3`. The downloaded package is **67,502,080 bytes**,
   SHA-256 **`b3875dbf772b536e3995d4030c8f64aa384e450e9aa57d3b9d198e313be5e884`**;
   `sha256sum -c SHA256SUMS.txt` and GitHub's asset digest agree.
+- **beta.4 branch validation:** `cinema-ps4` run **46953889732** (build 95)
+  passed `l0` and `build-ps4` on `7318b42c`; `ui-capture` run **46953889617**
+  passed all nine scenarios, including `badges-on`, `badges-off`, `filtered`
+  and `badges-duplicate`. The badge frame
+  (`PS4flix-desktop-badges-on-70`) shows `Mock Jellyfin + Second Server` on
+  merged posters; the duplicate frame
+  (`PS4flix-desktop-badges-duplicate-70`) stacks both hosts under each poster
+  and its detail line names both catalogs and the selected playback source; the
+  `filtered` frame shows `Movies · Mock Jellyfin (jellyfin · 127.0.0.1:8097)`.
+  Exact asset hash and release
+  run are recorded after the tag is published.
 - **beta.3 branch validation:** `cinema-ps4` run **46933220932** passed `l0` and
   `build-ps4` on `efd804e4`; `ui-capture` run **46933220941** passed all five
   scenarios.
@@ -120,12 +170,13 @@ a filtered source that dies.
   scenarios. The sources frame (artifact `PS4flix-desktop-sources-59`, SHA-256
   `baf00328…`) visibly shows
   `Movies · Only Second Server is contributing: Dead Server did not answer; Mock Jellyfin is switched off`.
-- L0 whole suite: **54/54 files pass** (`./tests/run.sh`, exit 0), including the
-  new `tests/test_grid_source_filter.cpp` (**77 checks**) for stable source-id
-  selection, the filter inside the cache key, per-kind task selection and the
-  notice wording. The same file pins per-source (not per-library) coverage (a
-  server with two movie libraries is one contributing source) and a saved scope
-  surviving a live Sources rebuild while the new backend resolves its catalogs.
+- L0 whole suite: **55/55 files pass** (`./tests/run.sh`, exit 0), including
+  `tests/test_source_badges.cpp` (**45 checks**) and
+  `tests/test_grid_source_filter.cpp` (**80 checks**). The badge test pins
+  duplicate-name expansion, stable-id ordering, catalog-only vs confirmed
+  wording and the unattributed legacy case; the grid test pins stable source-id
+  selection, the filter inside the cache key, per-kind task selection, the
+  notice wording, per-source coverage and the no-stale-scope stage label.
 - The changed UI/aggregate sources pass a standalone syntax check against the
   in-tree Borealis headers. `media_movie.cpp` needs the CI toolchain's mpv and
   lunasvg headers, so its full compile is the PS4 CI job, not a local check.
@@ -153,12 +204,11 @@ a filtered source that dies.
 
 - **No physical PS4** ran this build. No console verification, no install, no
   controller session on hardware.
-- The diagnostics line was visually inspected in the sources capture frame
-  described above. The **Source picker dialog and the movie detail
-  attribution line were not captured**; the pure selection and coverage helpers
-  are exercised by L0, but the dialog itself and the real backend filter branch
-  are compiled rather than driven end-to-end. The **filtered-source failure
-  note** is also pure-tested, not captured.
+- The diagnostics line and the merged detail attribution were visually
+  inspected in capture frames. The **Source picker dialog itself** is still not
+  driven in a capture: the filtered scenario seeds the same saved scope the
+  dialog writes, and the pure picker/scope helpers are exercised by L0. The
+  **filtered-source failure note** is pure-tested, not captured.
 - The notice and picker strings are English-only, like the Sources screen.
 - The notice covers a combined grid. A source whose catalog listing fails is
   now counted in the notice as "did not answer"; the `Library` fan-out's own
@@ -176,11 +226,12 @@ a filtered source that dies.
 
 ## Next action
 
-**SRC-03 finish + Cinema milestone.** Add the optional poster provider badge
-(off by default) and catalog-vs-confirmed-playable wording, then move to the
-visible Cinema shell (hero, carousels, Continue Watching cards, focus/scroll
-restoration) using captured desktop frames. Do not start Stremio or profile work
-before that; no console claims without owner testing.
+**Visible Cinema shell.** The SRC milestone is closed. Build the artwork-led
+Cinema browsing shell next: hero banners, horizontal carousels, Continue
+Watching cards, polished details and controller focus/scroll restoration,
+retaining Classic fallback and verifying with desktop capture frames. Do not
+start Stremio or profile work before that; no console claims without owner
+testing.
 
 ## Ground rules for the next session
 

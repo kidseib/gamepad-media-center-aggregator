@@ -9,6 +9,65 @@ GitHub release body (see `docs/RELEASING-CINEMA.md`).
 The `2.0.0-alpha.1` and `2.0.0-alpha.2` sections record CI-built package artifacts.
 The first tagged release is [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
 
+## [2.2.4-beta.4] - 2026-12-02 (testing prerelease)
+
+Fourth testing build of 2.2.4; closes the SRC-03 poster-provenance gap and finishes the SRC milestone.
+It is a CI-built prerelease for hardware testing, not a stable release, and it has not run on a
+physical PS4.
+
+### Posters can name their sources, if you ask
+
+Settings now has **Provider badges on posters**, off by default and saved with the rest of the
+configuration. When it is on, a movie or show that the unified library merged from two or more
+configured sources carries a small badge at the foot of its poster (`Mock Jellyfin + Second Server`).
+The card reads the setting once per cell; with it off, no badge is laid out or measured and the grid
+keeps its previous layout. The provenance travels with the merged row, not with a display name: two
+servers both called `Jellyfin` expand to one label per source (stacked, so a narrow poster cannot
+hide the second host) and add the stable source id when two accounts share a host.
+The same disambiguation names the selected source in the filter picker, the
+persistent stage line and the diagnostics line, so two same-named servers never
+collapse to one ambiguous label there either.
+
+Merged provenance is also kept separately from the 256-row detail cache. Browsing
+past that cache and opening an earlier merged title still shows every catalog
+source and the selected playback source instead of silently dropping the line.
+
+### The detail line says what is known, not what is hoped
+
+A merged movie or episode detail now reads
+`Catalog lists Mock Jellyfin, Second Server  ·  Selected playback source: Second Server`. The first
+half is catalog metadata; the second names the version picker's source without calling the route
+playable or confirmed. The **Playback confirmed from …** wording is implemented and test-pinned
+for a real resolve, but the detail screen itself resolves no playback, so this build honestly
+uses only the catalog-known state. Single-source titles keep the line hidden, and legacy path-only
+routing is untouched.
+
+### A filtered grid names its source on screen
+
+The combined Movies/Shows stage line (also used by the load status) now includes the active source
+after a Y-dialog filter, e.g. `Movies · Mock Jellyfin (jellyfin · 127.0.0.1:8097)`, so the scope is
+visible without reopening the dialog and two same-named servers stay distinct. When the saved
+source is removed or the scope falls back to all sources, the suffix disappears with it; the
+previous source name cannot remain on screen.
+
+### Verification for this build
+
+- `cinema-ps4` run **46953889732** (build 95) passed L0 and the PS4 build on `7318b42c`;
+  `ui-capture` run **46953889617** passed all nine scenarios.
+- L0: **55/55 files pass** on Linux. `tests/test_source_badges.cpp` adds 45 checks for duplicate
+  labels, stable-id ordering, catalog-only/confirmed wording and the unattributed legacy case;
+  `tests/test_grid_source_filter.cpp` grows to 80 checks, including the no-stale-label rule.
+- `ui-capture` adds `badges-on`, `badges-off`, `filtered` and `badges-duplicate` beside the five
+  existing scenarios. Each asserts the app log: the exact badge label, the catalog-only detail line,
+  the absence of a `Playback confirmed` claim, no badge with the setting off,
+  `grid status label: Movies · Mock Jellyfin (jellyfin · 127.0.0.1:8097)` for the scoped grid, and both host suffixes when two
+  servers share a display name. The duplicate frame also exposed a wrapped attribution line pushing
+  the synopsis under the status bar; the detail spacing now keeps it clear. Non-blank frame checks
+  still run too.
+- `cinema-ps4` runs L0 before building the package.
+- **No physical console ran this build.** The package is CI-built from this tag with
+  `SHA256SUMS.txt` next to it.
+
 ## [2.2.4-beta.3] - 2026-12-02 (testing prerelease)
 
 Third testing build of 2.2.4; closes two source-scope defects found in the final review of beta.2.

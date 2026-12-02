@@ -96,17 +96,20 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       movies / All shows grid also has a per-library **Source** selector (Y), applied in the backend
       before paging and kept in the grid cache key; a removed source falls back to all sources
       (`api/aggregate/grid.hpp`, `tests/test_grid_source_filter.cpp`, 77 checks).
-- [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
+- [x] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.
       The multi-version selector now includes server names alongside quality in the development build.
       **Playback selection is source-qualified (2.2.4, logic-tested):** routes are keyed by
       (file path, source), the clicked row's source wins, downloads and cross-source credentials
       follow the same rule, and an ambiguous path is reported instead of using the server that
-      happened to be recorded last (`api/aggregate/route_table.hpp`, 36 checks). **2.2.4:** movie
-      details list the servers carrying a title and the provider the selected version will play
-      from (merged details only); the version labels keep the server name. Remaining: the optional
-      poster badge (off by default) and catalog-vs-confirmed-playable wording.
+      happened to be recorded last (`api/aggregate/route_table.hpp`, 36 checks). **2.2.4-beta.4:**
+      Settings ▸ Provider badges on posters (persisted, default off) shows `Mock Jellyfin + Second
+      Server` on merged posters, duplicate names expand by type/host/stable id, and merged details
+      read `Catalog lists … · Selected playback source: …` without claiming a catalog-only route is
+      confirmed. The badge label and wording are 45 pure checks plus visible `badges-on`,
+      `badges-off`, `filtered` and `badges-duplicate` desktop captures; the selected source stays
+      visible, and two servers sharing a name remain distinct by host on the poster and detail.
 - [x] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
       names the reason (disabled, error, timeout). **2.2.4:** an unfiltered combined grid posts a
       sticky diagnostics line (`Only Jellyfin · NAS is contributing: Dead Server did not answer`,
