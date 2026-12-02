@@ -325,6 +325,19 @@ jobs:
               grep -E "aggregate: grid rendered .* \(Dead Server \+ Second Server\)" "$log" >/dev/null || {
                 echo "the Movies grid did not reload on the post-disable sources: $(grep -F 'aggregate: grid' "$log" || echo none)"
                 exit 1; }
+              # Both missing sources must be named: the deliberate switch-off and
+              # the enabled source whose catalog never answered. Before beta.2 the
+              # dead /Views source vanished from this notice while the grid still
+              # looked complete.
+              grep -F "Only Second Server is contributing" "$log" >/dev/null || {
+                echo "the grid notice did not name the only contributing source: $(grep -F 'MediaCollection' "$log" | tail -3 || echo none)"
+                exit 1; }
+              grep -F "Dead Server did not answer" "$log" >/dev/null || {
+                echo "the grid notice omitted the enabled-but-dead source"
+                exit 1; }
+              grep -F "Mock Jellyfin is switched off" "$log" >/dev/null || {
+                echo "the grid notice omitted the deliberately switched-off source"
+                exit 1; }
               pid=$(cat /tmp/app.pid 2>/dev/null)
               [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || {
                 echo "the app died on the Sources screen"; exit 1; }

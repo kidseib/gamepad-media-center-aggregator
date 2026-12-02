@@ -57,8 +57,10 @@ and provider attribution on details. SRC-01 itself is not reopened.
 ## Verification
 
 - L0 whole suite: **54/54 files pass** (`./tests/run.sh`, exit 0), including the
-  new `tests/test_grid_source_filter.cpp` (**32 checks**) for stable source-id
-  selection, the filter inside the cache key, and the notice wording.
+  new `tests/test_grid_source_filter.cpp` (**67 checks**) for stable source-id
+  selection, the filter inside the cache key, per-kind task selection and the
+  notice wording. The same file pins per-source (not per-library) coverage: a
+  server with two movie libraries is one contributing source.
 - The changed UI/aggregate sources pass a standalone syntax check against the
   in-tree Borealis headers. `media_movie.cpp` needs the CI toolchain's mpv and
   lunasvg headers, so its full compile is the PS4 CI job, not a local check.
@@ -88,12 +90,15 @@ and provider attribution on details. SRC-01 itself is not reopened.
   controller session on hardware.
 - The diagnostics line was visually inspected in the sources capture frame
   described above. The **Source picker dialog and the movie detail
-  attribution line were not captured**; the picker's behaviour is covered by
-  L0 logic tests and the PS4 compile, not by a reviewed frame.
+  attribution line were not captured**; the pure selection and coverage helpers
+  are exercised by L0, but the dialog itself and the real backend filter branch
+  are compiled rather than driven end-to-end.
 - The notice and picker strings are English-only, like the Sources screen.
-- The notice covers a combined grid. A source that fails during the section
-  listing is reported by the existing `Library` fan-out diagnostics, not by the
-  grid notice. The notice is not shown in Classic mode (single source).
+- The notice covers a combined grid. A source whose catalog listing fails is
+  now counted in the notice as "did not answer"; the `Library` fan-out's own
+  "all N/N answered" log line still counts an error callback as answered, so
+  the notice/log pair is the honest one. The notice is not shown in Classic mode
+  (single source).
 - The provider attribution line is display-only; playback selection remains the
   real `(path, source)` route. It is hidden for single-source titles.
 - No live Jellyfin/Plex/Emby server was exercised; the provider-boundary test

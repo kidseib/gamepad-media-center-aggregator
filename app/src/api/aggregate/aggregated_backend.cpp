@@ -371,7 +371,9 @@ void AggregatedBackend::listSections(media::Then<media::Container<media::Section
             if (!live->load()) return;
             media::Container<media::Section> out;
             bool hasMovies = false, hasShows = false;
+            std::vector<bool> seen(n, false);
             for (const auto& [idx, container] : parts) {
+                if (idx < n) seen[idx] = true;
                 std::vector<media::Section> own;
                 for (auto& sec : container.Items) {
                     if (sec.type == media::mediaTypeMovie) hasMovies = true;
@@ -383,6 +385,18 @@ void AggregatedBackend::listSections(media::Then<media::Container<media::Section
                 {
                     std::lock_guard<std::mutex> lock(cacheMutex);
                     sectionsByChild[(int)idx] = own;
+                    // A successful catalog clears an earlier failure; otherwise a
+                    // retried source would stay "did not answer" forever.
+                    sectionErrors.erase((int)idx);
+                }
+            }
+            {
+                std::lock_guard<std::mutex> lock(cacheMutex);
+                for (size_t i = 0; i < n; ++i) {
+                    if (seen[i] || sectionErrors.count((int)i)) continue;
+                    // The fan-out deadline expired before this source answered.
+                    sectionErrors[(int)i] = "did not answer";
+                    brls::Logger::warning("aggregate: catalog source #{} did not answer", i);
                 }
             }
             // Combined rows first: the unified library is the default place to be.
@@ -421,7 +435,18 @@ void AggregatedBackend::listSections(media::Then<media::Container<media::Section
     fan->arm(deadlineMs);
     for (size_t i = 0; i < n; ++i) {
         auto slot = fan->slot();
-        auto bad = [slot](const std::string&) { slot(); };
+        auto bad = [this, i, live, slot](const std::string& e) {
+            if (!live->load()) {
+                slot();
+                return;
+            }
+            {
+                std::lock_guard<std::mutex> lock(cacheMutex);
+                sectionErrors[(int)i] = e.empty() ? "did not answer" : e;
+            }
+            brls::Logger::warning("aggregate: catalog source #{} failed: {}", i, e);
+            slot();
+        };
         withBinding((int)i, [&](media::Backend& b) {
             b.listSections([res, i, slot](media::Container<media::Section> c) {
                 res->put(i, std::move(c));
@@ -651,17 +676,18 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
     std::string kind;
     const std::string allPrefix(kAllPrefix);
     if (sectionId.rfind(allPrefix, 0) == 0) kind = sectionId.substr(allPrefix.size());
-    std::vector<std::pair<int, std::string>> tasks;  // (child, native section key)
+    std::vector<GridSectionRef> refs;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
-        for (const auto& [idx, secs] : sectionsByChild)
-            for (const auto& sec : secs)
-                if (kind.empty() || sec.type == kind) {
-                    int c = 0;
-                    std::string s;
-                    if (decodeId(sec.key, c, s)) tasks.emplace_back(c, s);
-                }
+        for (const auto& entry : sectionsByChild)
+            for (const auto& sec : entry.second) {
+                int c = 0;
+                std::string s;
+                if (decodeId(sec.key, c, s)) refs.push_back({c, s, sec.type});
+            }
     }
+    std::vector<std::pair<int, std::string>> tasks;  // (child, native section key)
+    for (const auto& ref : gridSectionsOfKind(refs, kind)) tasks.emplace_back(ref.child, ref.nativeKey);
     if (tasks.empty()) {
         // The section list has not been fetched on THIS instance yet (the common
         // case: the user opens Movies straight from the sidebar). The old code
@@ -675,6 +701,12 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             resolvingSections = true;
         }
         if (already) {
+            // Do not leave the guard set: a second empty resolution is an error
+            // for this page, not a permanent failure for every later grid.
+            {
+                std::lock_guard<std::mutex> lock(cacheMutex);
+                resolvingSections = false;
+            }
             if (error) error("no catalog for this section");
             return;
         }
@@ -699,20 +731,17 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
     // would be wrong: a merged row's owner is the preferred source, so the rows
     // of another source would disappear even though it has them.
     if (!q.sourceId.empty()) {
-        bool configured = false;
-        for (const auto& s : sourceList)
-            if (s.id == q.sourceId) {
-                configured = true;
-                break;
-            }
-        if (!configured) {
+        std::vector<std::string> ids;
+        ids.reserve(sourceList.size());
+        for (const auto& s : sourceList) ids.push_back(s.id);
+        const int scoped = sourceIndexById(ids, q.sourceId);
+        if (scoped < 0) {
             if (error) error(kSourceOff);  // switched off or removed since it was chosen
             return;
         }
         std::vector<std::pair<int, std::string>> kept;
         for (auto& task : tasks)
-            if (task.first >= 0 && (size_t)task.first < sourceList.size() && sourceList[task.first].id == q.sourceId)
-                kept.push_back(task);
+            if (task.first == scoped) kept.push_back(task);
         if (kept.empty()) {
             if (error) error("This source has no library of this kind");
             return;
@@ -839,26 +868,53 @@ GridReport AggregatedBackend::gridReport(const std::string& sectionId, const med
     if (sourceList.size() <= 1) return out;  // single-source install: nothing to compare
     const std::string key = gridCacheKey(sectionId, q.sortField, q.descending, q.unwatchedOnly, q.genreId,
         (int)q.kind, q.sourceId, size);
-    std::lock_guard<std::mutex> lock(cacheMutex);
-    auto it = grids.find(key);
-    if (it == grids.end()) return out;
-    const GridCache& cache = it->second;
-    out.asked = cache.taskChild.size();
-    for (size_t t = 0; t < cache.replied.size(); ++t) {
-        const int child = t < cache.taskChild.size() ? cache.taskChild[t] : -1;
-        if (t < cache.failed.size() && cache.failed[t]) {
-            out.failed.push_back(nameOf(child));
-        } else if (cache.replied[t]) {
-            ++out.answered;
-            if (out.showing.empty()) out.showing = nameOf(child);
-        } else {
-            // Asked but neither answered nor errored: the fan-out deadline fired.
-            // Name it here too, otherwise the grid's own notice would replace the
-            // deadline line and hide why the source is missing.
-            out.failed.push_back(nameOf(child));
+    std::vector<GridChildStatus> statuses;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = grids.find(key);
+        if (it != grids.end()) {
+            const GridCache& cache = it->second;
+            for (size_t t = 0; t < cache.replied.size(); ++t)
+                if (t < cache.taskChild.size()) statuses.push_back({cache.taskChild[t], cache.replied[t]});
+        }
+        // A source whose catalog request failed has no task in this window at
+        // all, so it used to vanish from the notice. Its coverage of this kind
+        // is unknown: count it once as not contributing. A stale task that did
+        // reply already covers that child, so it is not added twice.
+        for (const auto& entry : sectionErrors) {
+            const int child = entry.first;
+            if (child < 0 || (size_t)child >= sourceList.size()) continue;
+            bool hasTask = false;
+            for (const auto& s : statuses)
+                if (s.child == child) {
+                    hasTask = true;
+                    break;
+                }
+            if (!hasTask) statuses.push_back({child, false});
         }
     }
-    return out;
+    return gridChildrenReport(statuses, namesOf(sourceList));
+}
+
+std::vector<std::pair<std::string, std::string>> AggregatedBackend::sourcesWithKind(const std::string& kind) const {
+    std::vector<GridSectionRef> refs;
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        for (const auto& entry : sectionsByChild)
+            for (const auto& sec : entry.second) {
+                int c = 0;
+                std::string s;
+                if (decodeId(sec.key, c, s)) refs.push_back({c, s, sec.type});
+            }
+    }
+    std::vector<std::string> ids, names;
+    ids.reserve(sourceList.size());
+    names.reserve(sourceList.size());
+    for (size_t i = 0; i < sourceList.size(); ++i) {
+        ids.push_back(sourceList[i].id);
+        names.push_back(nameOf((int)i));
+    }
+    return sourcesForKind(refs, kind, ids, names);
 }
 
 void AggregatedBackend::getCollectionChildren(const std::string& collectionId, size_t start, size_t size,

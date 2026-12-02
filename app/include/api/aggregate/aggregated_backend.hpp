@@ -196,9 +196,14 @@ public:
     bool decodeId(const std::string& id, int& child, std::string& native) const;
     std::string encodeId(int child, const std::string& native) const;
     /// What the last load of this combined-grid window got from its sources:
-    /// asked/answered counts and the names that failed. Empty for a window that
-    /// has not loaded yet. Used for the on-screen single-source notice (SRC-04).
+    /// distinct-source asked/answered counts and the names that failed. Empty
+    /// for a window that has not loaded yet. Used for the on-screen notice (SRC-04).
     GridReport gridReport(const std::string& sectionId, const media::GridQuery& q, size_t size) const;
+    /// Active sources that actually carry a library of `kind` ("movie"/"show"),
+    /// in preference order, as (stable id, display label). The filter picker
+    /// must not offer a source that has no such library: choosing it would be a
+    /// saved scope that can only error. Empty until listSections() has run.
+    std::vector<std::pair<std::string, std::string>> sourcesWithKind(const std::string& kind) const;
 
 private:
     struct Child {
@@ -279,6 +284,10 @@ private:
     mutable std::map<std::string, media::Item> detailCache;  // agg id -> last merged row
     mutable std::map<std::string, std::vector<media::Item>> mergedHubs;  // combined hub key -> merged rows
     mutable std::map<int, std::vector<media::Section>> sectionsByChild;  // last listSections(), per child
+    // Children whose last catalog (/Views) request failed or timed out. Their
+    // libraries are unknown, so a combined grid must name them as not
+    // contributing instead of quietly omitting them from the merge.
+    mutable std::map<int, std::string> sectionErrors;
     // A combined grid page is built from this growing merge, not re-fetched from
     // the start: page N asks each source only for the rows it has not sent yet.
     // Re-downloading the whole prefix per page is what made the console spin.

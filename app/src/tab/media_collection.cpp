@@ -366,8 +366,14 @@ std::vector<std::pair<std::string, std::string>> MediaCollection::sourceFilterOp
     std::vector<std::pair<std::string, std::string>> out;
     if (!this->combinedSection()) return out;
     auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
-    if (!agg || agg->sources().size() < 2) return out;
-    for (const auto& s : agg->sources()) out.emplace_back(s.id, s.name.empty() ? s.id : s.name);
+    if (!agg) return out;
+    // Only sources that carry this kind of library. Offering a show-only source
+    // in the Movies picker would save a scope that can only error, and keep
+    // erroring the next time the screen opens.
+    out = agg->sourcesWithKind(this->itemType);
+    if (out.size() < 2) return {};  // one applicable source: no choice to make
+    for (auto& s : out)
+        if (s.second.empty()) s.second = s.first;
     return out;
 }
 

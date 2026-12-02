@@ -68,7 +68,9 @@ source's own order and total rather than a hidden subset of the merge; the filte
 grid cache key, and a saved source that no longer exists falls back to all sources. An unfiltered
 grid now reports a one-source page on the diagnostics line, naming whether the other sources failed,
 were switched off or missed the fan-out deadline (`api/aggregate/grid.hpp`,
-`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 32 checks).
+`api/aggregate/aggregated_backend.cpp`, `tests/test_grid_source_filter.cpp`, 67 checks). A source
+whose catalog (`/Views`) request fails is named too, and coverage counts distinct sources: one
+server with two movie libraries is one source, never a phantom "2 of 3".
 Movie details list the servers carrying the title and the provider the selected version will use.
 
 ### Playback follows the source the row came from, not the file path alone

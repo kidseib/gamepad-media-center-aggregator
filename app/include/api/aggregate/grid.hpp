@@ -33,13 +33,93 @@ inline std::string gridCacheKey(const std::string& sectionId, const std::string&
            std::to_string(size);
 }
 
+/// One (source, library) task in a combined grid. `child` indexes the
+/// preference-ordered children; `type` is the section kind ("movie"/"show").
+struct GridSectionRef {
+    int child = -1;
+    std::string nativeKey;
+    std::string type;
+};
+
+/// Tasks for a combined section of `kind` ("" = every kind), in input order.
+inline std::vector<GridSectionRef> gridSectionsOfKind(
+    const std::vector<GridSectionRef>& sections, const std::string& kind) {
+    std::vector<GridSectionRef> out;
+    out.reserve(sections.size());
+    for (const auto& s : sections)
+        if (kind.empty() || s.type == kind) out.push_back(s);
+    return out;
+}
+
+/// Sources that actually carry a library of `kind`, as (stable id, display
+/// label), in first-task order. Duplicate libraries on one server appear once.
+/// `ids` and `names` are indexed by `GridSectionRef::child`; an empty name falls
+/// back to the id, and an out-of-range child is skipped. The filter picker uses
+/// this so it can never offer a source that has no such library.
+inline std::vector<std::pair<std::string, std::string>> sourcesForKind(const std::vector<GridSectionRef>& sections,
+    const std::string& kind, const std::vector<std::string>& ids, const std::vector<std::string>& names) {
+    std::vector<int> seen;
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& task : gridSectionsOfKind(sections, kind)) {
+        if (task.child < 0 || (size_t)task.child >= ids.size() || ids[(size_t)task.child].empty()) continue;
+        if (std::find(seen.begin(), seen.end(), task.child) != seen.end()) continue;
+        seen.push_back(task.child);
+        const std::string& name =
+            (size_t)task.child < names.size() ? names[(size_t)task.child] : std::string();
+        out.emplace_back(ids[(size_t)task.child], name.empty() ? ids[(size_t)task.child] : name);
+    }
+    return out;
+}
+
+/// One source's outcome in a completed combined-grid window, before duplicate
+/// libraries are folded together.
+struct GridChildStatus {
+    int child = -1;
+    bool replied = false;
+};
+
 /// What one combined-grid load actually got from its sources.
 struct GridReport {
-    size_t asked = 0;                 // sources carrying a library of this kind
-    size_t answered = 0;              // sources whose page arrived
+    size_t asked = 0;                 // distinct sources carrying a library of this kind
+    size_t answered = 0;              // distinct sources whose page arrived
     std::string showing;              // one contributing source's name ("" when none)
     std::vector<std::string> failed;  // asked sources that errored or timed out
 };
+
+/// Fold per-library task statuses into per-source counts. One server with two
+/// movie libraries is one source, not two: without this, a two-source install
+/// could say "2 of 3 sources" and a working library could look incomplete.
+/// `names` is indexed by `child`; an out-of-range child gets a neutral label.
+inline GridReport gridChildrenReport(
+    const std::vector<GridChildStatus>& statuses, const std::vector<std::string>& names) {
+    auto nameAt = [&names](int child) -> std::string {
+        if (child >= 0 && (size_t)child < names.size() && !names[(size_t)child].empty()) return names[(size_t)child];
+        return "source " + std::to_string(child);
+    };
+    std::vector<GridChildStatus> merged;
+    for (const auto& s : statuses) {
+        auto it = std::find_if(
+            merged.begin(), merged.end(), [&](const GridChildStatus& m) { return m.child == s.child; });
+        if (it == merged.end()) {
+            merged.push_back(s);
+        } else {
+            it->replied = it->replied || s.replied;
+        }
+    }
+    GridReport out;
+    out.asked = merged.size();
+    for (const auto& s : merged) {
+        if (s.replied) {
+            ++out.answered;
+            if (out.showing.empty()) out.showing = nameAt(s.child);
+        } else {
+            // A requested source that never replied is a failure whether it
+            // errored, timed out or its catalog never loaded: say so.
+            out.failed.push_back(nameAt(s.child));
+        }
+    }
+    return out;
+}
 
 /// Everything the notice needs: the grid's own report plus the configured
 /// sources it never asked (switched off, or unusable without a URL/token).

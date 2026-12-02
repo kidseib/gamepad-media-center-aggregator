@@ -142,7 +142,9 @@ standalone link; production keeps its normal initialization). Neither test is a 
 or console evidence.
 
 `tests/test_grid_source_filter.cpp` pins the unified grid's source scope (stable id selection, the
-filter inside the cache key) and the single-source notice's wording without any UI dependency.
+filter inside the cache key, per-kind task selection) and the single-source notice's wording
+without any UI dependency. Coverage is per source, not per library: two movie libraries on one
+server are one contributing source.
 
 Add a `tests/test_*.cpp` whenever the logic you write is pure (parsing, sorting, layout maths,
 channel rules). UI behaviour is checked with the desktop harness (`scripts/ui-audit/`) and, on

@@ -23,7 +23,22 @@ env:
   TORRENT_DEPS_URL: https://github.com/amansingh909/gamepad-media-center-aggregator/releases/download/ci-deps
 
 jobs:
+  # Pure logic tests first: a package must not be built (or released) from a
+  # commit whose parsers, merge rules or source scope already fail. The suite
+  # needs only a host compiler; it is not a console or network test.
+  l0:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Run the L0 logic suite
+        run: ./tests/run.sh
+
   build-ps4:
+    needs: l0
     runs-on: ubuntu-latest
     container:
       image: xfangfang/pacbrew:250221

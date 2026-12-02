@@ -176,6 +176,7 @@ g++ -std=gnu++17 -Wall -Iapp/include -Ilibrary/borealis/library/include/borealis
     tests/test_aggregate_merge.cpp -o /tmp/tam2 && /tmp/tam2
 ```
 
-`tests/test_grid_source_filter.cpp` adds the stable source lookup, the filter-aware cache key and the
-partial-load wording. These prove matching, merging, ordering and scope rules. They prove nothing
-about the network, the UI or the console; see `docs/TESTING.md` for the levels.
+`tests/test_grid_source_filter.cpp` adds the stable source lookup, the filter-aware cache key, the
+per-kind task selection, per-source coverage (duplicate libraries count once) and the partial-load
+wording. These prove matching, merging, ordering and scope rules. They prove nothing about the
+network, the UI or the console; see `docs/TESTING.md` for the levels.

@@ -7,7 +7,9 @@
         reuse the unfiltered merge;
       * the notice distinguishes "did not answer" from "switched off", names the
         contributing source when only one is left, and stays silent on a
-        single-source install or a complete load.
+        single-source install or a complete load;
+      * a source with several libraries of one kind is still one source, so a
+        two-server install can never report "2 of 3 sources".
 */
 
 #include <cstdio>
@@ -45,6 +47,87 @@ int main() {
         std::vector<std::string> reordered{"srv-c", "srv-a", "srv-b"};
         CHECK(sourceIndexById(reordered, "srv-a") == 1);
         CHECK(sourceIndexById(ids, "srv-b") == 1);
+    }
+
+    // ---- per-kind task selection -------------------------------------------
+    {
+        std::vector<GridSectionRef> sections{
+            {0, "movies", "movie"}, {0, "4k", "movie"}, {0, "shows", "show"}, {1, "movies", "movie"}};
+        const auto movies = gridSectionsOfKind(sections, "movie");
+        CHECK(movies.size() == 3);  // two libraries on one server are two tasks
+        CHECK(movies[0].nativeKey == "movies");
+        CHECK(movies[1].nativeKey == "4k");
+        CHECK(movies[2].child == 1);
+        CHECK(gridSectionsOfKind(sections, "show").size() == 1);
+        CHECK(gridSectionsOfKind(sections, "").size() == sections.size());
+        CHECK(gridSectionsOfKind(sections, "artist").empty());
+
+        // The picker's source list: one entry per server that has this kind,
+        // even when that server has two libraries of it.
+        const std::vector<std::string> ids{"srv-a", "srv-b"};
+        const std::vector<std::string> names{"Jellyfin", "Plex"};
+        const auto movieSources = sourcesForKind(sections, "movie", ids, names);
+        CHECK(movieSources.size() == 2);
+        CHECK(movieSources[0].first == "srv-a");
+        CHECK(movieSources[1].first == "srv-b");
+        CHECK(sourcesForKind(sections, "show", ids, names).size() == 1);
+        CHECK(sourcesForKind(sections, "artist", ids, names).empty());
+        // A configured source without a display name still gets a usable label.
+        const auto fallback = sourcesForKind({{0, "movies", "movie"}}, "movie", {"srv-a"}, {std::string()});
+        CHECK(fallback.size() == 1);
+        CHECK(fallback[0].second == "srv-a");
+    }
+
+    // ---- per-source coverage (not per-library) ------------------------------
+    {
+        const std::vector<std::string> names{"Jellyfin · NAS", "Plex · Home"};
+        // Two movie libraries on one Jellyfin server plus one on Plex: two
+        // sources, both contributing. This is the case that used to read
+        // "2 of 3 sources are contributing" and could call a whole library
+        // partial.
+        const auto whole = gridChildrenReport({{0, true}, {0, true}, {1, true}}, names);
+        CHECK(whole.asked == 2);
+        CHECK(whole.answered == 2);
+        CHECK(whole.showing == "Jellyfin · NAS");
+        CHECK(whole.failed.empty());
+        SourceCoverage wholeCov;
+        wholeCov.configured = 2;
+        wholeCov.grid = whole;
+        CHECK(gridCoverageNote(wholeCov).empty());
+
+        // The second server is dead: one of two sources, not one of three.
+        const auto partial = gridChildrenReport({{0, true}, {0, true}, {1, false}}, names);
+        CHECK(partial.asked == 2);
+        CHECK(partial.answered == 1);
+        CHECK(partial.failed.size() == 1);
+        CHECK(partial.failed[0] == "Plex · Home");
+        SourceCoverage partialCov;
+        partialCov.configured = 2;
+        partialCov.grid = partial;
+        const std::string note = gridCoverageNote(partialCov);
+        CHECK(has(note, "Only Jellyfin · NAS is contributing"));
+        CHECK(has(note, "Plex · Home did not answer"));
+        CHECK(!has(note, "2 of 3"));
+
+        // One library answered, the other failed on the same server: the source
+        // is still contributing, and the failure is not repeated per library.
+        const auto mixed = gridChildrenReport({{0, true}, {0, false}, {1, false}}, names);
+        CHECK(mixed.asked == 2);
+        CHECK(mixed.answered == 1);
+        CHECK(mixed.failed.size() == 1);
+
+        // A catalog failure with no task at all (the /Views request died) must
+        // still name that source once.
+        const auto catalog = gridChildrenReport({{1, false}}, names);
+        CHECK(catalog.asked == 1);
+        CHECK(catalog.answered == 0);
+        CHECK(catalog.failed.size() == 1);
+        CHECK(catalog.failed[0] == "Plex · Home");
+
+        // An out-of-range child gets a neutral label instead of reading past names.
+        const auto outOfRange = gridChildrenReport({{7, false}}, names);
+        CHECK(outOfRange.failed.size() == 1);
+        CHECK(outOfRange.failed[0] == "source 7");
     }
 
     // ---- cache identity -----------------------------------------------------
