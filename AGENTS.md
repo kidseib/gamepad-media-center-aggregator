@@ -101,7 +101,7 @@ resources/xml/…                                        borealis layouts (infla
 resources/i18n/<lang>/main.json                        14 languages, kept in parity
 library/borealis                                       submodule + scripts/patches/borealis-fixes.patch
 tests/test_*.cpp                                       standalone logic tests (no CMake)
-tests/run.sh                                           runs them all (macOS-flavoured, see below)
+tests/run.sh                                           runs them all on Linux/macOS (see below)
 ```
 
 The UI is borealis: XML layouts + C++ views, `RecyclingGrid`/`RecyclingVideo` for virtualized
@@ -127,9 +127,13 @@ cmake --build build_desktop
 Logic tests (pure code, no Borealis):
 
 ```sh
-./tests/run.sh                    # passes -arch x86_64: macOS only as written
+./tests/run.sh                    # Linux and macOS (Darwin gets -arch automatically)
 g++ -std=gnu++17 -Iapp/include tests/test_cinema_channel.cpp -o /tmp/t && /tmp/t   # anywhere
 ```
+
+`tests/test_aggregate_source_runtime.cpp` is the one special case: it includes the real routing
+unit and uses the no-op stubs in `tests/l0_stubs`; its injected provider-free children prove the
+aggregate gate, not a provider/HTTP exchange. The runner handles those flags itself.
 
 Add a `tests/test_*.cpp` whenever the logic you write is pure (parsing, sorting, layout maths,
 channel rules). UI behaviour is checked with the desktop harness (`scripts/ui-audit/`) and, on

@@ -79,17 +79,18 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
       `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), pure
       disable guard (16 checks) and real routing runtime test (18 checks). L0 52/52. Green on CI
-      HEAD `63cca24b`: `cinema-ps4` 46849038321 (artifact `PS4flix-PS4-67`,
-      66,859,494 bytes; package 67,436,544 bytes, SHA-256
-      `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`) and `ui-capture`
-      46849038107 (attempt 1, all five scenarios), whose
+      HEAD `60dfb787`: `cinema-ps4` 46855296928 (artifact `PS4flix-PS4-70`,
+      66,859,497 bytes; package 67,436,544 bytes, SHA-256
+      `50655a6bd4cfab67aa33de839aeef622a6f8b37f8da53a0a1a6340362b7b244b`) and `ui-capture`
+      46855296922 (attempt 1, all five scenarios), whose
       `sources` job captures the enabled, disabled and error states: `03-sources.png` shows three
       rows and `3 of 3 sources on`; `04-source-disabled.png` shows Mock Off and `2 of 3 sources on`
       with the footer naming only `Dead Server + Second Server`; `05-source-error.png` has
       `X Retry` on the Error row and `06-source-healthy.png` has none; Y on the last connected row
       is refused in `06b-last-connected-guard.png`, while `06c-dead-disabled.png` and
       `06d-dead-reenabled.png` show the failed row is still switchable. Sources artifact
-      `PS4flix-desktop-sources-51` (725,121 bytes, ZIP SHA-256 `c2cc29ee…dacbf0`). Not
+      `PS4flix-desktop-sources-52` (724,404 bytes, ZIP SHA-256
+      `a250777c7b995da01f2c6da27228d4da37992f93fc2ffe203ea390593df1c4cc`). Not
       console-verified; capture uses local mock servers including one dead source; screen strings
       English-only. The Play/Download refusal itself is runtime-tested against the real
       `AggregatedBackend`, not captured.

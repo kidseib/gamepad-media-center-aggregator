@@ -9,12 +9,11 @@ are unchanged.
 
 | | |
 |---|---|
-| Current code/CI HEAD | `63cca24bfc3b6dc81d29a6861cf496bd3bd702ac` |
-| Documentation tip | the docs commit that follows this code HEAD |
+| Current code/CI HEAD | `60dfb7871b0c0797599cd1d0d6d786ecd5b1e11b` |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Package on code HEAD | `PS4flix-PS4-67` — 66,859,494-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `8a5ebf13…d030` |
-| Package ZIP | 66,859,494 bytes, SHA-256 `9033e286…ca56` |
+| Package on code HEAD | `PS4flix-PS4-70` — 66,859,497-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `50655a6b…244b` |
+| Package ZIP | 66,859,497 bytes, SHA-256 `69d6cdca…5f8d` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -133,13 +132,13 @@ keeping the single-source and Classic paths intact.
   done
   ```
 - `cinema-ps4` run
-  [46849038321](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038321)
-  on code HEAD `63cca24b` is green: `build-ps4` success, artifact
-  `PS4flix-PS4-67` (66,859,494 bytes; package 67,436,544 bytes, SHA-256
-  `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`); the
+  [46855296928](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296928)
+  on code HEAD `60dfb787` is green: `build-ps4` success, artifact
+  `PS4flix-PS4-70` (66,859,497 bytes; package 67,436,544 bytes, SHA-256
+  `50655a6bd4cfab67aa33de839aeef622a6f8b37f8da53a0a1a6340362b7b244b`); the
   `release` job is correctly skipped for a development checkpoint.
 - `ui-capture` run
-  [46849038107](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038107)
+  [46855296922](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296922)
   is green on **attempt 1** (all five scenarios). The `sources` lifecycle job
   drives three local Jellyfin configurations — Mock :8096, Dead :8098 and
   Second :8097 — presses Y, and captures the complete lifecycle:
@@ -169,8 +168,8 @@ keeping the single-source and Classic paths intact.
     `aggregate: grid rendered 8 row(s) ... (Dead Server + Second Server)` and
     `config: unified library over 2 source(s)`.
 
-  Artifact `PS4flix-desktop-sources-51` (725,121 bytes, ZIP SHA-256
-  `c2cc29ee…dacbf0`). **Not console-verified**: the capture is the desktop
+  Artifact `PS4flix-desktop-sources-52` (724,404 bytes, ZIP SHA-256
+  `a250777c7b995da01f2c6da27228d4da37992f93fc2ffe203ea390593df1c4cc`). **Not console-verified**: the capture is the desktop
   GLFW build against local mock servers, not a physical PS4. **Not visually
   exercised**: Search and detail pages after the disable, and a refused
   playback/download, are code- and runtime-test-verified below, not captured.
@@ -182,9 +181,9 @@ keeping the single-source and Classic paths intact.
 - No physical PS4 or real remote Jellyfin/Plex/Emby server was exercised here;
   the desktop capture uses local mock servers, including one dead source. The
   CI package size has varied between runs with no packaging change (25,427,968
-  bytes on artifact 64 vs 67,436,544 on artifacts 60–62 and 67); the SHA-256 in
+  bytes on artifact 64 vs 67,436,544 on artifacts 60–62, 67 and 70); the SHA-256 in
   the artifact is the identity to verify, and CI built the package successfully.
-  This checkpoint did not visually inspect the new artifact-51 frames; the
+  This checkpoint did not visually inspect the new artifact-52 frames; the
   `ui-capture` job's own assertions passed. Earlier artifact-49 frames were
   reviewed and are what the bullet descriptions above record.
 - The source lifecycle is captured on Sources, Home and Movies. Search and

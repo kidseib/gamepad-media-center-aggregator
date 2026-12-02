@@ -40,8 +40,8 @@ by another configured source goes there, and an ambiguous path falls back to the
 stale row source can no longer play a part that only another source owns while its download goes
 to that owner.
 
-CI-built on `63cca24b`: `cinema-ps4` run 46849038321 uploaded the PS4 package, and `ui-capture`
-run 46849038107 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
+CI-built on `60dfb787`: `cinema-ps4` run 46855296928 uploaded the PS4 package, and `ui-capture`
+run 46855296922 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
 console-verified; the route rules themselves are logic-tested (`tests/test_playback_route.cpp`,
 36 checks). The refusal path for a switched-off source is now also runtime-tested against the real
 `AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`, 18 checks): a disabled-only id
@@ -118,11 +118,11 @@ the pure `source_guard::evaluate` predicate for Connected / Probing / Unknown / 
 without another enabled or connected source, and the no-other-source refusal; the row being acted
 on is excluded. The whole L0 suite is 52/52.
 
-CI-built on `63cca24b`: `cinema-ps4` run
-[46849038321](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038321)
-succeeded and uploaded artifact `PS4flix-PS4-67` (66,859,494 bytes; package 67,436,544 bytes,
-SHA-256 `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`); `ui-capture` run
-[46849038107](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038107)
+CI-built on `60dfb787`: `cinema-ps4` run
+[46855296928](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296928)
+succeeded and uploaded artifact `PS4flix-PS4-70` (66,859,497 bytes; package 67,436,544 bytes,
+SHA-256 `50655a6bd4cfab67aa33de839aeef622a6f8b37f8da53a0a1a6340362b7b244b`); `ui-capture` run
+[46855296922](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296922)
 is green on all five scenarios on **attempt 1**. Its `sources` job uploaded the lifecycle capture:
 `03-sources.png` shows Mock Jellyfin, Dead Server and Second Server with `3 of 3 sources on`;
 `04-source-disabled.png` shows Mock Disabled/Off with `2 of 3 sources on` (the dead source is
@@ -138,9 +138,10 @@ leaving Sources,
 `07-home-after-disable.png` keeps focus visible on Home's first card with footer
 `Dead Server + Second Server`, and `08-movies-after-disable.png` shows the reloaded Movies grid with
 the same footer and focus visible on the Movies sidebar item. Sources artifact
-`PS4flix-desktop-sources-51` (725,121 bytes, ZIP SHA-256 `c2cc29ee…dacbf0`).
+`PS4flix-desktop-sources-52` (724,404 bytes, ZIP SHA-256
+`a250777c7b995da01f2c6da27228d4da37992f93fc2ffe203ea390593df1c4cc`).
 **Not console-verified**: the capture uses local mock servers, including one dead source, not a
-physical PS4. **Not visually verified**: the new artifact-51 frames were not inspected in this
+physical PS4. **Not visually verified**: the new artifact-52 frames were not inspected in this
 checkpoint (the job's assertions passed; artifact-49's frames are what the file descriptions above
 record), and Search and detail pages after a disable, a refused Play/Download, and the neutral
 unresolved-row copy remain code-path and runtime-test evidence, not captures. The screen's strings are
