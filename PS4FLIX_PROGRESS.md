@@ -9,16 +9,18 @@ release tag is unchanged.
 
 | | |
 |---|---|
-| Current code HEAD | `794aede3` — SRC-02/03/04 increment + deadline notice fix |
+| Current code HEAD | `5bb5efa0` — beta.2: catalog coverage + scope-survives-rebuild fix |
 | Repository tip | `ps4flix-freebuff` and `cinema-development` share this work |
-| Version | 2.2.4, published as the **`cinema-v2.2.4-beta.1` testing prerelease** |
-| Release assets | one `PS4flix-PS4-2.2.4.pkg` (67,436,544 B, SHA-256 `8cd56c01…`) + `SHA256SUMS.txt` |
+| Version | 2.2.4, published as **`cinema-v2.2.4-beta.2`** (latest) and beta.1 testing prereleases |
+| Release assets | beta.2 `PS4flix-PS4-2.2.4.pkg` (67,502,080 B, SHA-256 `fa6d19eb…`) + `SHA256SUMS.txt`; beta.1 remains available |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
-This checkpoint publishes the validated 2.2.4 development line as a clearly
-marked prerelease and closes the remaining source-management UI gaps from
+This checkpoint publishes the validated 2.2.4 development line as clearly
+marked prereleases and closes the remaining source-management UI gaps from
 SRC-01: per-source filtering of the unified grid, an honest partial-load line,
-and provider attribution on details. SRC-01 itself is not reopened.
+and provider attribution on details. SRC-01 itself is not reopened. Beta.2
+repairs the diagnostics and saved-scope defects that beta.1's first desktop
+capture and review exposed.
 
 ## 2.2.4-beta.1 — testing release
 
@@ -54,8 +56,45 @@ and provider attribution on details. SRC-01 itself is not reopened.
   ids decode old numeric ids through a frozen baseline; disabled sources are
   excluded from browsing, playback and downloads without a restart.
 
+## 2.2.4-beta.2 — diagnostics and scope repair
+
+- **A failed catalog is named (SRC-04).** `AggregatedBackend` records every
+  child's `/Views` failure or timeout in `sectionErrors`; `gridReport` includes
+  a source with no task in the window as not replying, so it reaches
+  `gridCoverageNote` as `did not answer`. A successful catalog clears the
+  record. The sources capture now shows
+  `Only Second Server is contributing: Dead Server did not answer; Mock Jellyfin is switched off`.
+- **Coverage is per source, not per library.** `gridChildrenReport` folds task
+  statuses by child before counting: two movie libraries on one server are one
+  contributing source, so a two-server install cannot report "2 of 3 sources".
+  Catalog failures with no task are counted once. A single failed library on an
+  otherwise answering source remains a log line, not a source-level reason.
+- **The picker only offers applicable sources.** `sourcesWithKind` /
+  `sourcesForKind` list active sources that actually carry the requested kind;
+  a show-only server is no longer offered as a Movies scope that can only
+  error. The one-shot catalog resolver clears its guard after a failed retry.
+- **A saved scope survives a live Sources change.** While a rebuilt backend
+  has no catalogs yet, an active saved id is kept instead of cleared
+  (`resolveSourceScope`), so page 0 and page 1 use the same `GridQuery::sourceId`
+  and cache key. Once catalogs are known, a source without the kind falls back
+  to all sources; the grid also retries unfiltered if the backend rejects the
+  scope. This path is covered by pure checks, not by a desktop capture.
+- **L0 gates the package.** `cinema-ps4` now runs all 54 L0 files in a separate
+  job before `build-ps4`, and the release job depends on the build.
+
 ## Verification
 
+- **beta.2 release:** `cinema-ps4` tag run **46931289402** passed the new L0 job,
+  built artifact `PS4flix-PS4-83` and the release job published the
+  **prerelease** `cinema-v2.2.4-beta.2` with exactly two assets. The downloaded
+  package is **67,502,080 bytes**, SHA-256
+  **`fa6d19ebc937e561d4d7149649b09366403dd5086116abc5ee373ea6e5ae201e`**;
+  `sha256sum -c SHA256SUMS.txt` and GitHub's asset digest agree.
+- **beta.2 branch validation:** `cinema-ps4` run **46929877171** passed `l0` and
+  `build-ps4` on `5bb5efa0`; `ui-capture` run **46929877170** passed all five
+  scenarios. The sources frame (artifact `PS4flix-desktop-sources-59`, SHA-256
+  `baf00328…`) visibly shows
+  `Movies · Only Second Server is contributing: Dead Server did not answer; Mock Jellyfin is switched off`.
 - L0 whole suite: **54/54 files pass** (`./tests/run.sh`, exit 0), including the
   new `tests/test_grid_source_filter.cpp` (**72 checks**) for stable source-id
   selection, the filter inside the cache key, per-kind task selection and the
@@ -97,9 +136,13 @@ and provider attribution on details. SRC-01 itself is not reopened.
 - The notice and picker strings are English-only, like the Sources screen.
 - The notice covers a combined grid. A source whose catalog listing fails is
   now counted in the notice as "did not answer"; the `Library` fan-out's own
-  "all N/N answered" log line still counts an error callback as answered, so
-  the notice/log pair is the honest one. The notice is not shown in Classic mode
-  (single source).
+  "all N/N returned" log line still counts an error callback as a return, so
+  the per-source catalog warning and the notice are the honest pair. The notice
+  is not shown in Classic mode (single source).
+- Per-source coverage counts a source as contributing when any of its
+  libraries answered. A single library that fails on an otherwise working
+  source is logged (`aggregate: grid source #… failed`) but is not named in the
+  notice, which is about sources, not library slots.
 - The provider attribution line is display-only; playback selection remains the
   real `(path, source)` route. It is hidden for single-source titles.
 - No live Jellyfin/Plex/Emby server was exercised; the provider-boundary test
