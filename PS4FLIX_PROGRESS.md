@@ -9,11 +9,11 @@ are unchanged.
 
 | | |
 |---|---|
-| Current CI HEAD | `b6b13f8d093913a74b958cb47f73737e328d2fc7` (the docs checkpoint follows) |
+| Current CI HEAD | `ef87dacd75af21a78cdb53795cf0fced0ba59f1f` (the docs checkpoint follows) |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Latest package | `PS4flix-PS4-57` — 28,703,580-byte artifact, `PS4flix-PS4-2.2.4.pkg` 29,294,592 bytes, SHA-256 `04acb571…9b428b` |
-| Package ZIP | SHA-256 `75231000…141cf2` |
+| Package on code HEAD | `PS4flix-PS4-62` — 66,859,490-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `323a802a…6b956d5d` |
+| Package ZIP | SHA-256 `7fa7e9b2…4696795f` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -34,18 +34,25 @@ keeping the single-source and Classic paths intact.
 - **One live library.** `AppConfig::sourcesChanged` is the only configuration
   change signal. Home, MediaCollection, Search, movie/show/season details and
   DownloadManager subscribe. Disabling a source removes its rows from the
-  library already on screen and reloads, without a restart or a focus jump.
+  library already on screen and reloads, without a restart. A grid that held
+  the controller remembers that before its skeleton is shown and gives focus
+  back to the rebuilt first page, unless the user already moved to the sidebar.
 - **Unavailable states are explicit.** An item from a switched-off source can
   no longer open, play or download: details show a plain notice, playback and
   download refuse to resolve the id, and no URL, token or artwork is produced.
   A download already in flight is cancelled only when its own source stopped
   resolving. Shows and seasons get the same source-aware treatment as movies.
 - **Sources screen lifecycle.** One row per configured source with provider,
-  name, library count, Connected/Error/Off status, active count, A + D-pad
-  ordering, Y enable/disable, X retry only for a failed row, LB refresh all.
-  The last usable source cannot be switched off, and Classic mode keeps its
-  chosen source. The toggle no longer logs through a reference into a status
-  vector that the board rebuild replaces (that was a real `bad_alloc` abort).
+  name, library count, Connected/Error/Off status, an on-count (enabled and
+  usable; a failed but switched-on row still counts), A + D-pad ordering,
+  Y enable/disable, X retry only for a failed row, LB refresh all. An
+  unchecked row says so instead of promising an X action; the disable guard
+  counts only connected sources, so a configured but unreachable one cannot
+  become the dead-only last source. A failed row is still switchable off while
+  another connected source remains; `AppConfig` separately refuses to leave no
+  configured usable source, and Classic mode keeps its chosen source. The
+  toggle no longer logs through a reference into a status vector that the board
+  rebuild replaces (that was a real `bad_alloc` abort).
 - **Accurate fan-out and state.** One eligibility rule (`AppConfig::sourceUsable`)
   drives the backend, the Sources count and diagnostics; Classic mode names only
   its active server. A refused toggle no longer logs success, queued downloads
@@ -75,28 +82,61 @@ keeping the single-source and Classic paths intact.
   exclusion, pinned order, all-off, same-provider pins, late-added sources, and
   the browsable baseline proving an old `agg:0` id follows the enabled source
   past a disabled display slot.
-- `cinema-ps4` run **46825644435** on code HEAD `b6b13f8d` is green:
-  `build-ps4` success, artifact `PS4flix-PS4-57`, 28,703,580 bytes; package
-  `PS4flix-PS4-2.2.4.pkg` is 29,294,592 bytes, SHA-256
-  `04acb571751b26746d8fb6ecb88c73982f79690aecbaab3d157b2136a59b428b`. The
+- `cinema-ps4` run
+  [46838801590](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838801590)
+  on code HEAD `ef87dacd` is green: `build-ps4` success, artifact
+  `PS4flix-PS4-62` (66,859,490 bytes; package 67,436,544 bytes, SHA-256
+  `323a802a8d0f8935f0b53797d307539b38bb35682eed7c43ad6bcb0c6b956d5d`); the
   `release` job is correctly skipped for a development checkpoint.
-- `ui-capture` run **46825644470** on `b6b13f8d` is green on **attempt 1**
-  (all five scenarios): the `sources` lifecycle job drives two local mock Jellyfin
-  servers, presses Y, and captures `04-source-disabled.png` (Off row,
-  `1 of 2 sources active`, footer naming only the active server); log evidence
-  includes `config: unified library over 1 source(s)`,
-  `sources: 'mock-server' disabled` and `froze source id baseline with 2
-  browsable source(s)`. Artifact `PS4flix-desktop-sources-43` (335,070 bytes,
-  ZIP SHA-256 `9f57555b…11dd6413`). **Not console-verified**: the capture is the
-  desktop GLFW build against mock servers, not a physical PS4.
+- `ui-capture` run
+  [46838802034](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838802034)
+  is green on **attempt 1** (all five scenarios). The `sources` lifecycle job
+  drives three local Jellyfin configurations — Mock :8096, Dead :8098 and
+  Second :8097 — presses Y, and captures the complete lifecycle:
+  - `03-sources.png`: three resolved rows, `3 of 3 sources on`, Mock focused;
+    no row has an X action except the Error row.
+  - `04-source-disabled.png`: Mock Disabled/Off, `2 of 3 sources on`, footer
+    `Dead Server + Second Server` (the dead source is switched on but in
+    Error).
+  - `05-source-error.png`: Dead Server focused, `Error`, `X to retry` and the
+    footer action `X Retry`.
+  - `06-source-healthy.png`: Second Server focused, `Connected`, and **no**
+    Retry action in the footer.
+  - `06b-last-connected-guard.png`: Y on Second Server is refused because the
+    only other on source is the dead one; the notice says to keep one
+    connected source on. Log:
+    `sources: 'second-server' is the last connected source; keep it`.
+  - `06c-dead-disabled.png`: Y removes the failed Dead Server while Second
+    stays connected, `1 of 3 sources on`, proving a failed row is not locked
+    out by the guard. `sources: 'dead-server' disabled` in the log.
+  - `06d-dead-reenabled.png`: Y switches Dead back on for the later Home/Movies
+    checks; `sources: 'dead-server' enabled`, `2 of 3 sources on`.
+  - `07-home-after-disable.png`: Home reopened with focus visible on the first
+    card and footer `Dead Server + Second Server`; `home: 3 hub row(s) in 33 ms
+    (sources: Dead Server + Second Server)` in the log.
+  - `08-movies-after-disable.png`: Movies grid with focus visible on the Movies
+    sidebar item and footer `Dead Server + Second Server`; the log reports
+    `aggregate: grid rendered 8 row(s) ... (Dead Server + Second Server)` and
+    `config: unified library over 2 source(s)`.
+
+  Artifact `PS4flix-desktop-sources-48` (724,862 bytes, ZIP SHA-256
+  `08eb2517…68cd6949`). **Not console-verified**: the capture is the desktop
+  GLFW build against local mock servers, not a physical PS4. **Not visually
+  exercised**: Search and detail pages after the disable, and a refused
+  playback/download, are code- and route-test-verified below, not captured.
+  The neutral unresolved-row copy is code-level too: every captured Sources
+  shot was taken after the three rows had resolved.
 
 ## Known limits
 
 - No physical PS4 or real remote Jellyfin/Plex/Emby server was exercised here;
-  the desktop capture uses two local mock servers.
-- The source lifecycle is proven by a captured desktop frame and log, not by a
-  full merged-grid visual walkthrough; the identity and exclusion behaviour is
-  covered by L0 tests.
+  the desktop capture uses local mock servers, including one dead source.
+- The source lifecycle is captured on Sources, Home and Movies. Search and
+  movie/show/season detail after a disable are covered by their subscriptions,
+  generation guards and unavailable notice in code, but are not visual captures.
+- Playback and download refusal for a switched-off source is covered by
+  `resolvePlayback`/`routedChild` and `tests/test_playback_route.cpp` (36
+  checks), not by a captured click on Play or Download.
 - Sources screen strings are English-only.
 - A pre-upgrade build's numeric id written after a reorder cannot be told apart
   historically; it decodes through the baseline frozen at first run of the

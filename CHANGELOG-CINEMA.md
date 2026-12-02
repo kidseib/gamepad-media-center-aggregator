@@ -34,9 +34,16 @@ is one, and the preferred source (logged) when the path is ambiguous — never t
 registration happened to be recorded last.
 `tests/test_playback_route.cpp` holds the collision rules (36 checks).
 
-CI-built: `cinema-ps4` run 46777122571 built and uploaded the PS4 package, and `ui-capture` run
-46777122443 passed all four desktop scenarios (happy, slow, hang, unavailable). Not console-verified;
-the route rules themselves are logic-tested (`tests/test_playback_route.cpp`, 36 checks).
+Playback, downloads and their credentials now select a (path, source) pair through the same
+`RouteTable::childFor` policy: the row's source wins when it serves the path, a version served only
+by another configured source goes there, and an ambiguous path falls back to the row's source. A
+stale row source can no longer play a part that only another source owns while its download goes
+to that owner.
+
+CI-built on `ef87dacd`: `cinema-ps4` run 46838801590 uploaded the PS4 package, and `ui-capture`
+run 46838802034 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
+console-verified; the route rules themselves are logic-tested (`tests/test_playback_route.cpp`,
+36 checks).
 
 ### Sources are managed inside the app (SRC-01)
 
@@ -55,13 +62,16 @@ backend — not a placeholder, and not the aggregate's mixed answer.
   usable source in routing order (not necessarily the one currently connected), and B returns to
   Settings.
 - A disabled source is dropped from `buildUnifiedSources` entirely: no merged row, no URL, no
-  credentials, and the backend is rebuilt when the setting changes. The last source that can
-  actually answer cannot be switched off — the screen explains why instead of leaving an empty
-  library — a refused Classic-mode toggle is reported instead of logged as success, and a
-  hand-edited all-off configuration fails closed (a backend that cannot browse or produce a URL)
-  rather than silently using the source the household switched off.
-- Re-probing keeps each row's last answer until the new probe replaces it; toggling no longer
-  flashes every healthy row back to "Not checked".
+  credentials, and the backend is rebuilt when the setting changes. The screen refuses to switch
+  off the last **connected** source: a configured but unreachable source no longer satisfies the
+  guard, so the library cannot be left with a dead-only fallback. It explains why instead of
+  leaving an empty library, while a failed row remains switchable off as long as another
+  connected source is on; a refused Classic-mode toggle is reported instead of logged as success;
+  and a hand-edited all-off configuration fails closed (a backend that cannot browse or produce a
+  URL) rather than silently using the source the household switched off.
+- Re-probing keeps each still-enabled row's last answer until its new probe replaces it, so
+  toggling one source no longer flashes the other healthy rows back to "Not checked"; a newly
+  re-enabled row starts at Checking, and a disabled row is shown as Off without being probed.
 - Both settings live in the same settings JSON as the rest of the app (`setting["cinema_disabled_sources"]`,
   `setting["cinema_source_servers"]`, `setting["cinema_source_id_baseline"]`); ids, accounts and
   existing settings are untouched.
@@ -82,7 +92,8 @@ backend — not a placeholder, and not the aggregate's mixed answer.
 - Focus is kept where the user is: a probe answering for another source does not snap the list back
   to the first row, one eligibility rule (`AppConfig::sourceUsable`) drives the backend, Sources
   count and diagnostics, and only a failed row carries the **Retry** action, with the failure reason
-  on the row; a healthy row has no check action and **LB** refreshes every source.
+  on the row; a healthy row has no check action, an unresolved row says "Not checked yet" instead
+  of promising an X action it does not register, and **LB** refreshes every source.
 - Show and season pages carry a source epoch: a reply that started before a disable is ignored after
   the page is restored, so it cannot repaint the new source's page with the old backend's data.
   Queued downloads fail at once when their source disappears, not only when another transfer wakes
@@ -97,19 +108,32 @@ baseline, and exclusion of a switched-off source without falling through to the 
 old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseline marker used from
 `AppConfig::init()` on a fresh install. The whole L0 suite is 50/50.
 
-CI-built on `b6b13f8d`: `cinema-ps4` run
-[46825644435](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46825644435)
-succeeded and uploaded artifact `PS4flix-PS4-57` (28,703,580 bytes; package 29,294,592 bytes,
-SHA-256 `04acb571…9b428b`); `ui-capture` run
-[46825644470](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46825644470)
-is green (attempt 1) on all five scenarios. Its `sources` job uploaded the lifecycle capture:
-`03-sources.png` shows both mock Jellyfin sources Connected / ON with two libraries each and
-`2 of 2 sources on`; `04-source-disabled.png` shows the first source Off with
-`1 of 2 sources on`, the log reports `config: unified library over 1 source(s)` and
-`sources: 'mock-server' disabled`, and the footer names only the active server (`Second Server`).
-Sources artifact `PS4flix-desktop-sources-43` (335,070 bytes, ZIP SHA-256 `9f57555b…11dd6413`).
-**Not console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
-disconnected server. The screen's strings are English-only. A baseline written by an earlier 2.2.4
+CI-built on `ef87dacd`: `cinema-ps4` run
+[46838801590](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838801590)
+succeeded and uploaded artifact `PS4flix-PS4-62` (66,859,490 bytes; package 67,436,544 bytes,
+SHA-256 `323a802a8d0f8935f0b53797d307539b38bb35682eed7c43ad6bcb0c6b956d5d`); `ui-capture` run
+[46838802034](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46838802034)
+is green on all five scenarios on **attempt 1**. Its `sources` job uploaded the lifecycle capture:
+`03-sources.png` shows Mock Jellyfin, Dead Server and Second Server with `3 of 3 sources on`;
+`04-source-disabled.png` shows Mock Disabled/Off with `2 of 3 sources on` (the dead source is
+switched on but in Error), the log reports `config: unified library over 2 source(s)` and
+`sources: 'mock-server' disabled`, and the footer names `Dead Server + Second Server` — never the
+switched-off Mock. `05-source-error.png` focuses the Error row and shows the footer `X Retry`;
+`06-source-healthy.png` focuses the Connected row with no Retry action. `06b-last-connected-guard.png`
+shows Y refused on that last connected row with the notice to keep one connected source on; the log
+records `sources: 'second-server' is the last connected source; keep it`. `06c-dead-disabled.png`
+shows the failed row still switchable off while Second stays connected (`1 of 3 sources on`), and
+`06d-dead-reenabled.png` switches it back on for the later checks (`2 of 3 sources on`). After
+leaving Sources,
+`07-home-after-disable.png` keeps focus visible on Home's first card with footer
+`Dead Server + Second Server`, and `08-movies-after-disable.png` shows the reloaded Movies grid with
+the same footer and focus visible on the Movies sidebar item. Sources artifact
+`PS4flix-desktop-sources-48` (724,862 bytes, ZIP SHA-256 `08eb2517…68cd6949`).
+**Not console-verified**: the capture uses local mock servers, including one dead source, not a
+physical PS4. **Not visually verified**: Search and detail pages after a disable, a refused
+Play/Download, and the neutral unresolved-row copy (all captured Sources shots were taken after
+resolution); those are code-path and route-test evidence only. The screen's strings are
+English-only. A baseline written by an earlier 2.2.4
 development build is replaced once by the corrected browsable computation; no release tag ever
 shipped that pre-release key, and later runs keep the frozen result. Old numeric ids decode through
 the baseline frozen on first run of this format; an id written after a reorder performed by a

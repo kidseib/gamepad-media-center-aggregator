@@ -78,13 +78,17 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       browsable legacy baseline, source epochs on details, one eligibility rule, and queued-download
       revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
       `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), L0
-      50/50. Green on CI HEAD `b6b13f8d`: `cinema-ps4` 46825644435 (artifact `PS4flix-PS4-57`,
-      28,703,580 bytes; package 29,294,592 bytes, SHA-256 `04acb571…9b428b`) and `ui-capture`
-      46825644470 (attempt 1), whose `sources` job captures the enabled and disabled states:
-      `03-sources.png` shows both mock Jellyfin sources Connected / ON and `2 of 2 sources on`;
-      `04-source-disabled.png` shows one Off, `1 of 2 sources on`, and the footer names only the
-      active server. Sources artifact `PS4flix-desktop-sources-43` (335,070 bytes, ZIP SHA-256
-      `9f57555b…11dd6413`). Not console-verified; capture uses two local mock servers; screen strings
+      50/50. Green on CI HEAD `ef87dacd`: `cinema-ps4` 46838801590 (artifact `PS4flix-PS4-62`,
+      66,859,490 bytes; package 67,436,544 bytes, SHA-256 `323a802a…6b956d5d`) and `ui-capture`
+      46838802034 (attempt 1, all five scenarios), whose
+      `sources` job captures the enabled, disabled and error states: `03-sources.png` shows three
+      rows and `3 of 3 sources on`; `04-source-disabled.png` shows Mock Off and `2 of 3 sources on`
+      with the footer naming only `Dead Server + Second Server`; `05-source-error.png` has
+      `X Retry` on the Error row and `06-source-healthy.png` has none; Y on the last connected row
+      is refused in `06b-last-connected-guard.png`, while `06c-dead-disabled.png` and
+      `06d-dead-reenabled.png` show the failed row is still switchable. Sources artifact
+      `PS4flix-desktop-sources-48` (724,862 bytes, ZIP SHA-256 `08eb2517…68cd6949`). Not
+      console-verified; capture uses local mock servers including one dead source; screen strings
       English-only.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
       restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
