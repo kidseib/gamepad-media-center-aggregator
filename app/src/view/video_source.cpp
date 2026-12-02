@@ -173,7 +173,14 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
         (item.type == plex::mediaTypeMovie || item.type == plex::mediaTypeShow))
         sourceBadge = aggregate::sourceBadgeLabel(item.sourceRefs);
     cell->setSourceBadge(sourceBadge);
-    if (!sourceBadge.empty()) brls::Logger::info("card badge: {} -> {}", item.title, sourceBadge);
+    if (!sourceBadge.empty()) {
+        // Duplicate-name labels stack on the poster; keep the evidence on one
+        // log line so the capture assertion names both rendered sources.
+        std::string logged = sourceBadge;
+        for (char& c : logged)
+            if (c == '\n') c = ' ';
+        brls::Logger::info("card badge: {} -> {}", item.title, logged);
+    }
 
     return cell;
 }

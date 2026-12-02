@@ -227,9 +227,8 @@ std::string sourceTypeToken(media::BackendType type) {
 }
 
 /// Attaches the stable provenance a merged row needs for its poster badge and
-/// detail attribution. One source is not a choice, so it leaves the list empty
-/// just like a single-source row (the card hides the badge, the detail hides the
-/// line).
+/// detail attribution: one ref per contributing provider. A row from one source
+/// keeps that one ref; the badge and detail helpers suppress a choice of one.
 void attachSourceRefs(media::Item& item, const std::vector<int>& providers, const std::vector<Source>& srcs) {
     item.sourceRefs.clear();
     for (int child : providers) {

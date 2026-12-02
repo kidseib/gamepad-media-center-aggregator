@@ -4,7 +4,7 @@ name: ui-capture
 # under Xvfb with Mesa's software renderer, drives it through Home / Movies / Shows
 # against a mock Jellyfin server, and uploads the real frames as artifacts.
 #
-# Five scenarios, one job each, so a single run proves all of them:
+# Nine scenarios, one job each, so a single run proves all of them:
 #   happy        - normal server: the regression guard for everything that works
 #   slow         - every browsing endpoint delayed (terminate, don't freeze)
 #   hang         - TWO sources, one stalling every /Items request: the reachable
@@ -13,6 +13,11 @@ name: ui-capture
 #   sources      - Settings ▸ Sources with two live sources plus one dead; Y
 #                  toggles a healthy and a failed row, and the last connected
 #                  source refuses to switch off
+#   badges-on    - merged posters show the per-source provenance badge; the
+#                  detail names catalog sources and the selected playback source
+#   badges-off   - the setting is off: no badge text, normal merged grid
+#   filtered     - a saved source scope is visible in the persistent stage line
+#   badges-duplicate - two servers share a name; both host suffixes stay visible
 #
 # `hang` needs two sources because a single source never takes the unified path
 # (AppConfig::backend() only aggregates with 2+ sources), so a one-source run can
@@ -108,6 +113,17 @@ jobs:
             second: "http://127.0.0.1:8097"
             badges: "off"
             filter: "second-server"
+          # Two servers deliberately share a display name. The badge must show
+          # both hosts (stacked), and the detail line must name the selected one.
+          - name: badges-duplicate
+            scenario: ps4flix-src03.txt
+            delay: "0"
+            hang: ""
+            dead: ""
+            second: "http://127.0.0.1:8097"
+            second_name: "Mock Jellyfin"
+            badges: "on"
+            filter: ""
           # Settings ▸ Sources itself: two reachable sources, capture the screen
           # SRC-01 added and its Y toggle (the other scenarios never leave the
           # browsing tabs).
@@ -195,7 +211,7 @@ jobs:
           fi
           for dir in "$HOME/.config/GMCACinema" "$HOME/.local/share/GMCACinema" \
                      "${XDG_CONFIG_HOME:-$HOME/.config}/GMCACinema"; do
-            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}" "${{ matrix.second }}" "${{ matrix.badges }}" "${{ matrix.filter }}"
+            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}" "${{ matrix.second }}" "${{ matrix.badges }}" "${{ matrix.filter }}" "${{ matrix.second_name }}"
           done
 
       # The harness attaches gdb mid-run (scenario step `bt`) to catch a stall in
@@ -319,6 +335,19 @@ jobs:
               if grep -F "Playback confirmed" "$log" >/dev/null; then
                 echo "catalog metadata was misreported as confirmed playback"; exit 1
               fi
+              ;;
+            badges-duplicate)
+              # Same display name, two hosts: the rendered badge must carry both
+              # suffixes, not just two identical names. The log line is exactly
+              # what the card layer set, including the second stacked line.
+              grep -F "card badge:" "$log" | grep -F "Mock Jellyfin (jellyfin · 127.0.0.1:8096) Mock Jellyfin (jellyfin · 127.0.0.1:8097)" >/dev/null || {
+                echo "duplicate badge lost a host: $(grep -F 'card badge:' "$log" | head -1)"; exit 1; }
+              grep -E "aggregate: grid rendered [1-9]" "$log" >/dev/null || {
+                echo "the duplicate-name merged grid never rendered rows"; exit 1; }
+              grep -F "detail sources: Catalog lists Mock Jellyfin (jellyfin · 127.0.0.1:8096), Mock Jellyfin (jellyfin · 127.0.0.1:8097)" "$log" >/dev/null || {
+                echo "detail attribution did not name both duplicate servers: $(grep -F 'detail sources:' "$log" || echo none)"; exit 1; }
+              grep -F "Selected playback source:" "$log" >/dev/null || {
+                echo "duplicate detail hid the selected playback source"; exit 1; }
               ;;
             badges-off)
               # Default/off: no badge log line at all, while the merged grid

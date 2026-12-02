@@ -387,9 +387,11 @@ struct Item {
     std::vector<Role> roles;
     std::vector<Role> directors;  // Director: same shape as Role (id/tag/thumb)
     std::vector<Media> media;
-    /// Configured sources that contributed this row, in preference order. Empty
-    /// for a row from one source; filled by AggregatedBackend for merged rows so
-    /// the poster badge and detail attribution do not have to guess from media.
+    /// Configured sources that contributed this row, as stable provenance for
+    /// display. Filled by AggregatedBackend for merged rows so the poster badge
+    /// and detail attribution do not have to guess from media; label helpers
+    /// sort it and suppress a single-source choice. In-memory only (not part of
+    /// Item's JSON), like the rest of the aggregate's display metadata.
     std::vector<SourceRef> sourceRefs;
     std::vector<Chapter> chapters;
     std::vector<Marker> markers;
