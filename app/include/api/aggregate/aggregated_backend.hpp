@@ -80,6 +80,15 @@ public:
     /// `sources` must already be in preference order (aggregate/order.hpp).
     /// `deadlineMs` bounds how long a row waits for slow sources.
     explicit AggregatedBackend(std::vector<Source> sources, int deadlineMs = 8000);
+#ifdef AGGREGATE_L0_TEST
+    /// Test build: children are supplied by the test so the real routing code can
+    /// run without constructing provider backends or touching the network.
+    AggregatedBackend(std::vector<Source> sources, std::vector<std::unique_ptr<media::Backend>> injected,
+        int deadlineMs = 0);
+    void seedRouteForTest(const std::string& partKey, int child, const std::string& nativeItemId) {
+        routes.remember(partKey, child, nativeItemId);
+    }
+#endif
     ~AggregatedBackend() override;
 
     media::BackendType type() const override { return primaryType(); }
@@ -187,7 +196,11 @@ public:
     std::string encodeId(int child, const std::string& native) const;
 
 private:
-    struct Child;
+    struct Child {
+        Source src;
+        media::SourceBinding bind;
+        std::unique_ptr<media::Backend> backend;
+    };
     /// One-shot completion counter with a deadline — see aggregate/fanout.hpp.
     using Fanout = aggregate::Fanout;
 
