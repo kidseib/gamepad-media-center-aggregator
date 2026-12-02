@@ -413,17 +413,28 @@ void SourcesManager::toggleEnabled(int index) {
     const std::string sourceId = this->statuses[index].id;
     const bool disable = this->statuses[index].enabled;
     if (disable) {
-        // Only a source that can actually answer counts as "on": an enabled but
-        // unusable source (not signed in) must not be the reason the last
-        // working one is switched off.
-        int connected = 0;
-        for (const auto& other : this->statuses)
-            if (other.enabled && other.state == SourceStatus::State::Connected) ++connected;
-        if (connected <= 1) {
+        // A connected row may be the household's only working source, and a row
+        // still checking may become one; protect either until another source
+        // answers. An Error row has already failed, so it may be removed while
+        // AppConfig still has another configured source to fall back to.
+        const auto state = this->statuses[index].state;
+        const bool mightAnswer = state == SourceStatus::State::Connected ||
+                                 state == SourceStatus::State::Unknown ||
+                                 state == SourceStatus::State::Probing;
+        int otherConnected = 0;
+        for (int i = 0; i < (int)this->statuses.size(); ++i) {
+            if (i == index) continue;
+            const auto& other = this->statuses[i];
+            if (other.enabled && other.state == SourceStatus::State::Connected) ++otherConnected;
+        }
+        if (mightAnswer && otherConnected == 0) {
             // A configured but unreachable source is not a fallback: switching
             // this one off would leave only a dead end. Wait for the other
             // source to connect before removing the last working one.
-            brls::Logger::warning("sources: '{}' is the last connected source; keep it", sourceId);
+            if (state == SourceStatus::State::Connected)
+                brls::Logger::warning("sources: '{}' is the last connected source; keep it", sourceId);
+            else
+                brls::Logger::warning("sources: '{}' has no other connected source; keep it", sourceId);
             brls::Application::notify("Keep one connected source on. Check the other source first.");
             return;
         }

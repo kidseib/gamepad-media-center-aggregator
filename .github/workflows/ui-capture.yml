@@ -10,7 +10,9 @@ name: ui-capture
 #   hang         - TWO sources, one stalling every /Items request: the reachable
 #                  source's rows must render and the stalled one must be named
 #   unavailable  - a dead Jellyfin next to the mock (partial results must render)
-#   sources      - Settings ▸ Sources with two live sources; Y disables one
+#   sources      - Settings ▸ Sources with two live sources plus one dead; Y
+#                  toggles a healthy and a failed row, and the last connected
+#                  source refuses to switch off
 #
 # `hang` needs two sources because a single source never takes the unified path
 # (AppConfig::backend() only aggregates with 2+ sources), so a one-source run can
@@ -292,6 +294,14 @@ jobs:
               # last-source guard, or the next Y would leave a dead-only library.
               grep -F "sources: 'second-server' is the last connected source; keep it" "$log" >/dev/null || {
                 echo "the last connected source guard did not fire: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
+              # A failed row must still be switchable off: it is not the last
+              # connected source, and the connected second source remains.
+              grep -F "sources: 'dead-server' disabled" "$log" >/dev/null || {
+                echo "the failed source could not be switched off: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
+              grep -F "sources: 'dead-server' enabled" "$log" >/dev/null || {
+                echo "the failed source could not be switched back on: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
               grep -F "config: unified library over 2 source(s)" "$log" >/dev/null || {
                 echo "the backend was not rebuilt with the switched-off source removed"

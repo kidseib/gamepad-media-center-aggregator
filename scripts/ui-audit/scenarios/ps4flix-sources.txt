@@ -69,6 +69,17 @@ shot? 06-source-healthy
 key y
 sleep 1
 shot? 06b-last-connected-guard
+# Y on the Error row is different: it has already failed, so it may be switched
+# off while the connected second source remains, then switched back on for the
+# Home/Movies checks below.
+key up
+sleep 1
+key y
+sleep 4
+shot? 06c-dead-disabled
+key y
+sleep 4
+shot? 06d-dead-reenabled
 # Leave the overlay, return to the sidebar and open Home: the disabled source's
 # rows and its name must be gone from the reloaded library.
 key b
