@@ -364,6 +364,9 @@ void MediaCollection::reload() {
     ++this->loadGeneration;
     this->pagePending = false;
     this->startIndex = 0;
+    // showSkeleton() drops the focused cell. Remember whether the controller
+    // was in this grid so the first rebuilt page can put it back there.
+    this->restoreFocus = hasFocusWithin(this);
     this->recycler->showSkeleton();
     this->doRequest();
 }
@@ -448,7 +451,14 @@ void MediaCollection::doRequest() {
                     this->updateMeta(r.TotalRecordCount, total);
                 }
                 this->recycler->setDataSource(new VideoDataSource(r.Items));
-                if (hasFocusWithin(this)) brls::Application::giveFocus(this->recycler);
+                // Restore only when the focus was here before the reload (or is
+                // still here), never steal it back from the sidebar after the
+                // user navigated away while the page was loading.
+                brls::View* focus = brls::Application::getCurrentFocus();
+                if (this->restoreFocus || hasFocusWithin(this)) {
+                    if (!focus || hasFocusWithin(this)) brls::Application::giveFocus(this->recycler);
+                }
+                this->restoreFocus = false;
             } else if (r.Items.size() > 0) {
                 auto dataSrc = dynamic_cast<VideoDataSource*>(this->recycler->getDataSource());
                 dataSrc->appendData(r.Items);

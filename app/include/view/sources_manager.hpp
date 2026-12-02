@@ -61,7 +61,7 @@ private:
 
     std::vector<SourceStatus> statuses;
     int grabbedIndex = -1;
-    int pendingFocus = -1;  // -1 until the first rebuild picks the active source
+    int pendingFocus = -1;  // -1 until the first rebuild picks the routing-preferred usable source
     bool live = false;
     bool rebuildQueued = false;
     std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);

@@ -81,8 +81,8 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       50/50. Green on CI HEAD `b6b13f8d`: `cinema-ps4` 46825644435 (artifact `PS4flix-PS4-57`,
       28,703,580 bytes; package 29,294,592 bytes, SHA-256 `04acb571…9b428b`) and `ui-capture`
       46825644470 (attempt 1), whose `sources` job captures the enabled and disabled states:
-      `03-sources.png` shows both mock Jellyfin sources Connected / ON and `2 of 2 sources active`;
-      `04-source-disabled.png` shows one Off, `1 of 2 sources active`, and the footer names only the
+      `03-sources.png` shows both mock Jellyfin sources Connected / ON and `2 of 2 sources on`;
+      `04-source-disabled.png` shows one Off, `1 of 2 sources on`, and the footer names only the
       active server. Sources artifact `PS4flix-desktop-sources-43` (335,070 bytes, ZIP SHA-256
       `9f57555b…11dd6413`). Not console-verified; capture uses two local mock servers; screen strings
       English-only.

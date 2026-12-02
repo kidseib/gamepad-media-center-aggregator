@@ -83,7 +83,7 @@ jobs:
             scenario: ps4flix-sources.txt
             delay: "0"
             hang: ""
-            dead: ""
+            dead: "http://127.0.0.1:8098"
             second: "http://127.0.0.1:8097"
 
     steps:
@@ -274,14 +274,38 @@ jobs:
               # the startup baseline frozen for the same two sources. The screen
               # opens before the first probe answers, so the rendered count is
               # the proof — not the construction-time count.
-              grep -F "sources: rendered 2 row(s)" "$log" >/dev/null || {
-                echo "Sources screen did not render: $(grep -F 'sources:' "$log" || echo none)"
+              grep -F "sources: rendered 3 row(s)" "$log" >/dev/null || {
+                echo "Sources screen did not render all three rows: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
-              grep -F "froze source id baseline with 2 browsable source(s)" "$log" >/dev/null || {
+              grep -F "froze source id baseline with 3 browsable source(s)" "$log" >/dev/null || {
                 echo "source id baseline was not frozen at startup"; exit 1; }
+              # The unreachable third source is an Error row, not a hidden row: it
+              # is the condition under which X must exist.
+              grep -F "sources: 'dead-server' failed" "$log" >/dev/null || {
+                echo "the dead source never reported its error: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
               # Y must reach AppConfig and rebuild from the new configuration.
               grep -E "sources: '[^']+' disabled" "$log" >/dev/null || {
                 echo "the Y toggle did not disable a source: $(grep -F 'sources:' "$log" || echo none)"
+                exit 1; }
+              # Home is reopened after the disable: the switched-off Mock Jellyfin
+              # must be absent from the reloaded fan-out. The dead source stays
+              # enabled and is named, which is the point of the third row.
+              grep -F "home: 2 hub row(s)" "$log" >/dev/null || {
+                echo "Home did not reload after the disable: $(grep -F 'home:' "$log" || echo none)"
+                exit 1; }
+              grep -F "(sources: Dead Server + Second Server)" "$log" >/dev/null || {
+                echo "the reloaded library does not name the post-disable sources: $(grep -F 'home:' "$log" || echo none)"
+                exit 1; }
+              if grep -F "(sources: Mock Jellyfin" "$log" >/dev/null; then
+                echo "the reloaded library still names the switched-off source"
+                exit 1
+              fi
+              # Movies is opened after the disable as well: its merged grid must
+              # come from the post-disable fan-out, with the dead source failed
+              # and named rather than silently folded into a complete-looking page.
+              grep -E "aggregate: grid rendered .* \(sources: Dead Server \+ Second Server\)" "$log" >/dev/null || {
+                echo "the Movies grid did not reload on the post-disable sources: $(grep -F 'aggregate: grid' "$log" || echo none)"
                 exit 1; }
               pid=$(cat /tmp/app.pid 2>/dev/null)
               [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || {

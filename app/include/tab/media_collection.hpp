@@ -57,6 +57,9 @@ private:
     size_t startIndex;
     size_t loadGeneration = 0;
     bool pagePending = false;
+    /// A source change wipes the grid while the user is on a cell; keep the
+    /// controller on the rebuilt grid instead of dropping it to the sidebar.
+    bool restoreFocus = false;
     /// Ends the loading skeleton if the first page never arrives.
     ui::LoadWatchdog watchdog;
 

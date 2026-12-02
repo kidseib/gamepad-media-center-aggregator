@@ -1,7 +1,8 @@
 # PS4flix desktop capture route — Settings ▸ Sources (SRC-01).
-# Two configured Jellyfin sources (mock :8096 and :8097), so the screen has real
-# rows and the unified path is active. The route only navigates; the Sources
-# screen itself is what is captured.
+# Two configured reachable Jellyfin sources (mock :8096 and :8097) plus one dead
+# source (:8098), so the screen has real rows, a real error row with its Retry
+# affordance, and the unified path is active. The route captures the screen and
+# its retry/healthy focus states; it does not invent provider content.
 #
 # Sidebar with two sources: Home, four library tabs, two collection tabs, a
 # bookmark tab, Search and Downloads, then the avatar and Settings gear in the
@@ -54,5 +55,43 @@ shot? 03-sources
 key y
 sleep 4
 shot? 04-source-disabled
+# Move to the dead source: its row must carry the error reason and X Retry.
+key down
+sleep 1
+shot? 05-source-error
+# Move to the healthy second source: no X action, so Retry is error-only.
+key down
+sleep 1
+shot? 06-source-healthy
+# Leave the overlay, return to the sidebar and open Home: the disabled source's
+# rows and its name must be gone from the reloaded library.
+key b
+sleep 1
+key b
+sleep 1
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key a
+sleep 5
+shot? 07-home-after-disable
+# Home content -> sidebar -> Movies: the grid reloads from the post-disable
+# fan-out and must not show the switched-off source's rows.
+key left
+sleep 1
+key left
+sleep 1
+key down
+sleep 6
+shot? 08-movies-after-disable
 dump
 # no `quit`: CI attaches gdb to the live process for a backtrace, then stops it

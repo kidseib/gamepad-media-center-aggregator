@@ -50,9 +50,10 @@ backend — not a placeholder, and not the aggregate's mixed answer.
 - **A** grabs a row and the D-pad moves it; the saved order (`cinema_source_servers`) is what
   `arrangeSources` displays and `chooseSources` uses for browsing and playback/download fallback, so
   the top usable source really is the preferred one. **Y** switches a source on or off
-  (`cinema_disabled_sources`), **X** re-checks the focused source (the retry affordance when a row
-  is in error), **LB** re-checks every source. Focus is visible on the row, the screen opens on the
-  active source, and B returns to Settings.
+  (`cinema_disabled_sources`), **X** exists only on a row in error and retries that source, **LB**
+  re-checks every source. Focus is visible on the row, the screen opens on the first enabled and
+  usable source in routing order (not necessarily the one currently connected), and B returns to
+  Settings.
 - A disabled source is dropped from `buildUnifiedSources` entirely: no merged row, no URL, no
   credentials, and the backend is rebuilt when the setting changes. The last source that can
   actually answer cannot be switched off — the screen explains why instead of leaving an empty
@@ -103,8 +104,8 @@ SHA-256 `04acb571…9b428b`); `ui-capture` run
 [46825644470](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46825644470)
 is green (attempt 1) on all five scenarios. Its `sources` job uploaded the lifecycle capture:
 `03-sources.png` shows both mock Jellyfin sources Connected / ON with two libraries each and
-`2 of 2 sources active`; `04-source-disabled.png` shows the first source Off with
-`1 of 2 sources active`, the log reports `config: unified library over 1 source(s)` and
+`2 of 2 sources on`; `04-source-disabled.png` shows the first source Off with
+`1 of 2 sources on`, the log reports `config: unified library over 1 source(s)` and
 `sources: 'mock-server' disabled`, and the footer names only the active server (`Second Server`).
 Sources artifact `PS4flix-desktop-sources-43` (335,070 bytes, ZIP SHA-256 `9f57555b…11dd6413`).
 **Not console-verified**: the capture uses two local mock servers, not a physical PS4 or a real

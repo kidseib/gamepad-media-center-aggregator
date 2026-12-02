@@ -80,7 +80,7 @@ const std::string sourcesXML = R"xml(
             id="sources/desc"
             fontSize="15"
             horizontalAlign="center"
-            text="Every connection the library uses. A is move, Y is on/off, X checks a source (Retry when it failed), LB checks all."
+            text="Every connection the library uses. A is move, Y is on/off, X retries a source in error, LB checks all."
             marginBottom="20" />
 
         <brls:ScrollingFrame
@@ -325,7 +325,9 @@ void SourcesManager::scheduleRebuild() {
 void SourcesManager::reload() {
     this->statuses = SourceStatusBoard::instance().snapshot();
     if (this->pendingFocus < 0) {
-        // open on the source that actually serves the library
+        // Open on the first source the router prefers: enabled and usable
+        // (whether it is currently connected is shown on its row). This is the
+        // same display/routing order the unified backend uses.
         this->pendingFocus = 0;
         for (int i = 0; i < (int)this->statuses.size(); i++)
             if (this->statuses[i].enabled && this->statuses[i].usable) {
@@ -357,7 +359,7 @@ void SourcesManager::rebuild() {
         if (s.enabled && s.usable) ++active;
     if (this->desc)
         this->desc->setText(std::to_string(active) + " of " + std::to_string(this->statuses.size()) +
-                            " sources active. A moves, Y switches on/off, X retries a source in error, LB refreshes all.");
+                            " sources on. A moves, Y switches on/off, X retries a source in error, LB refreshes all.");
 
     std::string names;
     for (int i = 0; i < (int)this->statuses.size(); i++) {
