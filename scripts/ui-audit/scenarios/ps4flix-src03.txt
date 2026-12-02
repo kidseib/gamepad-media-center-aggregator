@@ -22,8 +22,11 @@ sleep 1
 key down
 sleep 10
 shot? 02-all-movies
-# Open the first merged row: its detail must name catalog sources and the
-# selected playback source without calling the route confirmed.
+# Selecting the sidebar tab does not enter its grid: move focus into the cards
+# first, then A opens the first merged row. Its detail must name catalog sources
+# and the selected playback source without calling the route confirmed.
+key right
+sleep 1
 key a
 sleep 4
 shot? 03-detail

@@ -136,6 +136,9 @@ public:
     /// Continue Watching's caption over the poster's foot, two short lines ("32 min left" over
     /// "2 days ago"); an empty line is left out, and with both empty the caption goes.
     void setCaption(const std::string& status, const std::string& ago) {
+        // The caption occupies the poster's foot. A provenance badge there would
+        // sit under it, so the caption wins when it has anything to say.
+        if (!status.empty() || !ago.empty()) this->badgeSource->setVisibility(brls::Visibility::GONE);
         this->labelCaption->setText(status);
         this->labelCaption->setVisibility(status.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
         this->labelCaptionAgo->setText(ago);

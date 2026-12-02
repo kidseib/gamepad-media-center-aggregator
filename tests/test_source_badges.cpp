@@ -43,6 +43,9 @@ int main() {
         CHECK(sourceBadgeLabel({mock, mock}).empty());
         const std::string badge = sourceBadgeLabel({mock, second});
         CHECK(badge == "Mock Jellyfin + Second Server");
+        // Aggregate provider order must not flip the label between a grid page
+        // and Home/detail for the same row.
+        CHECK(sourceBadgeLabel({second, mock}) == badge);
     }
 
     // ---- duplicate display names -------------------------------------------
@@ -92,7 +95,7 @@ int main() {
 
     // ---- attribution: catalog is not a confirmation -------------------------
     {
-        const std::string line = sourceAttributionLine({mock, second}, "second-server", "Second Server");
+        const std::string line = sourceAttributionLine({second, mock}, "second-server", "Second Server");
         CHECK(has(line, "Catalog lists Mock Jellyfin, Second Server"));
         CHECK(has(line, "Selected playback source: Second Server"));
         CHECK(!has(line, "confirmed"));

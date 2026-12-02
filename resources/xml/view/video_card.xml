@@ -101,6 +101,7 @@
             positionType="absolute"
             positionBottom="14"
             positionLeft="8"
+            maxWidth="216"
             visibility="gone"
             cornerRadius="6"
             paddingTop="3"
@@ -111,6 +112,7 @@
             <brls:Label
                 id="video/card/badge/source/label"
                 singleLine="true"
+                maxWidth="200"
                 fontSize="10"
                 textColor="@theme/color/white" />
         </brls:Box>

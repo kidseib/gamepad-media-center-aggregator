@@ -49,6 +49,16 @@ inline std::vector<media::SourceRef> uniqueSources(const std::vector<media::Sour
         });
         if (!seen) out.push_back(ref);
     }
+    // The aggregate's provider order is a merge detail, not a user-facing
+    // choice: pagination can hand the same two sources over in the opposite
+    // order. Sort by the identity the labels use, so a poster and its detail
+    // page never disagree ("Mock Jellyfin + Second Server" both times).
+    std::stable_sort(out.begin(), out.end(), [](const media::SourceRef& a, const media::SourceRef& b) {
+        if (a.name != b.name) return a.name < b.name;
+        if (a.type != b.type) return a.type < b.type;
+        if (a.url != b.url) return a.url < b.url;
+        return a.id < b.id;
+    });
     return out;
 }
 
