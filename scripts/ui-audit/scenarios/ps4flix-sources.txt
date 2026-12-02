@@ -4,9 +4,10 @@
 # affordance, and the unified path is active. The route captures the screen and
 # its retry/healthy focus states; it does not invent provider content.
 #
-# Sidebar with two sources: Home, four library tabs, two collection tabs, a
-# bookmark tab, Search and Downloads, then the avatar and Settings gear in the
-# footer, after the avatar. Settings' first cell is Sources.
+# Sidebar with three configured sources (two reachable, one dead): Home, four
+# library tabs, two collection tabs, a bookmark tab, Search and Downloads, then
+# the avatar and Settings gear in the footer, after the avatar. Settings' first
+# cell is Sources.
 launch
 sleep 3
 shot? 00-boot

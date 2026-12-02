@@ -288,11 +288,14 @@ jobs:
               grep -E "sources: '[^']+' disabled" "$log" >/dev/null || {
                 echo "the Y toggle did not disable a source: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
+              grep -F "config: unified library over 2 source(s)" "$log" >/dev/null || {
+                echo "the backend was not rebuilt with the switched-off source removed"
+                exit 1; }
               # Home is reopened after the disable: the switched-off Mock Jellyfin
               # must be absent from the reloaded fan-out. The dead source stays
               # enabled and is named, which is the point of the third row.
-              grep -F "home: 2 hub row(s)" "$log" >/dev/null || {
-                echo "Home did not reload after the disable: $(grep -F 'home:' "$log" || echo none)"
+              grep -E "home: 3 hub row\(s\) in [0-9]+ ms \(sources: Dead Server \+ Second Server\)" "$log" >/dev/null || {
+                echo "Home did not reload on the post-disable sources: $(grep -F 'home:' "$log" || echo none)"
                 exit 1; }
               grep -F "(sources: Dead Server + Second Server)" "$log" >/dev/null || {
                 echo "the reloaded library does not name the post-disable sources: $(grep -F 'home:' "$log" || echo none)"
