@@ -9,8 +9,8 @@ release tag is unchanged.
 
 | | |
 |---|---|
-| Current code HEAD | `7318b42c` — beta.4: provenance badges, honest attribution, visible scope |
-| Repository tip | Both branches share the same docs-only closeout commit; no code changed after `7318b42c` |
+| Last code/CI SHA | `7318b42c` — beta.4: provenance badges, honest attribution, visible scope |
+| Branch tip | Both branches share the same docs-only closeout commit; no code changed after `7318b42c` |
 | Version | 2.2.4, published as **`cinema-v2.2.4-beta.4`**; beta.3/beta.2/beta.1 testing prereleases remain available |
 | Release assets | beta.4 has exactly `PS4flix-PS4-2.2.4.pkg` + `SHA256SUMS.txt`; SHA-256 **`dd772955c34df9b51814b4835ed8253ea2fecd0bb7234dc15980cf57c55864bc`**, verified below |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |

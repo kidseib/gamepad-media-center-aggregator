@@ -5,17 +5,17 @@
 PS4flix (the product formerly documented here as GMCA Cinema — same title ID, same data folder, same
 updater) is a free, open-source, standalone PS4 media center derived from [GMCA](https://github.com/thcolin/gamepad-media-center-aggregator) and its [PS4 torrent-engine fork](https://github.com/amansingh909/gamepad-media-center-aggregator). The goal is a polished, controller-first, Netflix-inspired experience that brings multiple authorized media sources together in a single application — without needing to switch active servers or manually reconfigure Stremio add-ons.
 
-> **Development preview: 2.0.0-alpha.1.** The independent PS4 baseline has built successfully in CI. Physical-console compatibility and the new Cinema interface are not yet verified. Unified browsing, IPTV and restricted profiles are planned, not shipped features.
+> **Development preview: 2.2.4-beta.4.** CI builds the PS4 package and desktop captures; physical-console compatibility and the new Cinema shell are not yet verified. IPTV and restricted profiles are planned, not shipped features.
 
 [![PS4 build](https://github.com/kidseib/gamepad-media-center-aggregator/actions/workflows/cinema-ps4.yml/badge.svg?branch=cinema-development)](https://github.com/kidseib/gamepad-media-center-aggregator/actions/workflows/cinema-ps4.yml)
 
 ## Download and test
 
-- [Alpha 1 successful build and download](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46579202083) — sign in to GitHub and download the **GMCA-Cinema-PS4-2** artifact at the bottom of the run.
-- [Future tagged releases](https://github.com/kidseib/gamepad-media-center-aggregator/releases) — use Cinema-tagged releases only; no formal Alpha 1 release has been published as of this documentation update.
+- [cinema-v2.2.4-beta.4](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.4-beta.4) — the current testing prerelease. It contains exactly one `PS4flix-PS4-2.2.4.pkg` and `SHA256SUMS.txt` (67,567,616 bytes; SHA-256 `dd772955c34df9b51814b4835ed8253ea2fecd0bb7234dc15980cf57c55864bc`).
+- [All Cinema-tagged releases](https://github.com/kidseib/gamepad-media-center-aggregator/releases) — use `cinema-v*` releases only.
 - [Development builds](https://github.com/kidseib/gamepad-media-center-aggregator/actions?query=branch%3Acinema-development).
 
-Extract the artifact and install **one** PKG (the human-readable filename and content-ID filename contain the same package). On a GoldHEN-enabled PS4, use Package Installer. Firmware 14.02 is a target for testing, not a verified compatibility claim. Cinema is designed to install alongside original GMCA, using title ID `GMCX00000` and separate data under `/data/GMCACinema`.
+Download the PKG and `SHA256SUMS.txt`, run `sha256sum -c SHA256SUMS.txt`, then install the PKG with Package Installer on a GoldHEN-enabled PS4. This is a CI-built, logic-tested prerelease: **it has not been installed or run on a physical PS4**, and firmware 14.02 is a testing target rather than a verified compatibility claim. Cinema is designed to install alongside original GMCA, using title ID `GMCX00000` and separate data under `/data/GMCACinema`.
 
 ## What we are building
 
@@ -25,7 +25,7 @@ Extract the artifact and install **one** PKG (the human-readable filename and co
 | Jellyfin | Sign into multiple servers; browse their libraries together | Existing backend inherited; unified browse planned |
 | Stremio | Real account login and automatic installed add-on sync, not manual manifest entry | Existing backend inherited; regression testing pending |
 | Plex and Emby | Keep existing connections, playback and provider-specific features | Existing backends inherited |
-| Unified Home, Movies and Shows | All enabled sources visible simultaneously; optional source filters | Core requirement, planned |
+| Unified Home, Movies and Shows | All enabled sources visible simultaneously; optional source filters | Shipped in 2.2.4 testing builds; console test pending |
 | Universal search | Search once across connected sources, merge matching titles and select an available playback source | Core requirement, planned |
 | Cinema UI | Artwork-rich hero, horizontal carousels, continuous vertical browsing, rich details and episode pages | Planned |
 | Continue Watching | Combined resume row with provider-aware progress and playback | Planned |

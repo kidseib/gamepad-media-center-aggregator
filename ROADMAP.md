@@ -49,14 +49,13 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
       order, active-source count, per-source errors, plus a per-library source filter in the
       unified grid and a diagnostics line naming partial loads (2.2.4, logic-tested; not
       console-verified).
-- [x] Provider badges on posters and explicit attribution on details (server, all known providers,
-      playback options, quality, preferred source, actual playback provider, catalog-vs-playable).
-      **2.2.4-beta.4:** the persisted, default-off poster badge names every contributing source
-      (duplicate names expand by type/host/id); merged details name every catalog source and the
-      selected version's playback source, using catalog-only wording because opening a detail
-      resolves no playback. The "playback confirmed" branch is test-pinned only, not a runtime claim.
-      45 pure checks plus the `badges-on`, `badges-off`, `filtered` and `badges-duplicate` desktop
-      captures; no console verification.
+- [x] Persisted poster provider badges and explicit detail attribution (all known sources,
+      playback options, quality, preferred source, selected playback source). **2.2.4-beta.4:** the
+      default-off badge names every contributing source (duplicate names expand by type/host/id);
+      merged details name every catalog source and the selected version's playback source, using
+      catalog-only wording because opening a detail resolves no playback. The "playback confirmed"
+      branch is test-pinned only, not a runtime claim. 45 pure checks plus the `badges-on`,
+      `badges-off`, `filtered` and `badges-duplicate` desktop captures; no console verification.
 - [ ] Category visibility/overflow at 720p and 1080p; focus always scrolls into view.
 - [x] Playback is routed by **(file path, source)**, so two servers that share a relative layout
       cannot play each other's file, and an ambiguous path is reported instead of guessed
