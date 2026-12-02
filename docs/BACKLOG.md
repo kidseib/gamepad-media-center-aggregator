@@ -78,22 +78,17 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       browsable legacy baseline, source epochs on details, one eligibility rule, and queued-download
       revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
       `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), pure
-      disable guard (16 checks) and real routing runtime test (18 checks). L0 52/52. Green on CI
-      HEAD `60dfb787`: `cinema-ps4` 46855296928 (artifact `PS4flix-PS4-70`,
-      66,859,497 bytes; package 67,436,544 bytes, SHA-256
-      `50655a6bd4cfab67aa33de839aeef622a6f8b37f8da53a0a1a6340362b7b244b`) and `ui-capture`
-      46855296922 (attempt 1, all five scenarios), whose
-      `sources` job captures the enabled, disabled and error states: `03-sources.png` shows three
-      rows and `3 of 3 sources on`; `04-source-disabled.png` shows Mock Off and `2 of 3 sources on`
-      with the footer naming only `Dead Server + Second Server`; `05-source-error.png` has
-      `X Retry` on the Error row and `06-source-healthy.png` has none; Y on the last connected row
-      is refused in `06b-last-connected-guard.png`, while `06c-dead-disabled.png` and
-      `06d-dead-reenabled.png` show the failed row is still switchable. Sources artifact
-      `PS4flix-desktop-sources-52` (724,404 bytes, ZIP SHA-256
-      `a250777c7b995da01f2c6da27228d4da37992f93fc2ffe203ea390593df1c4cc`). Not
+      disable guard (16 checks), real routing runtime test (18 checks) and real-provider boundary
+      test (29 checks). L0 53/53 on Linux. Green on CI HEAD `c5dd3a3f`: `cinema-ps4`
+      46862293319 (artifact `PS4flix-PS4-73`, 66,859,492 bytes; package 67,436,544 bytes, SHA-256
+      `e1f76a62e4d221ace7fa3ddb283c948a203e24f0ab4dcc6a4d46920c12d2be30`) and `ui-capture`
+      46866135491 (attempt 1, all five scenarios; dispatched manually because the test-only
+      increment does not match its path filter). Its `sources` job uploaded
+      `PS4flix-desktop-sources-55` (723,527 bytes, ZIP SHA-256
+      `71658c378c41401bee125ba006ac0992b598d0e2aee02c5281a382bb3b41e5df`). Not
       console-verified; capture uses local mock servers including one dead source; screen strings
-      English-only. The Play/Download refusal itself is runtime-tested against the real
-      `AggregatedBackend`, not captured.
+      English-only; this checkpoint did not inspect the artifact-55 frames. The Play/Download
+      refusal itself is runtime-tested against the real `AggregatedBackend`, not captured.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
       restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
       row in Sources rewrites the order at once and that order is the routing preference;

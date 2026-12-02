@@ -9,12 +9,12 @@ are unchanged.
 
 | | |
 |---|---|
-| Current code/CI HEAD | `60dfb7871b0c0797599cd1d0d6d786ecd5b1e11b` |
+| Current code/CI HEAD | `c5dd3a3f2c83a1d984c14ecebb324cfe7e83dfd0` |
 | Repository tip | [ps4flix-freebuff](https://github.com/kidseib/gamepad-media-center-aggregator/tree/ps4flix-freebuff) — this checkpoint's commit; `cinema-development` points at the same commit |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Package on code HEAD | `PS4flix-PS4-70` — 66,859,497-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `50655a6b…244b` |
-| Package ZIP | 66,859,497 bytes, SHA-256 `69d6cdca…5f8d` |
+| Package on code HEAD | `PS4flix-PS4-73` — 66,859,492-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `e1f76a62…be30` |
+| Package ZIP | 66,859,492 bytes, SHA-256 `e8f663f8…387d` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -74,13 +74,16 @@ keeping the single-source and Classic paths intact.
 
 ## Verification
 
-- L0 whole suite: **52/52 files pass** (`g++ -std=gnu++17 -Wall -pthread`,
-  entry-point tests, no local PS4 toolchain). The routing runtime test is the
-  one file that also compiles `app/src/api/aggregate/source_routing.cpp` and
-  links with `-Wl,--unresolved-symbols=ignore-all` because the browser-only
-  half of the class is not in that binary; every other file uses the standard
-  one-command form. `test_source_baseline` adds 5 checks for null settings,
-  empty settings and the one freezing marker.
+- L0 whole suite: **53/53 files pass** (`g++ -std=gnu++17 -Wall -pthread`,
+  entry-point tests, no local PS4 toolchain). Two files have runner-supplied
+  build steps: the routing runtime test includes
+  `app/src/api/aggregate/source_routing.cpp`, and the provider-boundary test
+  compiles `app/src/api/jellyfin/backend.cpp` into a separate object. Both
+  link with `-Wl,--unresolved-symbols=ignore-all` because the browser-only
+  halves are not in those binaries; the provider object's `.init_array` is
+  stripped for that link (the tested URL/auth methods use no globals from it).
+  Every other file uses the standard one-command form. `test_source_baseline`
+  adds 5 checks for null settings, empty settings and the one freezing marker.
 - `tests/test_aggregate_identity.cpp`: **53 checks** — source-keyed encode /
   decode, stable ids across reorder, old-format baseline decode, live disable
   through the real chooser, re-enable, and no fall-through to the source now at
@@ -101,6 +104,16 @@ keeping the single-source and Classic paths intact.
   token; and a row from source A whose version path is recorded as source B
   selects B through the same `RouteTable::childFor` on all three paths. The
   mocks read only the scoped source binding, never a hard-coded URL or token.
+- `tests/test_provider_source_runtime.cpp`: **29 checks** — the provider-boundary
+  proof. Two real `jellyfin::JellyfinBackend` children sit behind
+  `AggregatedBackend`; the enabled source's own `downloadUrl`, `authHeaders` and
+  direct-play `resolvePlayback` return its bound base URL, `api_key` token and
+  MediaBrowser header. A row whose id names an absent source refuses playback
+  and yields an empty download URL/header, even though the configured real
+  provider is available. A version path owned by the other source selects that
+  source's real provider for all three paths. It does not open a socket: the
+  provider's pure bound URL/header builders are the evidence, and no Play or
+  Download was clicked.
   Exact commands:
 
   ```sh
@@ -114,91 +127,56 @@ keeping the single-source and Classic paths intact.
     -Wl,--unresolved-symbols=ignore-all -o /tmp/ta && /tmp/ta
   ```
 
-  Full L0 (52 files). `tests/run.sh` now applies those routing-test flags
-  itself and passes the whole suite; the explicit loop below is the equivalent
-  manual form:
-
-  ```sh
-  for f in tests/test_*.cpp; do
-    case "$f" in
-      tests/test_aggregate_source_runtime.cpp)
-        g++ -std=gnu++17 -Wall -pthread -Itests/l0_stubs -Iapp/include \
-          -Ilibrary/borealis/library/include/borealis/extern "$f" \
-          -Wl,--unresolved-symbols=ignore-all -o /tmp/ta && /tmp/ta ;;
-      *)
-        g++ -std=gnu++17 -Wall -pthread -Iapp/include \
-          -Ilibrary/borealis/library/include/borealis/extern "$f" \
-          -o /tmp/tt && /tmp/tt ;;
-    esac || exit 1
-  done
-  ```
+  Full L0 is **53 files**; `./tests/run.sh` is the canonical form and applies
+  both special build steps itself. The provider file requires
+  `objcopy`/`llvm-objcopy`; on a host without either, the runner prints an
+  explicit `SKIP` and fails that required file rather than reporting a pass.
 - `cinema-ps4` run
-  [46855296928](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296928)
-  on code HEAD `60dfb787` is green: `build-ps4` success, artifact
-  `PS4flix-PS4-70` (66,859,497 bytes; package 67,436,544 bytes, SHA-256
-  `50655a6bd4cfab67aa33de839aeef622a6f8b37f8da53a0a1a6340362b7b244b`); the
+  [46862293319](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46862293319)
+  on code HEAD `c5dd3a3f` is green: `build-ps4` success, artifact
+  `PS4flix-PS4-73` (66,859,492 bytes; package 67,436,544 bytes, SHA-256
+  `e1f76a62e4d221ace7fa3ddb283c948a203e24f0ab4dcc6a4d46920c12d2be30`); the
   `release` job is correctly skipped for a development checkpoint.
 - `ui-capture` run
-  [46855296922](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296922)
-  is green on **attempt 1** (all five scenarios). The `sources` lifecycle job
-  drives three local Jellyfin configurations — Mock :8096, Dead :8098 and
-  Second :8097 — presses Y, and captures the complete lifecycle:
-  - `03-sources.png`: three resolved rows, `3 of 3 sources on`, Mock focused;
-    no row has an X action except the Error row.
-  - `04-source-disabled.png`: Mock Disabled/Off, `2 of 3 sources on`, footer
-    `Dead Server + Second Server` (the dead source is switched on but in
-    Error).
-  - `05-source-error.png`: Dead Server focused, `Error`, `X to retry` and the
-    footer action `X Retry`.
-  - `06-source-healthy.png`: Second Server focused, `Connected`, and **no**
-    Retry action in the footer.
-  - `06b-last-connected-guard.png`: Y on Second Server is refused because the
-    only other on source is the dead one; the notice says to keep one
-    connected source on. Log:
-    `sources: 'second-server' is the last connected source; keep it`.
-  - `06c-dead-disabled.png`: Y removes the failed Dead Server while Second
-    stays connected, `1 of 3 sources on`, proving a failed row is not locked
-    out by the guard. `sources: 'dead-server' disabled` in the log.
-  - `06d-dead-reenabled.png`: Y switches Dead back on for the later Home/Movies
-    checks; `sources: 'dead-server' enabled`, `2 of 3 sources on`.
-  - `07-home-after-disable.png`: Home reopened with focus visible on the first
-    card and footer `Dead Server + Second Server`; `home: 3 hub row(s) in 33 ms
-    (sources: Dead Server + Second Server)` in the log.
-  - `08-movies-after-disable.png`: Movies grid with focus visible on the Movies
-    sidebar item and footer `Dead Server + Second Server`; the log reports
-    `aggregate: grid rendered 8 row(s) ... (Dead Server + Second Server)` and
-    `config: unified library over 2 source(s)`.
-
-  Artifact `PS4flix-desktop-sources-52` (724,404 bytes, ZIP SHA-256
-  `a250777c7b995da01f2c6da27228d4da37992f93fc2ffe203ea390593df1c4cc`). **Not console-verified**: the capture is the desktop
-  GLFW build against local mock servers, not a physical PS4. **Not visually
-  exercised**: Search and detail pages after the disable, and a refused
-  playback/download, are code- and runtime-test-verified below, not captured.
-  The neutral unresolved-row copy is code-level too: every captured Sources
-  shot was taken after the three rows had resolved.
+  [46866135491](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46866135491)
+  is green on **attempt 1** (all five scenarios) on that same code commit. It
+  was dispatched manually because the test-only increment does not match the
+  workflow's `app/**`/`resources/**` path filter. Its `sources` lifecycle job
+  passed its frame and log assertions; artifact `PS4flix-desktop-sources-55`
+  is 723,527 bytes, ZIP SHA-256
+  `71658c378c41401bee125ba006ac0992b598d0e2aee02c5281a382bb3b41e5df`.
+  **Not console-verified**: the capture is the desktop GLFW build against local
+  mock servers, not a physical PS4. **Not visually inspected**: this checkpoint
+  did not open the artifact-55 frames; only the job's assertions were read, so
+  no new frame content is claimed here. Search/detail pages after a disable and
+  a refused Play/Download remain code- and runtime-test evidence, not captured
+  clicks.
 
 ## Known limits
 
 - No physical PS4 or real remote Jellyfin/Plex/Emby server was exercised here;
   the desktop capture uses local mock servers, including one dead source. The
   CI package size has varied between runs with no packaging change (25,427,968
-  bytes on artifact 64 vs 67,436,544 on artifacts 60–62, 67 and 70); the SHA-256 in
-  the artifact is the identity to verify, and CI built the package successfully.
-  This checkpoint did not visually inspect the new artifact-52 frames; the
-  `ui-capture` job's own assertions passed. Earlier artifact-49 frames were
-  reviewed and are what the bullet descriptions above record.
+  bytes on an older artifact vs 67,436,544 on artifact 73); the SHA-256 in the
+  artifact is the identity to verify, and CI built the package successfully.
+  This checkpoint did not visually inspect the new artifact-55 frames; the
+  `ui-capture` job's own assertions passed. No frame content from that artifact
+  is claimed here.
 - The source lifecycle is captured on Sources, Home and Movies. Search and
   movie/show/season detail after a disable are covered by their subscriptions,
   generation guards and unavailable notice in code, but are not visual captures.
-- Playback and download refusal for a switched-off source is now runtime-
-  tested against the real `AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`,
-  18 checks), not only code-reviewed. Its children are injected provider-free
-  mock backends, not listening provider/HTTP servers: it proves the routing
-  gate and credential selection, not a Jellyfin/Plex exchange. It is **not
-  visually verified**: no
-  captured Play/Download click on a disabled row, and no console run. The
-  neutral unresolved-row copy and Search/detail pages after a disable likewise
-  remain code/test evidence, not screenshots.
+- Playback and download refusal for a switched-off source is runtime-tested
+  against the real `AggregatedBackend` with provider-free mocks
+  (`tests/test_aggregate_source_runtime.cpp`, 18 checks) and at the real
+  provider boundary with two `JellyfinBackend` children
+  (`tests/test_provider_source_runtime.cpp`, 29 checks). The provider test
+  exercises the real bound URL/header builders through the aggregate, but no
+  TCP request reaches a Jellyfin server, so it is not a provider/HTTP exchange
+  and not a live-server test. It is **not visually verified**: no captured
+  Play/Download click on a disabled row, no inspection of the new capture
+  frames, and no console run. The neutral unresolved-row copy and
+  Search/detail pages after a disable likewise remain code/test evidence, not
+  screenshots.
 - Sources screen strings are English-only.
 - A pre-upgrade build's numeric id written after a reorder cannot be told apart
   historically; it decodes through the baseline frozen at first run of the

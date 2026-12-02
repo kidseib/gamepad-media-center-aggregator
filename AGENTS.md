@@ -127,13 +127,19 @@ cmake --build build_desktop
 Logic tests (pure code, no Borealis):
 
 ```sh
-./tests/run.sh                    # Linux and macOS (Darwin gets -arch automatically)
+./tests/run.sh                    # Linux: full 53-file suite (Darwin gets -arch,
+                                  # but the provider file needs ELF objcopy)
 g++ -std=gnu++17 -Iapp/include tests/test_cinema_channel.cpp -o /tmp/t && /tmp/t   # anywhere
 ```
 
-`tests/test_aggregate_source_runtime.cpp` is the one special case: it includes the real routing
-unit and uses the no-op stubs in `tests/l0_stubs`; its injected provider-free children prove the
-aggregate gate, not a provider/HTTP exchange. The runner handles those flags itself.
+`tests/test_aggregate_source_runtime.cpp` includes the real routing unit and uses the no-op stubs
+in `tests/l0_stubs`; its injected provider-free children prove the aggregate gate itself.
+`tests/test_provider_source_runtime.cpp` is the provider-boundary case: it compiles the real
+`jellyfin::JellyfinBackend`, drives it through `AggregatedBackend`, and asserts its own signed
+URLs/credentials for enabled sources versus no URL/headers for a disabled source. The runner
+handles both special cases itself (the provider object's `.init_array` is stripped for that
+standalone link; production keeps its normal initialization). Neither test is a network exchange
+or console evidence.
 
 Add a `tests/test_*.cpp` whenever the logic you write is pure (parsing, sorting, layout maths,
 channel rules). UI behaviour is checked with the desktop harness (`scripts/ui-audit/`) and, on

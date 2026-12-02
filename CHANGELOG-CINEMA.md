@@ -40,15 +40,22 @@ by another configured source goes there, and an ambiguous path falls back to the
 stale row source can no longer play a part that only another source owns while its download goes
 to that owner.
 
-CI-built on `60dfb787`: `cinema-ps4` run 46855296928 uploaded the PS4 package, and `ui-capture`
-run 46855296922 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
-console-verified; the route rules themselves are logic-tested (`tests/test_playback_route.cpp`,
-36 checks). The refusal path for a switched-off source is now also runtime-tested against the real
-`AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`, 18 checks): a disabled-only id
-throws before resolving, `downloadUrlFor` and `authHeadersFor` return empty, an enabled source
-returns its URL and token, and a version path owned by another source selects that source through
-the same `RouteTable::childFor` on playback, download and credentials. It is not a captured click
-and not console verification.
+CI-built on `c5dd3a3f`: `cinema-ps4` run
+[46862293319](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46862293319)
+succeeded and uploaded artifact `PS4flix-PS4-73` (66,859,492 bytes; package 67,436,544 bytes,
+SHA-256 `e1f76a62e4d221ace7fa3ddb283c948a203e24f0ab4dcc6a4d46920c12d2be30`); `ui-capture` run
+[46866135491](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46866135491)
+passed all five desktop scenarios on attempt 1 (dispatched manually because this test-only
+increment does not match the workflow's path filter). Not console-verified; the route rules are
+logic-tested (`tests/test_playback_route.cpp`, 36 checks). The refusal path for a switched-off
+source is now runtime-tested at two levels: provider-free children
+(`tests/test_aggregate_source_runtime.cpp`, 18 checks) and the real `JellyfinBackend` behind the
+aggregate (`tests/test_provider_source_runtime.cpp`, 29 checks): a disabled-only id throws before
+resolving, `downloadUrlFor` and `authHeadersFor` return empty, an enabled source returns its own
+signed URL and MediaBrowser credentials, and a version path owned by another source selects that
+source through the same `RouteTable::childFor` on playback, download and credentials. The real
+provider test uses its bound URL/header builders; it opens no HTTP connection, is not a live
+server exchange, and is not a captured Play/Download click or console verification.
 
 ### Sources are managed inside the app (SRC-01)
 
@@ -116,36 +123,22 @@ old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseli
 `AppConfig::init()` on a fresh install. `tests/test_source_disable_guard.cpp` (16 checks) drives
 the pure `source_guard::evaluate` predicate for Connected / Probing / Unknown / Error, with and
 without another enabled or connected source, and the no-other-source refusal; the row being acted
-on is excluded. The whole L0 suite is 52/52.
+on is excluded. The whole L0 suite is 53/53 (Linux; the provider-boundary file needs
+ELF `objcopy`/`llvm-objcopy`, and the runner fails rather than silently skipping it).
 
-CI-built on `60dfb787`: `cinema-ps4` run
-[46855296928](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296928)
-succeeded and uploaded artifact `PS4flix-PS4-70` (66,859,497 bytes; package 67,436,544 bytes,
-SHA-256 `50655a6bd4cfab67aa33de839aeef622a6f8b37f8da53a0a1a6340362b7b244b`); `ui-capture` run
-[46855296922](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46855296922)
-is green on all five scenarios on **attempt 1**. Its `sources` job uploaded the lifecycle capture:
-`03-sources.png` shows Mock Jellyfin, Dead Server and Second Server with `3 of 3 sources on`;
-`04-source-disabled.png` shows Mock Disabled/Off with `2 of 3 sources on` (the dead source is
-switched on but in Error), the log reports `config: unified library over 2 source(s)` and
-`sources: 'mock-server' disabled`, and the footer names `Dead Server + Second Server` — never the
-switched-off Mock. `05-source-error.png` focuses the Error row and shows the footer `X Retry`;
-`06-source-healthy.png` focuses the Connected row with no Retry action. `06b-last-connected-guard.png`
-shows Y refused on that last connected row with the notice to keep one connected source on; the log
-records `sources: 'second-server' is the last connected source; keep it`. `06c-dead-disabled.png`
-shows the failed row still switchable off while Second stays connected (`1 of 3 sources on`), and
-`06d-dead-reenabled.png` switches it back on for the later checks (`2 of 3 sources on`). After
-leaving Sources,
-`07-home-after-disable.png` keeps focus visible on Home's first card with footer
-`Dead Server + Second Server`, and `08-movies-after-disable.png` shows the reloaded Movies grid with
-the same footer and focus visible on the Movies sidebar item. Sources artifact
-`PS4flix-desktop-sources-52` (724,404 bytes, ZIP SHA-256
-`a250777c7b995da01f2c6da27228d4da37992f93fc2ffe203ea390593df1c4cc`).
+CI-built on `c5dd3a3f`: `cinema-ps4` run
+[46862293319](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46862293319)
+succeeded and uploaded artifact `PS4flix-PS4-73` (66,859,492 bytes; package 67,436,544 bytes,
+SHA-256 `e1f76a62e4d221ace7fa3ddb283c948a203e24f0ab4dcc6a4d46920c12d2be30`); `ui-capture` run
+[46866135491](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46866135491)
+is green on all five scenarios on **attempt 1**. Its `sources` job uploaded
+`PS4flix-desktop-sources-55` (723,527 bytes, ZIP SHA-256
+`71658c378c41401bee125ba006ac0992b598d0e2aee02c5281a382bb3b41e5df`).
 **Not console-verified**: the capture uses local mock servers, including one dead source, not a
-physical PS4. **Not visually verified**: the new artifact-52 frames were not inspected in this
-checkpoint (the job's assertions passed; artifact-49's frames are what the file descriptions above
-record), and Search and detail pages after a disable, a refused Play/Download, and the neutral
-unresolved-row copy remain code-path and runtime-test evidence, not captures. The screen's strings are
-English-only. A baseline written by an earlier 2.2.4
+physical PS4. **Not visually verified**: this checkpoint did not inspect the artifact-55 frames;
+only the job's assertions were read, so no new frame content is claimed. Search and detail pages
+after a disable, a refused Play/Download, and the neutral unresolved-row copy remain code-path
+and runtime-test evidence, not captures. The screen's strings are English-only. A baseline written by an earlier 2.2.4
 development build is replaced once by the corrected browsable computation; no release tag ever
 shipped that pre-release key, and later runs keep the frozen result. Old numeric ids decode through
 the baseline frozen on first run of this format; an id written after a reorder performed by a

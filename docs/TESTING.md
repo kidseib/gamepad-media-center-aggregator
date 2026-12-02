@@ -12,12 +12,19 @@ network). Used for parsing, sorting, layout maths, channel rules, state machines
 g++ -std=gnu++17 -Wall -Iapp/include tests/test_cinema_channel.cpp -o /tmp/t && /tmp/t
 ```
 
-`tests/run.sh` runs them all on Linux and macOS: it adds `-arch` only on Darwin, and has one
-special case for `tests/test_aggregate_source_runtime.cpp`. That test includes the real routing
-unit, uses the no-op Borealis/curl stubs in `tests/l0_stubs`, and links without the browsing half
-of `AggregatedBackend` (`-Wl,--unresolved-symbols=ignore-all` on Linux). Its children are injected
-provider-free backends, not a provider/HTTP integration; it proves the aggregate routing gate, not
-a Jellyfin/Plex network exchange. Run the whole suite with:
+`tests/run.sh` runs the full suite on Linux; it adds `-arch` only on Darwin. It has two
+special cases. `tests/test_aggregate_source_runtime.cpp` includes the real routing unit, uses the
+no-op Borealis/curl stubs in `tests/l0_stubs`, and links without the browsing half of
+`AggregatedBackend` (`-Wl,--unresolved-symbols=ignore-all` on Linux); its injected provider-free
+children prove the aggregate routing gate itself. `tests/test_provider_source_runtime.cpp`
+compiles the real `jellyfin::JellyfinBackend` into a separate object, strips that object's global
+init array for this standalone link, and drives the real provider's `downloadUrl()`/
+`authHeaders()`/direct-play `resolvePlayback()` through `AggregatedBackend`: a disabled source
+must yield no URL or credentials, while an enabled source returns its own signed URL and
+MediaBrowser header. That object-stripping step needs `objcopy`/`llvm-objcopy` (ELF). On a host
+without either, the runner prints a `SKIP` line and returns failure for that required file rather
+than claiming a pass; use Linux for the full 53-file suite. Neither test is a provider/HTTP
+network exchange. Run the whole suite with:
 
 ```sh
 ./tests/run.sh

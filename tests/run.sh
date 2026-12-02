@@ -48,6 +48,7 @@ for src in "$ROOT"/tests/test_*.cpp; do
         # hosts without objcopy/llvm-objcopy rather than claiming a pass.
         if ! command -v objcopy >/dev/null && ! command -v llvm-objcopy >/dev/null; then
             echo "SKIP $name: needs objcopy or llvm-objcopy for the provider object"
+            rc=1
             continue
         fi
         provider_flags=(-std=gnu++17 "${ARCH_FLAGS[@]}" -Wall -DFMT_HEADER_ONLY
