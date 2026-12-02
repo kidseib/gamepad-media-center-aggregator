@@ -851,6 +851,11 @@ GridReport AggregatedBackend::gridReport(const std::string& sectionId, const med
         } else if (cache.replied[t]) {
             ++out.answered;
             if (out.showing.empty()) out.showing = nameOf(child);
+        } else {
+            // Asked but neither answered nor errored: the fan-out deadline fired.
+            // Name it here too, otherwise the grid's own notice would replace the
+            // deadline line and hide why the source is missing.
+            out.failed.push_back(nameOf(child));
         }
     }
     return out;
