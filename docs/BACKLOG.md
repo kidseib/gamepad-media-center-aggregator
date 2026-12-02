@@ -74,9 +74,10 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       Settings → Sources (`view/sources_manager`, `api/source_status`), persisted in
       `cinema_disabled_sources` / `cinema_source_servers`, controller reorder A + D-pad, Y on/off, X
       check/retry, LB check all. `tests/test_source_arrangement.cpp` (15 checks), L0 48/48;
-      `cinema-ps4` 46782367635 (artifact `PS4flix-PS4-37`) and `ui-capture` 46782367648 green on
-      `6ea96104`. Not console-verified; no desktop capture (harness cannot open Settings); screen
-      strings English-only. Remaining caveat: reordering keeps index-based `agg:` ids.
+      `cinema-ps4` 46784711968 (artifact `PS4flix-PS4-38`) and `ui-capture` 46784712072 green on
+      code HEAD `7fa29d42` (a `[skip ci]` docs checkpoint sits on top). Not console-verified; no
+      desktop capture (harness cannot open Settings); screen strings English-only. Remaining
+      caveat: reordering keeps index-based `agg:` ids.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
       restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
       row in Sources rewrites the order at once and that order is the routing preference. Remaining:

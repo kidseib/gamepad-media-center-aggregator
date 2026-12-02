@@ -67,11 +67,15 @@ backend — not a placeholder, and not the aggregate's mixed answer.
 order, the all-off case, same-provider pins and late-added sources; the extra `Fanout` case covers
 an empty source list completing at once. The whole L0 suite is 48/48.
 
+Focus is kept where the user is: a probe answering for another source no longer snaps the list
+back to the first row, the screen opens on the first usable source, and a failed row's X action
+reads **Retry** while a healthy row's reads **Check**.
+
 CI-built: `cinema-ps4` run
-[46782367635](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367635)
-succeeded on `6ea96104` and uploaded artifact `PS4flix-PS4-37` (66,793,929 bytes, SHA-256
-`e9d3e85c…636e`); `ui-capture` run
-[46782367648](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367648)
+[46784711968](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784711968)
+succeeded on `7fa29d42` and uploaded artifact `PS4flix-PS4-38` (66,793,931 bytes, SHA-256
+`60b198aa…379e`); `ui-capture` run
+[46784712072](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784712072)
 succeeded. **Not console-verified, and the screen itself was not visually captured**: the desktop
 harness has no scenario that opens Settings → Sources (its key list lacks LB/RB, so the pinned
 Settings entry is out of reach). The screen's strings are English-only for now. Reordering keeps

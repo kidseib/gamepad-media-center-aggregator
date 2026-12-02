@@ -78,15 +78,17 @@ Settings for every provider, including a single-server setup.
   probes, `providerLabel`, `plainReason`). Screen: `app/include/view/sources_manager.hpp`,
   `app/src/view/sources_manager.cpp`; Settings row `setting/sources`; `main.setting.sources` in all
   14 locale files.
-- Build evidence on **HEAD `6ea96104`** (pushed to `ps4flix-freebuff`, fast-forwarded into
+- Build evidence on **code HEAD `7fa29d42`** (pushed to `ps4flix-freebuff`, fast-forwarded into
   `cinema-development`): `cinema-ps4` run
-  [46782367635](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367635)
-  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-37`, 66,793,929 bytes,
-  SHA-256 `e9d3e85c…636e`; `release` skipped — branch push, no tag); `ui-capture` run
-  [46782367648](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367648)
+  [46784711968](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784711968)
+  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-38`, 66,793,931 bytes,
+  SHA-256 `60b198aa…379e`; `release` skipped — branch push, no tag); `ui-capture` run
+  [46784712072](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46784712072)
   succeeded. The earlier SRC-01 commits were green on both workflows too (`66b3e857` cinema-ps4
-  46780108858; `f8dc2ca8` 46781118984 + ui-capture 46781119001), so the fix-on-fix commits kept a
-  green tip throughout.
+  46780108858; `f8dc2ca8` 46781118984 + ui-capture 46781119001; `6ea96104` 46782367635 +
+  46782367648), so every fix kept a green tip. `7fa29d42` also keeps D-pad focus when another
+  probe answers, opens on the first usable source, keeps each row's last answer while re-probing,
+  and labels X **Retry** on a failed row.
 - **Limitations:** not console-verified; **no desktop capture of the Sources screen** because the
   harness has no scenario that opens Settings and its key list lacks LB/RB for the pinned Settings
   entry. The screen's strings are English-only. Enabling/disabling rebuilds the backend at once for
