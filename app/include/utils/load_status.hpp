@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <functional>
@@ -140,15 +141,22 @@ inline std::string secondsSince(std::chrono::steady_clock::time_point started) {
 }
 
 /// "Mock Jellyfin" / "Mock Jellyfin + Dead Server" / "2 sources" — who is being
-/// asked, for the diagnostics line and the logs.
+/// asked, for the diagnostics line and the logs. A source the household switched
+/// off is not being asked, so naming it would overstate the live fan-out.
 inline std::string sourceSummary() {
     const auto& servers = AppConfig::instance().getServers();
     if (servers.empty()) return "no source";
-    if (servers.size() > 2) return std::to_string(servers.size()) + " sources";
+    const auto disabled = AppConfig::instance().disabledSources();
+    std::vector<std::string> active;
+    for (const auto& s : servers)
+        if (std::find(disabled.begin(), disabled.end(), s.id) == disabled.end())
+            active.push_back(s.name.empty() ? s.id : s.name);
+    if (active.empty()) return "no source on";
+    if (active.size() > 2) return std::to_string(active.size()) + " sources";
     std::string out;
-    for (const auto& s : servers) {
+    for (const auto& name : active) {
         if (!out.empty()) out += " + ";
-        out += s.name.empty() ? s.id : s.name;
+        out += name;
     }
     return out;
 }
