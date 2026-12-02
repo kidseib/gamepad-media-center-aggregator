@@ -69,10 +69,19 @@ changelog sections and stay as they are; everything after that is area-prefixed:
 
 ## P1 — Source management and attribution
 
-- [ ] SRC-01 Sources screen: one row per configured source with its name, type, connection status,
-      enable/disable, refresh, and its own error text; plus the active-source count.
+- [x] SRC-01 Sources screen: one row per configured source with its name, type, connection status,
+      enable/disable, refresh, and its own error text; plus the active-source count. **2.2.4:**
+      Settings → Sources (`view/sources_manager`, `api/source_status`), persisted in
+      `cinema_disabled_sources` / `cinema_source_servers`, controller reorder A + D-pad, Y on/off, X
+      check/retry, LB check all. `tests/test_source_arrangement.cpp` (15 checks), L0 48/48;
+      `cinema-ps4` 46782367635 (artifact `PS4flix-PS4-37`) and `ui-capture` 46782367648 green on
+      `6ea96104`. Not console-verified; no desktop capture (harness cannot open Settings); screen
+      strings English-only. Remaining caveat: reordering keeps index-based `agg:` ids.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
-      restart surprise: the backend rebuilds and the UI says so.
+      restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
+      row in Sources rewrites the order at once and that order is the routing preference. Remaining:
+      source-keyed `agg:` ids so a reorder cannot retarget a saved download/watchlist/offline row,
+      plus the per-source filter polish (AGG-07).
 - [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.

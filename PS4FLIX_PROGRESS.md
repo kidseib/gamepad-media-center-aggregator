@@ -49,14 +49,54 @@ SHA-256 `a1726663…e416b`; `release` skipped, as a branch push has no tag) — 
 [46777122443](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46777122443)
 succeeded on **all four** scenarios: happy, slow, hang and unavailable. (The build of `f62ec12d` had
 failed: the download worker lambda did not capture `item`; the fix is what turned CI green.)
-**Next action:** SRC-01 — the Sources screen (per-source status, enable/disable, refresh, retry,
-order, badges) on top of this routing; then SRC-02/03 UI for preferred ordering and per-source
-playback choice.
+**Next action after SRC-01:** SRC-02 — source-keyed `agg:` ids and the remaining ordering/filter
+polish; then SRC-04 (say when only one source is contributing, and why).
 **Limitations:** CI-built and desktop-captured, **not console-verified**; the route rules are
 logic-tested (36 checks), the integrated playback/download path has no automated UI test.
 **Open CI note:** `ui-capture` run 46772449555's `unavailable` job was stuck in `Install desktop
 dependencies` and blocked its own rerun; the newer runs above supersede it.
 **Not done:** no `.pkg` built or packaged here, no screenshots, no console verification.
+
+## 2.2.4 — the Sources screen (CI-built, not console-verified)
+
+SRC-01 is implemented on top of the source-qualified routing: Settings → **Sources** lists every
+configured source with a provider badge, its name, live state (connected / error / disabled /
+checking), library count and a plain-language failure reason, probed from that source's own
+`/library/sections`. Controller controls: **A** grab + D-pad move (saved order is the routing
+preference), **Y** on/off, **X** check/retry the focused source, **LB** check all, **B** back.
+Enable/disable persists in `cinema_disabled_sources` and excludes the source from
+`buildUnifiedSources` and from playback/download resolution (backend rebuilt on change); the order
+persists in `cinema_source_servers`. The last source that can answer cannot be switched off, and an
+all-off configuration falls back instead of building an empty aggregate. The Sources row is in
+Settings for every provider, including a single-server setup.
+
+- Policy + tests: `app/include/api/aggregate/order.hpp` (`sourcePin`, `arrangeSources`,
+  `chooseSources`), `AppConfig::sourceServerOrder()/setSourceServerOrder()`, disabled exclusion in
+  `buildUnifiedSources`, empty-`Fanout` completion. `tests/test_source_arrangement.cpp` (15 checks)
+  and an empty-fanout case; whole L0 suite **48/48** locally.
+- Status: `app/include/api/source_status.hpp`, `app/src/api/source_status.cpp` (generation-guarded
+  probes, `providerLabel`, `plainReason`). Screen: `app/include/view/sources_manager.hpp`,
+  `app/src/view/sources_manager.cpp`; Settings row `setting/sources`; `main.setting.sources` in all
+  14 locale files.
+- Build evidence on **HEAD `6ea96104`** (pushed to `ps4flix-freebuff`, fast-forwarded into
+  `cinema-development`): `cinema-ps4` run
+  [46782367635](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367635)
+  succeeded (`build-ps4` built the package and uploaded artifact `PS4flix-PS4-37`, 66,793,929 bytes,
+  SHA-256 `e9d3e85c…636e`; `release` skipped — branch push, no tag); `ui-capture` run
+  [46782367648](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367648)
+  succeeded. The earlier SRC-01 commits were green on both workflows too (`66b3e857` cinema-ps4
+  46780108858; `f8dc2ca8` 46781118984 + ui-capture 46781119001), so the fix-on-fix commits kept a
+  green tip throughout.
+- **Limitations:** not console-verified; **no desktop capture of the Sources screen** because the
+  harness has no scenario that opens Settings and its key list lacks LB/RB for the pinned Settings
+  entry. The screen's strings are English-only. Enabling/disabling rebuilds the backend at once for
+  browsing and playback, but borealis keeps attached tab views alive, so rows already rendered on
+  Home/Movies clear when that tab is next opened, not under the user's feet. Reordering keeps the
+  existing index-based `agg:<child>:` ids, so a row saved before a reorder (offline cache, download
+  queue, watchlist) can decode to the source now in that slot.
+- **Next action:** SRC-02 — encode the source in new `agg:` ids with a backward-compatible decode
+  (closing the reorder caveat), plus the filter/order polish; then SRC-04 ("only one source is
+  contributing, and why").
 
 ## What this session set out to do
 
@@ -129,7 +169,7 @@ captured PNGs) — not inferred:
   scenario therefore proves partial rendering and attribution, not the deadline; the deadline is
   covered by `tests/test_aggregate_fanout.cpp` instead.
 - The on-screen diagnostics line is a single sticky line, not the persistent multi-provider panel
-  the mission asks for (SRC-01/SRC-03 remain open).
+  the mission asks for (SRC-03 remains open; SRC-01's source screen shipped in 2.2.4).
 - Nothing here is console-verified. A physical PS4 is not attached to this environment.
 
 ## Second increment (same session): the parental-control choke point
@@ -287,6 +327,7 @@ This changes only the displayed card artwork. The capture now asserts the cached
    with one responsive and one stalled authorized source. Record first row, final merge, focus,
    and whether playback and settings persistence work. Use the same console and library data
    for a controlled JoPlay timing comparison.
-3. Continue SRC-01/SRC-02/SRC-03. Before the source filter and preference controls are exposed,
-   verify selector labels and playback with two same-provider servers that reuse a relative
-   media path. Aggregate route lookup currently keys on the part path. Keep the release tag fixed.
+3. Continue SRC-02/SRC-03/SRC-04. First: source-keyed `agg:` ids (a reorder must not retarget a
+   saved download/watchlist/offline row), then the filter/order polish. Test with two same-provider
+   servers that reuse a relative media path; routes are now keyed by (path, source). Keep the
+   release tag fixed.

@@ -38,6 +38,47 @@ CI-built: `cinema-ps4` run 46777122571 built and uploaded the PS4 package, and `
 46777122443 passed all four desktop scenarios (happy, slow, hang, unavailable). Not console-verified;
 the route rules themselves are logic-tested (`tests/test_playback_route.cpp`, 36 checks).
 
+### Sources are managed inside the app (SRC-01)
+
+Settings now opens a **Sources** screen (Settings → Sources) that a controller can use end to end.
+Every configured source has its own row: provider badge, display name, live connection state
+(connected / error / disabled / checking), served library count, and the failure reason in plain
+language ("Not signed in", "Server unreachable", a timeout, the provider's own message). The state
+comes from a real probe of that source's own `/library/sections` through a bound temporary
+backend — not a placeholder, and not the aggregate's mixed answer.
+
+- **A** grabs a row and the D-pad moves it; the saved order (`cinema_source_servers`) is what
+  `arrangeSources` puts first for both browsing and playback/download fallback, so the top source
+  really is the preferred one. **Y** switches a source on or off (`cinema_disabled_sources`), **X**
+  re-checks the focused source (the retry affordance when a row is in error), **LB** re-checks every
+  source. Focus is visible on the row, the screen opens on the active source, and B returns to
+  Settings.
+- A disabled source is dropped from `buildUnifiedSources` entirely: no merged row, no URL, no
+  credentials, and the backend is rebuilt when the setting changes. The last source that can
+  actually answer cannot be switched off — the screen explains why instead of leaving an empty
+  library — and an all-off configuration falls back rather than building an empty aggregate whose
+  detail requests could never call back.
+- Re-probing keeps each row's last answer until the new probe replaces it; toggling no longer
+  flashes every healthy row back to "Not checked".
+- Both settings live in the same settings JSON as the rest of the app (`setting["cinema_disabled_sources"]`,
+  `setting["cinema_source_servers"]`); ids, accounts and existing settings are untouched.
+
+`tests/test_source_arrangement.cpp` (15 checks) covers disabled/unusable exclusion, the pinned
+order, the all-off case, same-provider pins and late-added sources; the extra `Fanout` case covers
+an empty source list completing at once. The whole L0 suite is 48/48.
+
+CI-built: `cinema-ps4` run
+[46782367635](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367635)
+succeeded on `6ea96104` and uploaded artifact `PS4flix-PS4-37` (66,793,929 bytes, SHA-256
+`e9d3e85c…636e`); `ui-capture` run
+[46782367648](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46782367648)
+succeeded. **Not console-verified, and the screen itself was not visually captured**: the desktop
+harness has no scenario that opens Settings → Sources (its key list lacks LB/RB, so the pinned
+Settings entry is out of reach). The screen's strings are English-only for now. Reordering keeps
+the existing `agg:<child>:` ids, so a row persisted before a reorder (offline cache, download,
+watchlist) can decode to whichever source now sits in that slot; source-keyed ids are the next
+change (SRC-02).
+
 ## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 
 ### Home degrades instead of emptying when one library is slow
