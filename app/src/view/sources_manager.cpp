@@ -347,8 +347,15 @@ void SourcesManager::rebuild() {
         this->desc->setText(std::to_string(active) + " of " + std::to_string(this->statuses.size()) +
                             " sources active. A moves, Y switches on/off, X retries a source in error, LB refreshes all.");
 
-    for (int i = 0; i < (int)this->statuses.size(); i++)
+    std::string names;
+    for (int i = 0; i < (int)this->statuses.size(); i++) {
         this->rowsBox->addView(new SourceRow(this, i, this->statuses[i]));
+        if (!names.empty()) names += " + ";
+        names += this->statuses[i].name;
+    }
+    // The screen can open before the first probe answers, so "opened with" is not
+    // how many rows the user ends up seeing. This is the rendered state.
+    brls::Logger::info("sources: rendered {} row(s) ({})", this->statuses.size(), names);
 
     int idx = this->pendingFocus;
     if (idx < 0) idx = 0;

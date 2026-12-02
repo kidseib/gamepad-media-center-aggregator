@@ -267,11 +267,13 @@ jobs:
                 echo "Home never rendered the rows it had"; exit 1; }
               ;;
             sources)
-              # The screen must actually have opened (a shot of Settings would
-              # otherwise pass the non-blank check), with both sources present,
-              # and the startup baseline frozen for the same two sources.
-              grep -F "sources: screen opened with 2 row(s)" "$log" >/dev/null || {
-                echo "Sources screen did not open: $(grep -F 'sources:' "$log" || echo none)"
+              # The screen must actually have rendered (a shot of Settings would
+              # otherwise pass the non-blank check), with both rows present, and
+              # the startup baseline frozen for the same two sources. The screen
+              # opens before the first probe answers, so the rendered count is
+              # the proof — not the construction-time count.
+              grep -F "sources: rendered 2 row(s)" "$log" >/dev/null || {
+                echo "Sources screen did not render: $(grep -F 'sources:' "$log" || echo none)"
                 exit 1; }
               grep -F "froze source id baseline with 2 source(s)" "$log" >/dev/null || {
                 echo "source id baseline was not frozen at startup"; exit 1; }
