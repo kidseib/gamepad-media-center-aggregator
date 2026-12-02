@@ -369,8 +369,12 @@ std::vector<DownloadItem> DownloadManager::getItems() const {
 }
 
 std::string DownloadManager::buildDownloadUrl(const DownloadItem& item) const {
-    // original-quality file (PLEX_MIGRATION.md D2 — no transcoded download in v1)
-    return AppConfig::instance().backend().downloadUrl(item.partKey);
+    // original-quality file (PLEX_MIGRATION.md D2 — no transcoded download in v1).
+    // The row's id says which source owns the file: on a merged row it may be a
+    // non-preferred server whose relative path another server also has, and the
+    // URL belongs to that server.
+    auto& backend = AppConfig::instance().backend();
+    return backend.downloadUrlFor(item.partKey, backend.sourceOf(item.itemId));
 }
 
 // Runs on the download worker thread AFTER the file transfer, synchronously and
@@ -486,7 +490,8 @@ void DownloadManager::doDownload(DownloadItem& item) {
 
         // per part, not per backend: on a merged row the file may live on another
         // server than the preferred one (its URL and its token belong together)
-        HTTP::Header header = AppConfig::instance().backend().authHeadersFor(partKey);
+        auto& backend = AppConfig::instance().backend();
+        HTTP::Header header = backend.authHeadersFor(partKey, backend.sourceOf(item.itemId));
 
         if (cancel->load()) {
             resetQueue("Cancelled");

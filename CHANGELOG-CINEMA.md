@@ -23,9 +23,15 @@ Routes are now keyed by **(path, source)**: `api/aggregate/route_table.hpp`. The
 source wins even when another source has that path; a path only one source serves still routes
 without a hint; an ambiguous path never resolves to a different server (the row's own source is
 kept and the collision is logged); and re-recording the same (path, source) refreshes the item id
-instead of duplicating the source. Downloads and the credentials used for cross-source transfers
-follow the same rule, and report when a path is ambiguous instead of silently using the server
-recorded last. `tests/test_playback_route.cpp` holds the collision rules (24 checks).
+instead of duplicating the source. An id with no source of its own (an offline-cache entry, a saved
+link) plays from the first source that actually serves the path, rather than assuming the preferred
+one has the file.
+
+Downloads are source-qualified too: the queue asks the backend which source the row came from
+(`sourceOf`) and fetches that part with `downloadUrlFor(partKey, child)`, including that server's
+credentials. A transfer with no row behind it uses the preferred source and logs that the choice was
+ambiguous — it never uses the server whose registration happened to be recorded last.
+`tests/test_playback_route.cpp` holds the collision rules (28 checks).
 
 logic-tested only; not built, not packaged, not console-verified.
 

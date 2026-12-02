@@ -42,6 +42,26 @@ collided identically.
 - `aggregated_backend.hpp`: `routes` is now the source-qualified table.
 - `tests/test_playback_route.cpp` (new): 24 checks.
 
+### Audit follow-up (same increment)
+
+A first audit of the change found the collision fixed for playback but still live for **downloads**:
+`DownloadManager` asked `downloadUrl(partKey)`/`authHeadersFor(partKey)` with the bare path, so a
+download started from a non-preferred server's row could still be built from the wrong source. Fixed
+by making the source explicit on the backend interface:
+
+- `media::Backend::sourceOf(itemOrPartKey)` returns the source an id belongs to (-1 = unknown;
+  defaults keep every single-source backend unchanged), and `downloadUrlFor(partKey, child)` /
+  `authHeadersFor(partKey, child)` carry it into the URL and the credentials.
+- `AggregatedBackend` answers `sourceOf` from the `agg:<child>:<native>` prefix and routes the two
+  lookups through the same table with that hint.
+- `DownloadManager::buildDownloadUrl` and the pre-transfer header lookup now pass
+  `sourceOf(item.itemId)`, so a queued merged row downloads from its own server.
+- An id with **no** source qualifier now routes to the first source that actually serves the path
+  (`RouteTable::firstOwner`) instead of assuming the preferred source has the file, and says so.
+
+Re-checked: the route test is now 28 checks, the L0 suite is still 47/47. Still logic-tested only —
+no desktop build, no package, no console.
+
 ### Verification actually run here
 
 - **logic-tested:** `tests/test_playback_route.cpp` builds with `g++ -std=gnu++17 -Wall -Wextra` and

@@ -147,10 +147,13 @@ public:
     std::string imageUrl(const std::string& path, int width = 0, int height = 0) const override;
     std::string imageUrlExternal(const std::string& absoluteUrl, int width, int height) const override;
     std::string downloadUrl(const std::string& partKey) const override;
+    int sourceOf(const std::string& itemOrPartKey) const override;
+    std::string downloadUrlFor(const std::string& partKey, int child) const override;
     HTTP::Header authHeaders() const override;
     /// Credentials of the source owning `partKey`, so downloading a file of a
     /// merged row talks to the server that actually serves it (BL-018).
     HTTP::Header authHeadersFor(const std::string& partKey) const override;
+    HTTP::Header authHeadersFor(const std::string& partKey, int child) const override;
 
     // ---- personal list (the preferred source's) -------------------------------
     bool canList(const media::Item& item) const override;

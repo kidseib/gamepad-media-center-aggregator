@@ -66,6 +66,18 @@ public:
     /// The route when exactly one source serves this path.
     std::optional<SourceRoute> only(const std::string& partKey) const { return find(partKey, -1); }
 
+    /// The preferred source that serves this path, for a caller with no row
+    /// behind it (an offline-cache id): the first source that actually serves
+    /// the path, never a server that may never have had the file.
+    std::optional<SourceRoute> firstOwner(const std::string& partKey) const {
+        auto owners = ownersOf(partKey);
+        if (owners.empty()) return std::nullopt;
+        SourceRoute best = owners.front();
+        for (const auto& r : owners)
+            if (r.child < best.child) best = r;
+        return best;
+    }
+
     /// How many sources serve this path (2+ is the collision this table exists for).
     int owners(const std::string& partKey) const { return (int)ownersOf(partKey).size(); }
 

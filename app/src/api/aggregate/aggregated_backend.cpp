@@ -1201,7 +1201,7 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
     int idChild = 0;
     std::string idNative;
     childOf(item.ratingKey, idNative);
-    decodeId(item.ratingKey, idChild, idNative);
+    const bool prefixed = decodeId(item.ratingKey, idChild, idNative);
     int child = idChild;
     std::string native = idNative.empty() ? item.ratingKey : idNative;
     const std::string key = version.parts.empty() ? std::string() : version.parts.front().key;
@@ -1211,16 +1211,24 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
         {
             std::lock_guard<std::mutex> lock(cacheMutex);
             route = routes.find(key, idChild);
+            // An id with no source (offline cache, a saved link) must still go to
+            // a server that actually serves this path: prefer the first owner.
+            if (!route && !prefixed) route = routes.firstOwner(key);
             owners = routes.owners(key);
         }
         if (route) {
             child = route->child;
             if (child != idChild) {
-                // A merged row's alternate version lives on another source; that
-                // source's registration is the only item id we know for it.
+                // A merged row's alternate version, or an id with no source at
+                // all: that source's registration names the item to play.
                 if (!route->itemId.empty()) native = route->itemId;
-                brls::Logger::info("aggregate: '{}' version served by source #{}, row from #{}",
-                    item.title, child, idChild);
+                if (prefixed)
+                    brls::Logger::info("aggregate: '{}' version served by source #{}, row from #{}",
+                        item.title, child, idChild);
+                else
+                    brls::Logger::info(
+                        "aggregate: '{}' has no source in its id; using source #{} which serves '{}'",
+                        item.title, child, key);
             }
             // Same source: the clicked row's own native id is authoritative.
         } else if (owners > 1) {
@@ -1305,19 +1313,28 @@ std::string AggregatedBackend::imageUrlExternal(const std::string& absoluteUrl, 
 }
 
 std::string AggregatedBackend::downloadUrl(const std::string& partKey) const {
+    return downloadUrlFor(partKey, -1);
+}
+
+int AggregatedBackend::sourceOf(const std::string& itemOrPartKey) const {
+    int child = 0;
+    std::string native;
+    return decodeId(itemOrPartKey, child, native) ? child : -1;
+}
+
+std::string AggregatedBackend::downloadUrlFor(const std::string& partKey, int hint) const {
     int child = 0;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
-        auto route = routes.find(partKey, -1);
+        auto route = routes.find(partKey, hint);
         if (route) {
             child = route->child;
         } else if (const int owners = routes.owners(partKey); owners > 1) {
-            // A download has no row behind it, so there is no source to prefer.
-            // Use the preferred source rather than a server that happened to be
-            // recorded last, and say that the choice was ambiguous.
+            // A path on several sources and no matching route: use the preferred
+            // source rather than the server recorded last, and say so.
             brls::Logger::warning(
-                "aggregate: download path '{}' is on {} sources; using the preferred source", partKey,
-                owners);
+                "aggregate: download path '{}' is on {} sources (hint #{}); using the preferred source",
+                partKey, owners, hint);
         }
     }
     std::string out;
@@ -1332,18 +1349,22 @@ HTTP::Header AggregatedBackend::authHeaders() const {
 }
 
 HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey) const {
+    return authHeadersFor(partKey, -1);
+}
+
+HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey, int hint) const {
     int child = 0;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
-        auto route = routes.find(partKey, -1);
+        auto route = routes.find(partKey, hint);
         if (route) {
             child = route->child;
         } else if (const int owners = routes.owners(partKey); owners > 1) {
-            // The transfer has no row behind it: prefer the preferred source, and
-            // never let a silently overwritten registration pick the server.
+            // Same rule as the URL: never let a silently overwritten registration
+            // (or a wrong hint) decide whose credentials a file is fetched with.
             brls::Logger::warning(
-                "aggregate: path '{}' is on {} sources; using the preferred source's credentials",
-                partKey, owners);
+                "aggregate: path '{}' is on {} sources (hint #{}); using the preferred source's credentials",
+                partKey, owners, hint);
         }
     }
     HTTP::Header out;

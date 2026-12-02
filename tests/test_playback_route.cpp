@@ -90,6 +90,15 @@ int main() {
     // ... and it must not disturb the other source's route.
     CHECK(table.find(path, 1)->itemId == "item-77");
 
+    // An id with no source (offline cache, saved link) must still go to a server
+    // that serves the path: the first owner in preference order, never source 0
+    // when source 0 has no such file.
+    auto first = table.firstOwner(path);
+    CHECK(first.has_value());
+    CHECK(first->child == 0);
+    CHECK(table.firstOwner("/media/Movies/Heat.mkv")->child == 1);
+    CHECK(!table.firstOwner("/media/Movies/Unknown.mkv").has_value());
+
     // Clearing drops every route (the bounded cache being rebuilt).
     table.clear();
     CHECK(table.size() == 0);

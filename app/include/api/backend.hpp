@@ -242,6 +242,19 @@ public:
     }
     /// Original-quality download URL for a media part.
     virtual std::string downloadUrl(const std::string& partKey) const = 0;
+    /// The configured source that owns an item or part id (-1 = unknown: a
+    /// single-source install, or an id this backend produced itself).
+    virtual int sourceOf(const std::string& itemOrPartKey) const {
+        (void)itemOrPartKey;
+        return -1;
+    }
+    /// Original-quality download URL for one part. `child` is `sourceOf()`'s
+    /// answer: the URL and the credentials belong to that source, not to the
+    /// preferred one, so a file of a merged row downloads from its own server.
+    virtual std::string downloadUrlFor(const std::string& partKey, int child) const {
+        (void)child;
+        return downloadUrl(partKey);
+    }
     /// Auth headers for a raw HTTP request (downloads): Plex X-Plex-*, Jellyfin Authorization.
     virtual HTTP::Header authHeaders() const = 0;
     /// Auth headers for ONE media part. Backends read a single connection, so the
@@ -249,6 +262,12 @@ public:
     /// of a merged row may belong to a server other than the preferred one and
     /// must not be downloaded with the wrong server's credentials.
     virtual HTTP::Header authHeadersFor(const std::string& partKey) const { return authHeaders(); }
+    /// Auth headers for ONE media part when its source is known (-1 = unknown):
+    /// a non-preferred source's file must not carry the preferred server's token.
+    virtual HTTP::Header authHeadersFor(const std::string& partKey, int child) const {
+        (void)child;
+        return authHeadersFor(partKey);
+    }
 
     // ---- personal list: watchlist (Plex) / favorites (Jellyfin) --------------
     // Gated by caps().listKind != None. All take/produce neutral models; the
