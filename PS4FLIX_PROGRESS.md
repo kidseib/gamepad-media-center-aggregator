@@ -9,11 +9,11 @@ are unchanged.
 
 | | |
 |---|---|
-| Current CI HEAD | `0ab9a60488d0f28cb8e2b36f0116444a76192477` (product code `a0da8d69`; the docs checkpoint follows) |
+| Current CI HEAD | `b6b13f8d093913a74b958cb47f73737e328d2fc7` (the docs checkpoint follows) |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Latest package | `PS4flix-PS4-56` — 66,859,494 bytes, `PS4flix-PS4-2.2.4.pkg` SHA-256 `228b05f2…a044f81` |
-| Package ZIP | SHA-256 `a4f36ee5…c9c131` |
+| Latest package | `PS4flix-PS4-57` — 28,703,580-byte artifact, `PS4flix-PS4-2.2.4.pkg` 29,294,592 bytes, SHA-256 `04acb571…9b428b` |
+| Package ZIP | SHA-256 `75231000…141cf2` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -54,14 +54,19 @@ keeping the single-source and Classic paths intact.
 - **Source-change epochs.** Show and season pages, like movie details, ignore a
   reply that started before a source was disabled: re-enabling a source cannot
   repaint the restored page with the old backend's data.
+- **Startup identity is null-safe.** `AppConfig::init()` reads the baseline
+  marker from settings that can still be JSON null on a fresh install; a
+  dedicated helper and L0 test cover that path, so the first launch cannot
+  throw before login. An all-off configuration fails closed in Classic mode too.
 - **Persisted state.** `cinema_disabled_sources`, `cinema_source_servers`,
   `cinema_source_id_baseline` and `cinema_aggregate_ids` live in the existing
   settings JSON. Accounts, ids, playback and licensing behaviour are unchanged.
 
 ## Verification
 
-- L0 whole suite: **49/49 files pass** (`g++ -std=gnu++17 -Wall -pthread`,
-  entry-point tests, no local PS4 toolchain).
+- L0 whole suite: **50/50 files pass** (`g++ -std=gnu++17 -Wall -pthread`,
+  entry-point tests, no local PS4 toolchain); `test_source_baseline` adds 5
+  checks for null settings, empty settings and the one freezing marker.
 - `tests/test_aggregate_identity.cpp`: **53 checks** — source-keyed encode /
   decode, stable ids across reorder, old-format baseline decode, live disable
   through the real chooser, re-enable, and no fall-through to the source now at
@@ -70,19 +75,20 @@ keeping the single-source and Classic paths intact.
   exclusion, pinned order, all-off, same-provider pins, late-added sources, and
   the browsable baseline proving an old `agg:0` id follows the enabled source
   past a disabled display slot.
-- `cinema-ps4` run **46823449689** on code HEAD `0ab9a604` is green:
-  `build-ps4` success, artifact `PS4flix-PS4-56`, 66,859,494 bytes, package
-  SHA-256 `228b05f2343c94e6aebfc2e3d1e8e2ac55b6ac3664dd1f5e1d60af325a044f81`.
-  The `release` job is correctly skipped for a development checkpoint.
-- `ui-capture` run **46823449620** on `0ab9a604` is green on **attempt 1**
+- `cinema-ps4` run **46825644435** on code HEAD `b6b13f8d` is green:
+  `build-ps4` success, artifact `PS4flix-PS4-57`, 28,703,580 bytes; package
+  `PS4flix-PS4-2.2.4.pkg` is 29,294,592 bytes, SHA-256
+  `04acb571751b26746d8fb6ecb88c73982f79690aecbaab3d157b2136a59b428b`. The
+  `release` job is correctly skipped for a development checkpoint.
+- `ui-capture` run **46825644470** on `b6b13f8d` is green on **attempt 1**
   (all five scenarios): the `sources` lifecycle job drives two local mock Jellyfin
   servers, presses Y, and captures `04-source-disabled.png` (Off row,
   `1 of 2 sources active`, footer naming only the active server); log evidence
   includes `config: unified library over 1 source(s)`,
-  `sources: 'mock-server' disabled` and a baseline line naming its browsable
-  sources. Artifact `PS4flix-desktop-sources-42` (334,817 bytes, ZIP SHA-256
-  `e1e69165…88764e`). **Not console-verified**: the capture is the desktop GLFW
-  build against mock servers, not a physical PS4.
+  `sources: 'mock-server' disabled` and `froze source id baseline with 2
+  browsable source(s)`. Artifact `PS4flix-desktop-sources-43` (335,070 bytes,
+  ZIP SHA-256 `9f57555b…11dd6413`). **Not console-verified**: the capture is the
+  desktop GLFW build against mock servers, not a physical PS4.
 
 ## Known limits
 

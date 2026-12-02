@@ -93,24 +93,27 @@ an old `agg:0` id follows the enabled source past a disabled display slot;
 `tests/test_aggregate_identity.cpp` (53 checks) covers source-keyed encode/decode, an id surviving a
 reorder, live disable through the real chooser, re-enable, old-format decode through the frozen
 baseline, and exclusion of a switched-off source without falling through to the source now at its
-old index. The whole L0 suite is 49/49.
+old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseline marker used from
+`AppConfig::init()` on a fresh install. The whole L0 suite is 50/50.
 
-CI-built on `0ab9a604` (product code `a0da8d69`): `cinema-ps4` run
-[46823449689](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46823449689)
-succeeded and uploaded artifact `PS4flix-PS4-56` (66,859,494 bytes, package SHA-256
-`228b05f2…a044f81`); `ui-capture` run
-[46823449620](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46823449620)
+CI-built on `b6b13f8d`: `cinema-ps4` run
+[46825644435](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46825644435)
+succeeded and uploaded artifact `PS4flix-PS4-57` (28,703,580 bytes; package 29,294,592 bytes,
+SHA-256 `04acb571…9b428b`); `ui-capture` run
+[46825644470](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46825644470)
 is green (attempt 1) on all five scenarios. Its `sources` job uploaded the lifecycle capture:
 `03-sources.png` shows both mock Jellyfin sources Connected / ON with two libraries each and
 `2 of 2 sources active`; `04-source-disabled.png` shows the first source Off with
 `1 of 2 sources active`, the log reports `config: unified library over 1 source(s)` and
 `sources: 'mock-server' disabled`, and the footer names only the active server (`Second Server`).
-Sources artifact `PS4flix-desktop-sources-42` (334,817 bytes, ZIP SHA-256 `e1e69165…88764e`).
+Sources artifact `PS4flix-desktop-sources-43` (335,070 bytes, ZIP SHA-256 `9f57555b…11dd6413`).
 **Not console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
-disconnected server. The screen's strings are English-only. Old numeric ids decode through the
-baseline frozen on first run of this format; an id written after a reorder performed by a pre-upgrade
-build cannot be told apart historically, so it decodes through that frozen order rather than an
-unknowable older one.
+disconnected server. The screen's strings are English-only. A baseline written by an earlier 2.2.4
+development build is replaced once by the corrected browsable computation; no release tag ever
+shipped that pre-release key, and later runs keep the frozen result. Old numeric ids decode through
+the baseline frozen on first run of this format; an id written after a reorder performed by a
+pre-upgrade build cannot be told apart historically, so it decodes through that frozen order rather
+than an unknowable older one.
 
 ## [2.2.3] - 2026-12-01 (published; physical PS4 verification pending)
 
