@@ -127,7 +127,7 @@ cmake --build build_desktop
 Logic tests (pure code, no Borealis):
 
 ```sh
-./tests/run.sh                    # Linux: full 53-file suite (Darwin gets -arch,
+./tests/run.sh                    # Linux: full 54-file suite (Darwin gets -arch,
                                   # but the provider file needs ELF objcopy)
 g++ -std=gnu++17 -Iapp/include tests/test_cinema_channel.cpp -o /tmp/t && /tmp/t   # anywhere
 ```
@@ -140,6 +140,9 @@ URLs/credentials for enabled sources versus no URL/headers for a disabled source
 handles both special cases itself (the provider object's `.init_array` is stripped for that
 standalone link; production keeps its normal initialization). Neither test is a network exchange
 or console evidence.
+
+`tests/test_grid_source_filter.cpp` pins the unified grid's source scope (stable id selection, the
+filter inside the cache key) and the single-source notice's wording without any UI dependency.
 
 Add a `tests/test_*.cpp` whenever the logic you write is pure (parsing, sorting, layout maths,
 channel rules). UI behaviour is checked with the desktop harness (`scripts/ui-audit/`) and, on

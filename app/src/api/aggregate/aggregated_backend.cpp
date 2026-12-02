@@ -693,12 +693,37 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
         std::lock_guard<std::mutex> lock(cacheMutex);
         resolvingSections = false;
     }
+    // SRC-02: a combined grid can be scoped to one source. Resolve the stable id
+    // against the configured children — never against the visible order — and
+    // keep only that child's library of this kind. Filtering after the merge
+    // would be wrong: a merged row's owner is the preferred source, so the rows
+    // of another source would disappear even though it has them.
+    if (!q.sourceId.empty()) {
+        bool configured = false;
+        for (const auto& s : sourceList)
+            if (s.id == q.sourceId) {
+                configured = true;
+                break;
+            }
+        if (!configured) {
+            if (error) error(kSourceOff);  // switched off or removed since it was chosen
+            return;
+        }
+        std::vector<std::pair<int, std::string>> kept;
+        for (auto& task : tasks)
+            if (task.first >= 0 && (size_t)task.first < sourceList.size() && sourceList[task.first].id == q.sourceId)
+                kept.push_back(task);
+        if (kept.empty()) {
+            if (error) error("This source has no library of this kind");
+            return;
+        }
+        tasks.swap(kept);
+    }
     // Incremental paging: the merged prefix is cached per (section, query, page
     // size) and each page fetches only the rows no source has sent yet. Cost is
     // linear in the rows scrolled instead of quadratic in the page number.
-    const std::string gridKey = sectionId + "|" + q.sortField + (q.descending ? "|desc" : "|asc") +
-                                (q.unwatchedOnly ? "|unwatched" : "") + "|" + q.genreId + "|" +
-                                std::to_string((int)q.kind) + "|" + std::to_string(size);
+    const std::string gridKey = gridCacheKey(sectionId, q.sortField, q.descending, q.unwatchedOnly, q.genreId,
+        (int)q.kind, q.sourceId, size);
     size_t need = start + size;
     if (need > kMaxGridPrefix) need = kMaxGridPrefix;
     std::vector<size_t> planFrom(tasks.size(), 0), planCount(tasks.size(), 0);
@@ -713,6 +738,9 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             cache.fetched.assign(tasks.size(), 0);
             cache.done.assign(tasks.size(), false);
             cache.failed.assign(tasks.size(), false);
+            cache.replied.assign(tasks.size(), false);
+            cache.taskChild.clear();
+            for (auto& t : tasks) cache.taskChild.push_back(t.first);
             cache.totals.assign(tasks.size(), 0);
         }
         for (size_t t = 0; t < tasks.size(); ++t) {
@@ -787,6 +815,7 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
                     for (auto& it : cont.Items) cache.rows.emplace_back(c, std::move(it));
                     cache.fetched[t] = from + count;
                     cache.done[t] = cont.Items.size() < count;
+                    cache.replied[t] = true;
                     cache.totals[t] = cont.TotalRecordCount;
                 }
                 slot();
@@ -803,6 +832,28 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
             });
         });
     }
+}
+
+GridReport AggregatedBackend::gridReport(const std::string& sectionId, const media::GridQuery& q, size_t size) const {
+    GridReport out;
+    if (sourceList.size() <= 1) return out;  // single-source install: nothing to compare
+    const std::string key = gridCacheKey(sectionId, q.sortField, q.descending, q.unwatchedOnly, q.genreId,
+        (int)q.kind, q.sourceId, size);
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    auto it = grids.find(key);
+    if (it == grids.end()) return out;
+    const GridCache& cache = it->second;
+    out.asked = cache.taskChild.size();
+    for (size_t t = 0; t < cache.replied.size(); ++t) {
+        const int child = t < cache.taskChild.size() ? cache.taskChild[t] : -1;
+        if (t < cache.failed.size() && cache.failed[t]) {
+            out.failed.push_back(nameOf(child));
+        } else if (cache.replied[t]) {
+            ++out.answered;
+            if (out.showing.empty()) out.showing = nameOf(child);
+        }
+    }
+    return out;
 }
 
 void AggregatedBackend::getCollectionChildren(const std::string& collectionId, size_t start, size_t size,

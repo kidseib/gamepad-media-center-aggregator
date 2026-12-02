@@ -204,6 +204,17 @@
                         textColor="@theme/font/grey"
                         marginBottom="16" />
 
+                    <!-- SRC-03: which configured servers carry this title and
+                         which one the selected version will play from. Hidden
+                         for a single-source title (nothing to attribute). -->
+                    <brls:Label
+                        id="movie/label/sources"
+                        fontSize="14"
+                        animated="false"
+                        textColor="@theme/font/grey"
+                        marginBottom="16"
+                        visibility="gone" />
+
                     <!-- inline buttons under the genres, before the synopsis;
                          dark icons on the gold primary. marginTop sets the
                          action row apart from the title/meta block above

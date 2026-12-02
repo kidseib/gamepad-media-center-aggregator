@@ -4,8 +4,16 @@
 
 #pragma once
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <view/auto_tab_frame.hpp>
 #include "utils/load_watchdog.hpp"
+
+namespace media {
+struct GridQuery;
+}
 
 class RecyclingGrid;
 class MediaFilter;
@@ -49,8 +57,18 @@ private:
 
     void loadFilter();
     void saveFilter();
+    /// Multi-source grid only: the source picker and the diagnostics notice.
+    bool combinedSection() const;
+    std::vector<std::pair<std::string, std::string>> sourceFilterOptions() const;
+    std::string validSourceFilter(const std::string& id) const;
+    std::string savedSourceId() const;
+    std::string coverageNote(const media::GridQuery& q) const;
+    void openFilter();
 
     std::string itemId;
+    /// SRC-02: stable AppServer id this grid is scoped to ("" = all sources).
+    /// Per screen, so a filter set on Movies never follows the user to Shows.
+    std::string sourceFilter;
     std::string genresId;
     std::string itemType;
     size_t pageSize;

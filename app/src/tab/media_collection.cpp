@@ -8,6 +8,8 @@
 
 #include "api/plex.hpp"
 #include "api/backend.hpp"
+#include "api/aggregate/aggregated_backend.hpp"
+#include "api/aggregate/grid.hpp"
 #include "view/video_card.hpp"
 #include "view/video_source.hpp"
 #include "view/media_filter.hpp"
@@ -245,14 +247,11 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
         this->doRequest();
     } else {
         this->registerAction("main/media/sort"_i18n, brls::BUTTON_Y, [this](...) {
-            MediaFilter* filter = new MediaFilter();
-            filter->getEvent()->subscribe([this]() {
-                this->reload();
-            });
-            brls::Application::pushActivity(new brls::Activity(filter));
+            this->openFilter();
             return true;
         });
 
+        this->sourceFilter = this->savedSourceId();
         this->doRequest();
     }
 
@@ -323,14 +322,11 @@ void MediaCollection::onCreate() {
 
 void MediaCollection::loadFilter() {
     this->recycler->registerAction("main/media/sort"_i18n, brls::BUTTON_Y, [this](...) {
-        MediaFilter* filter = new MediaFilter();
-        filter->getEvent()->subscribe([this]() {
-            this->reload();
-            this->saveFilter();
-        });
-        brls::Application::pushActivity(new brls::Activity(filter));
+        this->openFilter();
         return true;
     });
+
+    this->sourceFilter = this->savedSourceId();
 
     auto it = MediaCollection::customPrefs.find(this->itemId);
     if (it == MediaCollection::customPrefs.end()) return;
@@ -352,12 +348,93 @@ void MediaCollection::loadFilter() {
 }
 
 void MediaCollection::saveFilter() {
+    // The optional fourth field is SRC-02's source scope. An old three-field
+    // preference still parses (loadFilter ignores the tail), and a screen that
+    // is not a combined library writes an empty one.
+    const std::string scope = this->combinedSection() ? this->validSourceFilter(this->sourceFilter) : std::string();
     MediaCollection::customPrefs[this->itemId] =
-        fmt::format("{},{},{}", MediaFilter::sortList[MediaFilter::selectedSort], MediaFilter::selectedOrder,
-            MediaFilter::selectedUnplayed ? 1 : 0);
+        fmt::format("{},{},{},{}", MediaFilter::sortList[MediaFilter::selectedSort], MediaFilter::selectedOrder,
+            MediaFilter::selectedUnplayed ? 1 : 0, scope);
 
     nlohmann::json value(MediaCollection::customPrefs);
     AppConfig::instance().setItem(AppConfig::LIBRARY_SORT, value);
+}
+
+bool MediaCollection::combinedSection() const { return this->itemId.rfind("agg:all:", 0) == 0; }
+
+std::vector<std::pair<std::string, std::string>> MediaCollection::sourceFilterOptions() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    if (!this->combinedSection()) return out;
+    auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
+    if (!agg || agg->sources().size() < 2) return out;
+    for (const auto& s : agg->sources()) out.emplace_back(s.id, s.name.empty() ? s.id : s.name);
+    return out;
+}
+
+std::string MediaCollection::validSourceFilter(const std::string& id) const {
+    if (id.empty() || !this->combinedSection()) return {};
+    for (const auto& s : this->sourceFilterOptions())
+        if (s.first == id) return id;
+    return {};  // the source was disabled or removed while the grid was open
+}
+
+std::string MediaCollection::savedSourceId() const {
+    auto it = MediaCollection::customPrefs.find(this->itemId);
+    if (it == MediaCollection::customPrefs.end()) return {};
+    // "sortBy,sortOrder,filter[,sourceId]" — the fourth field is optional so a
+    // preference written before SRC-02 keeps working.
+    std::stringstream ss(it->second);
+    std::string sortBy, sortOrder, unwatched, sourceId;
+    std::getline(ss, sortBy, ',');
+    std::getline(ss, sortOrder, ',');
+    std::getline(ss, unwatched, ',');
+    std::getline(ss, sourceId, ',');
+    return sourceId;
+}
+
+std::string MediaCollection::coverageNote(const media::GridQuery& q) const {
+    // Only an unfiltered combined grid makes an "all sources" promise. A source
+    // the user deliberately picked is not a partial load.
+    if (!this->combinedSection() || !q.sourceId.empty()) return {};
+    auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
+    if (!agg || agg->sources().size() < 2) return {};
+
+    const auto& cfg = AppConfig::instance();
+    aggregate::SourceCoverage cov;
+    cov.configured = cfg.getServers().size();
+    cov.grid = agg->gridReport(this->itemId, q, this->pageSize);
+    const auto disabled = cfg.disabledSources();
+    for (const auto& server : cfg.getServers()) {
+        bool active = false;
+        for (const auto& s : agg->sources())
+            if (s.id == server.id) {
+                active = true;
+                break;
+            }
+        if (active) continue;
+        const std::string name = server.name.empty() ? server.id : server.name;
+        if (std::find(disabled.begin(), disabled.end(), server.id) != disabled.end())
+            cov.switchedOff.push_back(name);
+        else
+            cov.unavailable.push_back(name);
+    }
+    return aggregate::gridCoverageNote(cov);
+}
+
+void MediaCollection::openFilter() {
+    MediaFilter* filter = new MediaFilter();
+    const auto options = this->sourceFilterOptions();
+    if (!options.empty()) {
+        this->sourceFilter = this->validSourceFilter(this->sourceFilter);
+        MediaFilter::selectedSourceId = this->sourceFilter;
+        filter->enableSourceFilter(options, this->sourceFilter);
+    }
+    filter->getEvent()->subscribe([this]() {
+        this->sourceFilter = this->validSourceFilter(MediaFilter::selectedSourceId);
+        this->reload();
+        if (AppConfig::SYNC) this->saveFilter();
+    });
+    brls::Application::pushActivity(new brls::Activity(filter));
 }
 
 void MediaCollection::reload() {
@@ -387,6 +464,9 @@ void MediaCollection::doRequest() {
     else if (this->itemType == media::mediaTypeArtist)
         q.kind = media::MediaKind::Artist;
     // photo / collection: no type= filter
+    // SRC-02: the combined grid can be scoped to one configured source. An id
+    // that no longer exists is dropped instead of paging a dead source forever.
+    q.sourceId = this->combinedSection() ? this->validSourceFilter(this->sourceFilter) : std::string();
 
     // First page only: a grid that never receives page 0 shows skeleton cells
     // forever, which is the console's "Movies never loads". End it with a real
@@ -412,14 +492,23 @@ void MediaCollection::doRequest() {
     // body) and parses back to 0, which would otherwise mark a filled grid as
     // "empty". Plex echoes the real totalSize, so this was latent there.
     size_t reqStart = this->startIndex;
-    auto onItems = [ASYNC_TOKEN, reqStart, stage, started, source, generation](const media::Container<media::Item>& r) {
+    auto onItems = [ASYNC_TOKEN, reqStart, stage, started, source, generation, q](const media::Container<media::Item>& r) {
             ASYNC_RELEASE
             if (generation != this->loadGeneration) return;
             this->pagePending = false;
             this->watchdog.disarm();
-            if (reqStart == 0)
+            if (reqStart == 0) {
                 ui::LoadStatus::instance().done(stage,
                     std::to_string(r.Items.size()) + " items · " + ui::secondsSince(started) + " · " + source);
+                // SRC-04: a merged library that only one source fed is not a
+                // complete library. Say which source is missing and why; the
+                // warning is sticky, so the neutral line above cannot hide it.
+                const std::string note = this->coverageNote(q);
+                if (!note.empty()) {
+                    brls::Logger::info("MediaCollection {}: {}", this->itemId, note);
+                    ui::LoadStatus::instance().warn(stage, note);
+                }
+            }
             this->startIndex = reqStart + this->pageSize;
             // Only the FIRST page being empty means the library is empty. The
             // recycler pre-fetches the next page; that past-the-end page returns

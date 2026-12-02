@@ -43,3 +43,25 @@ MediaFilter::MediaFilter() {
 }
 
 MediaFilter::~MediaFilter() { brls::Logger::debug("MediaFilter: delete"); }
+
+void MediaFilter::enableSourceFilter(
+    const std::vector<std::pair<std::string, std::string>>& sources, const std::string& selectedId) {
+    if (sources.empty()) return;
+    std::vector<std::string> labels;
+    std::vector<std::string> ids;
+    labels.push_back("All sources");
+    int selected = 0;
+    for (size_t i = 0; i < sources.size(); ++i) {
+        labels.push_back(sources[i].second.empty() ? sources[i].first : sources[i].second);
+        ids.push_back(sources[i].first);
+        if (!selectedId.empty() && sources[i].first == selectedId) selected = (int)i + 1;
+    }
+    // The screen reads selectedSourceId back on its event; keep it in step with
+    // the initial value too, so opening the dialog and closing it changes nothing.
+    this->selectedSource = selected;
+    this->selectedSourceId = selected > 0 ? ids[selected - 1] : std::string();
+    this->sourceCell->init("Source", labels, this->selectedSource, [ids](int index) {
+        selectedSourceId = index > 0 && (size_t)(index - 1) < ids.size() ? ids[index - 1] : std::string();
+    });
+    this->sourceBox->setVisibility(brls::Visibility::VISIBLE);
+}

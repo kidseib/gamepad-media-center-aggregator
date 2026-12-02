@@ -43,6 +43,7 @@ private:
     BRLS_BIND(brls::Label, labelAudience, "movie/label/audience");
     BRLS_BIND(TextBox, labelOverview, "movie/label/overview");
     BRLS_BIND(brls::Label, labelGenres, "movie/label/genres");
+    BRLS_BIND(brls::Label, labelSources, "movie/label/sources");
     BRLS_BIND(brls::Box, noticeBox, "movie/notice");
     BRLS_BIND(brls::Box, sourcesBox, "movie/sources");
     BRLS_BIND(SelectorCell, btnSource, "movie/source");
@@ -62,6 +63,9 @@ private:
     /// renders the fiche from an Item — shared by the server and local-catalog
     /// (offline / downloaded) paths
     void applyMovie(const media::Item& item);
+    /// SRC-03: the servers that carry this title and the provider the selected
+    /// version will actually play from. No-op when the title has one provider.
+    void updateSourceAttribution();
     void doRelated();
     void updateDownloadButton();
     /// Builds the inline Stremio source list (one row per source) and wires the

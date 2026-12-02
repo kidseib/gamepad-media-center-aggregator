@@ -89,11 +89,13 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       console-verified; capture uses local mock servers including one dead source; screen strings
       English-only; this checkpoint did not inspect the artifact-55 frames. The Play/Download
       refusal itself is runtime-tested against the real `AggregatedBackend`, not captured.
-- [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
-      restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
-      row in Sources rewrites the order at once and that order is the routing preference;
-      source-keyed `agg:` ids mean a reorder cannot retarget a saved download/watchlist/offline row.
-      Remaining: the per-source filter polish (AGG-07).
+- [x] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
+      restart surprise: the backend rebuilds and the UI says so. **2.2.4:** moving a row in Sources
+      rewrites the order at once and that order is the routing preference; source-keyed `agg:` ids
+      mean a reorder cannot retarget a saved download/watchlist/offline row. The unified All
+      movies / All shows grid also has a per-library **Source** selector (Y), applied in the backend
+      before paging and kept in the grid cache key; a removed source falls back to all sources
+      (`api/aggregate/grid.hpp`, `tests/test_grid_source_filter.cpp`, 32 checks).
 - [ ] SRC-03 Optional poster provider badge (off by default) and explicit detail attribution:
       server, every known provider, playback options, quality, preferred source, the provider that
       will actually play, and catalog availability distinguished from confirmed playable.
@@ -101,10 +103,16 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       **Playback selection is source-qualified (2.2.4, logic-tested):** routes are keyed by
       (file path, source), the clicked row's source wins, downloads and cross-source credentials
       follow the same rule, and an ambiguous path is reported instead of using the server that
-      happened to be recorded last (`api/aggregate/route_table.hpp`, 36 checks). The order editor
-      and poster badges remain open; the Sources screen is done (SRC-01).
-- [ ] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
-      names the reason (disabled, error, timeout).
+      happened to be recorded last (`api/aggregate/route_table.hpp`, 36 checks). **2.2.4:** movie
+      details list the servers carrying a title and the provider the selected version will play
+      from (merged details only); the version labels keep the server name. Remaining: the optional
+      poster badge (off by default) and catalog-vs-confirmed-playable wording.
+- [x] SRC-04 Never fall back silently: when only one source is contributing, the UI says so and
+      names the reason (disabled, error, timeout). **2.2.4:** an unfiltered combined grid posts a
+      sticky diagnostics line (`Only Jellyfin · NAS is contributing: Dead Server did not answer`,
+      `… Living Room is switched off`); several missing sources collapse to a count, a deliberate
+      switch-off is worded apart from a failure, and a complete load or single-source install says
+      nothing. `aggregate/gridCoverageNote`, 32 checks. Not visually captured.
 
 ## P1 — Cinema interface
 

@@ -45,10 +45,14 @@ built and uploaded the package, job `release` was **skipped** (branch push, not 
       an unresolved `agg:all:*` section resolves its catalogs instead of querying a whole library
       (syntax-checked; **console verification pending** — hardware still hung on 2.1.0).
 - [x] A fan-out timeout names the stage and the number of silent sources on screen.
-- [ ] Source management UI: server names, connection status, enable/disable, refresh, preference
-      order, active-source count, per-source errors.
+- [x] Source management UI: server names, connection status, enable/disable, refresh, preference
+      order, active-source count, per-source errors, plus a per-library source filter in the
+      unified grid and a diagnostics line naming partial loads (2.2.4, logic-tested; not
+      console-verified).
 - [ ] Provider badges on posters and explicit attribution on details (server, all known providers,
       playback options, quality, preferred source, actual playback provider, catalog-vs-playable).
+      Details now name the carrying servers and the selected version's provider (2.2.4); poster
+      badges and catalog-vs-playable wording remain open.
 - [ ] Category visibility/overflow at 720p and 1080p; focus always scrolls into view.
 - [x] Playback is routed by **(file path, source)**, so two servers that share a relative layout
       cannot play each other's file, and an ambiguous path is reported instead of guessed

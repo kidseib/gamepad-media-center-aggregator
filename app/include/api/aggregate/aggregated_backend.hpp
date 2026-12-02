@@ -47,6 +47,7 @@
 #include <vector>
 
 #include "api/aggregate/binding.hpp"
+#include "api/aggregate/grid.hpp"
 #include "api/aggregate/route_table.hpp"
 #include "api/aggregate/fanout.hpp"
 #include "cinema/profile_policy.hpp"
@@ -194,6 +195,10 @@ public:
     /// leaves `child` at the -2 sentinel (it must not be re-pointed).
     bool decodeId(const std::string& id, int& child, std::string& native) const;
     std::string encodeId(int child, const std::string& native) const;
+    /// What the last load of this combined-grid window got from its sources:
+    /// asked/answered counts and the names that failed. Empty for a window that
+    /// has not loaded yet. Used for the on-screen single-source notice (SRC-04).
+    GridReport gridReport(const std::string& sectionId, const media::GridQuery& q, size_t size) const;
 
 private:
     struct Child {
@@ -282,6 +287,8 @@ private:
         std::vector<size_t> fetched;    // rows already pulled from each source
         std::vector<bool> done;         // that source has no more rows
         std::vector<bool> failed;       // it errored: it contributes no more rows
+        std::vector<bool> replied;      // it answered at least one page
+        std::vector<int> taskChild;     // source index behind each task slot
         std::vector<long> totals;       // what it reported as its total
         std::vector<std::pair<int, media::Item>> rows;  // sightings, merged on read
     };

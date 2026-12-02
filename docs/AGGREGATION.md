@@ -124,8 +124,24 @@ configured), then each source's own libraries, titled `"<library> · <source nam
 existing tabs (Suggestions/Collections/Genres) still work for a source's section; a combined section
 falls back to the UI's own sub-tabs.
 
-Combined pagination is a merged window: each source is asked for `[0, start+size)` and the merged
-list is sliced. `TotalRecordCount` is the sum of sources, i.e. an upper bound — see BL-017.
+Combined pagination is an incrementally growing merge: each page asks every source only for rows
+no source has sent yet, then slices the merged list. `TotalRecordCount` is the sum of sources while
+any source still has rows left, i.e. an upper bound — see AGG-01.
+
+## Source scope and partial loads (SRC-02/SRC-04)
+
+`media::GridQuery::sourceId` scopes a combined grid to one configured source, named by its stable
+AppServer id (never a list position). The aggregator resolves the id against its children, keeps
+only that child's libraries of the requested kind and pages that source alone; plain backends ignore
+the field. The scope is part of the grid cache key (`aggregate::gridCacheKey`), so switching filters
+cannot serve the unfiltered merge from the cache, and a saved id that no longer exists falls back to
+all sources in the UI.
+
+When an unfiltered combined grid is not whole, `AggregatedBackend::gridReport` returns the asked and
+answered source counts plus the names that failed, and `aggregate::gridCoverageNote` turns that plus
+the configured-but-inactive sources into one diagnostics line: a failure reads `did not answer`, a
+household choice reads `is switched off`, and a complete load or single-source install says nothing.
+The grid itself does not guess from a short page: the report comes from the per-source reply flags.
 
 ## Settings
 
@@ -143,8 +159,10 @@ Log lines to watch on the console: `aggregate: source #N …` at construction,
 ## Known limits
 
 - Combined pagination and its total are approximate (BL-017).
-- A download of a non-preferred source uses that source's URL but the preferred source's headers
-  (BL-018) — do not rely on it yet.
+- Downloads, playback and their credentials follow `(path, source)` through the same route table;
+  an id with no source of its own uses the only source that serves the path, or the preferred one
+  when the path is ambiguous (logged). The legacy one-argument URL/header helpers still fall back to
+  the preferred source when no route is recorded.
 - Person pages, collections and playlists are per source, routed but never merged (BL-019).
 - Combined section titles are English for now (BL-021).
 - Subtitles for a merged row follow the source that owns the row (or the one just played).
@@ -158,5 +176,6 @@ g++ -std=gnu++17 -Wall -Iapp/include -Ilibrary/borealis/library/include/borealis
     tests/test_aggregate_merge.cpp -o /tmp/tam2 && /tmp/tam2
 ```
 
-These prove the matching, merging and ordering rules. They prove nothing about the network, the UI
-or the console; see `docs/TESTING.md` for the levels.
+`tests/test_grid_source_filter.cpp` adds the stable source lookup, the filter-aware cache key and the
+partial-load wording. These prove matching, merging, ordering and scope rules. They prove nothing
+about the network, the UI or the console; see `docs/TESTING.md` for the levels.

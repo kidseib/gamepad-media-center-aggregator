@@ -9,7 +9,66 @@ GitHub release body (see `docs/RELEASING-CINEMA.md`).
 The `2.0.0-alpha.1` and `2.0.0-alpha.2` sections record CI-built package artifacts.
 The first tagged release is [cinema-v2.2.3](https://github.com/kidseib/gamepad-media-center-aggregator/releases/tag/cinema-v2.2.3).
 
+## [2.2.4-beta.1] - 2026-12-02 (testing prerelease)
+
+First testing build of 2.2.4: one PS4 package and `SHA256SUMS.txt`, built by CI from this tag.
+This is a prerelease for hardware testing, not a stable channel release. **It has not been
+installed or run on a physical PS4** — the package is CI-built and logic-tested only.
+
+### Choose one source inside the unified library (SRC-02)
+
+**Settings ▸ Sources** already ordered and switched sources on or off. Now the unified **All
+movies** / **All shows** grid has a **Source** selector in its Y filter dialog: *All sources* or one
+configured server. The choice is stored per library and applied in the backend, not by hiding
+merged rows afterwards — a title on two servers is still shown once, under the chosen server's
+ownership, with that server's playable version. A source that was disabled or removed while the
+filter was saved falls back to *All sources* instead of leaving an empty grid.
+
+### A merged library says when it is not whole (SRC-04)
+
+The diagnostics line under the grid now names a partial load instead of letting it look complete:
+`Only Jellyfin · NAS is contributing: Dead Server did not answer` or
+`2 of 3 sources are contributing: Living Room is switched off`. A deliberate switch-off is worded
+differently from a failure, several missing sources are collapsed into a count, and a single-source
+install or a complete load says nothing. The filter itself is exempt: choosing one source is not a
+partial load.
+
+### Details attribute the source (SRC-03)
+
+A title carried by more than one server shows `Available on Jellyfin · NAS, Plex · Home` under its
+genres, plus `will play from …` for the version selected in the existing version picker. The
+per-version labels keep the server name, and playback/download routing still follows
+`(path, source)`, so the line and the actual file cannot disagree for a normal merged row.
+
+### Also in 2.2.4
+
+- Playback, downloads and their credentials are keyed by **(path, source)**; two servers with the
+  same relative layout can no longer play or download each other's file.
+- **Settings ▸ Sources**: per-source status, enable/disable, retry, refresh, controller ordering,
+  last-source guard, live reload and explicit unavailable states for disabled sources.
+- Source-keyed `agg:s<source>:<native>` ids, with old numeric ids decoded through a frozen baseline.
+
+### Verification for this build
+
+- L0: **54/54 files pass** on Linux (`./tests/run.sh`); the new
+  `tests/test_grid_source_filter.cpp` has 32 checks for stable source selection, filter-aware grid
+  cache keys and the notice wording.
+- The package is produced by GitHub Actions from this tag, with `SHA256SUMS.txt` next to it. The
+  release workflow verifies the tag matches `CMakeLists.txt` and that exactly one `.pkg` is attached.
+- **No physical console ran this build.** Desktop captures use the local mock servers, not a PS4.
+  The grid filter, notice and attribution line were not visually captured at this checkpoint.
+
 ## [2.2.4] - unreleased (`ps4flix-freebuff`)
+
+### Filter a merged library by source, and say when it is partial (SRC-02/SRC-04)
+
+The unified **All movies** / **All shows** grid gains a per-library **Source** selector (Y). It is
+applied by the aggregate backend (`GridQuery::sourceId`) before paging, so a filtered page is that
+source's own order and total rather than a hidden subset of the merge; the filter is part of the
+grid cache key, and a saved source that no longer exists falls back to all sources. An unfiltered
+grid now reports a one-source page on the diagnostics line, naming whether the other sources failed
+or were switched off (`api/aggregate/grid.hpp`, `tests/test_grid_source_filter.cpp`, 32 checks).
+Movie details list the servers carrying the title and the provider the selected version will use.
 
 ### Playback follows the source the row came from, not the file path alone
 
@@ -126,7 +185,7 @@ old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseli
 `AppConfig::init()` on a fresh install. `tests/test_source_disable_guard.cpp` (16 checks) drives
 the pure `source_guard::evaluate` predicate for Connected / Probing / Unknown / Error, with and
 without another enabled or connected source, and the no-other-source refusal; the row being acted
-on is excluded. The whole L0 suite is 53/53 (Linux; the provider-boundary file needs
+on is excluded. The whole L0 suite is 54/54 (Linux; the provider-boundary file needs
 ELF `objcopy`/`llvm-objcopy`, and the runner fails rather than silently skipping it).
 
 CI-built on `c5dd3a3f`: `cinema-ps4` run

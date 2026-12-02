@@ -55,6 +55,11 @@ struct GridQuery {
     bool unwatchedOnly = false;
     std::string genreId;  // genre directory id to filter on (empty = none)
     MediaKind kind = MediaKind::Any;
+    /// Unified library only: stable AppServer id of the one source to show
+    /// (empty = every source). Plain backends ignore it; the aggregator turns
+    /// it into a source-scoped grid instead of filtering the merged rows after
+    /// the fact, so a page cannot hide rows a later page would have shown.
+    std::string sourceId;
 };
 
 /// Options for resolving a playback URL

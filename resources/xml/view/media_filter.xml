@@ -47,6 +47,28 @@
                         id="media/sort/order" />
                 </brls:Box>
 
+                <!-- unified grid only (SRC-02): hidden by default so a library
+                     backed by one source keeps the old dialog exactly -->
+                <brls:Box
+                    id="media/filter/source/box"
+                    width="100%"
+                    height="auto"
+                    axis="column"
+                    visibility="gone">
+                    <brls:Header
+                        width="auto"
+                        height="auto"
+                        title="Source" />
+                    <brls:Box
+                        width="100%"
+                        height="auto"
+                        axis="column"
+                        marginBottom="30px">
+                        <brls:SelectorCell
+                            id="media/filter/source" />
+                    </brls:Box>
+                </brls:Box>
+
                 <brls:Header
                     width="auto"
                     height="auto"

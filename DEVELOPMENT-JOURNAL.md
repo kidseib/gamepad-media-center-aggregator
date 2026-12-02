@@ -544,3 +544,21 @@ it an app bug.
   `f2eb32af28ebc17e554b898ae150d9321a6e1e101ed2723258d5e2016d05b3dd`.
 - This package carries the `getUser()` startup fix, so it is the first build anyone can put on a
   console to test whether "stuck on the loading screen" was that crash.
+
+## 2026-12-02 — source-scoped libraries and an honest partial-load line
+
+SRC-02/SRC-04 close their remaining UI gap without reopening SRC-01:
+
+- `GridQuery::sourceId` scopes a combined grid to one configured source by stable id. The aggregate
+  keeps only that child's libraries of the requested kind and pages that source alone; the scope is
+  in the grid cache key, so an old unfiltered page cannot be served under a filter. The Y filter
+  dialog on All movies / All shows carries the picker; the choice is per library and falls back to
+  all sources when the saved source is gone.
+- `AggregatedBackend::gridReport` records per-source reply/failure flags for the loaded window;
+  `aggregate::gridCoverageNote` renders one diagnostics line that separates "did not answer" from
+  "switched off", collapses several names into a count, and stays silent when the load is whole.
+- The movie detail page names the servers carrying a title and the provider the selected version
+  will play from (merged titles only). Version labels already carried the server name.
+
+Evidence: `tests/test_grid_source_filter.cpp`, 32 checks; full L0 54/54. The screen has not been
+captured and no console ran it; the mock-server capture job is the next visual check.

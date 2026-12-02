@@ -982,8 +982,10 @@ void MediaMovie::applyMovie(const media::Item& detail) {
                 if (shortNames[i].empty()) shortNames[i] = fallback;
             }
             this->selectedVersion = 0;
-            this->btnSource->init(
-                "main/setting/version"_i18n, names, 0, [this](int index) { this->selectedVersion = index; });
+            this->btnSource->init("main/setting/version"_i18n, names, 0, [this](int index) {
+                this->selectedVersion = index;
+                this->updateSourceAttribution();
+            });
             this->btnSource->setShortData(shortNames);
             // the cell is as wide as the poster: the value alone fits, the
             // dropdown still shows the title
@@ -998,6 +1000,10 @@ void MediaMovie::applyMovie(const media::Item& detail) {
         this->btnPlay->setText(
             this->viewOffsetMs > 0 ? misc::sec2Time(this->viewOffsetMs / 1000) : "main/media/play"_i18n);
     }
+
+    // SRC-03: after the version selector exists (selectedVersion is final), say
+    // which servers carry this title and which one the chosen version uses.
+    this->updateSourceAttribution();
 
     // the personal list (watchlist/favorite) needs the account — online only
     if (!NetworkState::isOffline()) this->initWatchlist(item);
@@ -1020,6 +1026,33 @@ void MediaMovie::applyMovie(const media::Item& detail) {
         if (!target && this->btnWatchlist->getVisibility() == brls::Visibility::VISIBLE) target = this->btnWatchlist;
         if (target) brls::Application::giveFocus(target);
     });
+}
+
+void MediaMovie::updateSourceAttribution() {
+    if (!this->labelSources) return;
+    std::vector<std::string> providers;
+    for (const auto& m : this->movieItem.media) {
+        if (m.providerLabel.empty()) continue;
+        if (std::find(providers.begin(), providers.end(), m.providerLabel) == providers.end())
+            providers.push_back(m.providerLabel);
+    }
+    // A title on one server needs no attribution line: there is no choice to
+    // explain and no risk of playing it from another provider.
+    if (providers.size() < 2) {
+        this->labelSources->setVisibility(brls::Visibility::GONE);
+        return;
+    }
+    std::string text = "Available on ";
+    for (size_t i = 0; i < providers.size(); ++i) {
+        if (i) text += ", ";
+        text += providers[i];
+    }
+    if (this->selectedVersion >= 0 && (size_t)this->selectedVersion < this->movieItem.media.size()) {
+        const auto& chosen = this->movieItem.media[this->selectedVersion];
+        if (!chosen.providerLabel.empty()) text += "  \xC2\xB7  will play from " + chosen.providerLabel;
+    }
+    this->labelSources->setText(text);
+    this->labelSources->setVisibility(brls::Visibility::VISIBLE);
 }
 
 void MediaMovie::doRelated() {
