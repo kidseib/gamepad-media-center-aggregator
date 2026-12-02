@@ -1035,7 +1035,7 @@ void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::T
             if (!live->load()) return;
             for (const auto& m : fresh.media)
                 if (!m.parts.empty()) this->rememberRoute(m.parts.front().key, child, native);
-            brls::sync([this, id, child, cached, fresh, then, error, live]() {
+            brls::sync([this, id, child, cached, knownRefs, fresh, then, error, live]() {
                 if (!live->load()) return;
                 media::Item row = cached ? *cached : fresh;
                 if (cached) mergeInto(row, fresh, nameOf(child), sourceList[(size_t)child].id);
