@@ -77,19 +77,22 @@ changelog sections and stay as they are; everything after that is area-prefixed:
       states in movie/show/season details and downloads, last-source guard, source-keyed ids with a
       browsable legacy baseline, source epochs on details, one eligibility rule, and queued-download
       revalidation. `tests/test_source_arrangement.cpp` (18 checks), source-keyed identity
-      `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), L0
-      50/50. Green on CI HEAD `eea335ea`: `cinema-ps4` 46841730153 (artifact `PS4flix-PS4-64`,
-      24,835,541 bytes; package 25,427,968 bytes, SHA-256 `04bc7773…10ddb3`) and `ui-capture`
-      46841730339 (attempt 1, all five scenarios), whose
+      `tests/test_aggregate_identity.cpp` (53 checks), null-safe baseline marker (5 checks), pure
+      disable guard (13 checks) and real routing runtime test (16 checks). L0 52/52. Green on CI
+      HEAD `63cca24b`: `cinema-ps4` 46849038321 (artifact `PS4flix-PS4-67`,
+      66,859,494 bytes; package 67,436,544 bytes, SHA-256
+      `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`) and `ui-capture`
+      46849038107 (attempt 1, all five scenarios), whose
       `sources` job captures the enabled, disabled and error states: `03-sources.png` shows three
       rows and `3 of 3 sources on`; `04-source-disabled.png` shows Mock Off and `2 of 3 sources on`
       with the footer naming only `Dead Server + Second Server`; `05-source-error.png` has
       `X Retry` on the Error row and `06-source-healthy.png` has none; Y on the last connected row
       is refused in `06b-last-connected-guard.png`, while `06c-dead-disabled.png` and
       `06d-dead-reenabled.png` show the failed row is still switchable. Sources artifact
-      `PS4flix-desktop-sources-49` (725,966 bytes, ZIP SHA-256 `42ae0a02…caad70a8`). Not
+      `PS4flix-desktop-sources-51` (725,121 bytes, ZIP SHA-256 `c2cc29ee…dacbf0`). Not
       console-verified; capture uses local mock servers including one dead source; screen strings
-      English-only.
+      English-only. The Play/Download refusal itself is runtime-tested against the real
+      `AggregatedBackend`, not captured.
 - [ ] SRC-02 Preferred order editor (Jellyfin → Emby → Plex → Stremio by default), applied without a
       restart surprise: the backend rebuilds and the UI says so. **Partly done (2.2.4):** moving a
       row in Sources rewrites the order at once and that order is the routing preference;

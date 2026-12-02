@@ -9,11 +9,11 @@ are unchanged.
 
 | | |
 |---|---|
-| Current CI HEAD | `eea335eaedcae7b8152fcfdc8fa160ca77dd5ee5` (the docs checkpoint follows) |
+| Current CI HEAD | `63cca24bfc3b6dc81d29a6861cf496bd3bd702ac` (the docs checkpoint follows) |
 | Branches | `ps4flix-freebuff` and `cinema-development` share this work; both fast-forward from the checkpoint |
 | Version | 2.2.4 development package |
-| Package on code HEAD | `PS4flix-PS4-64` — 24,835,541-byte artifact, `PS4flix-PS4-2.2.4.pkg` 25,427,968 bytes, SHA-256 `04bc7773…10ddb3` |
-| Package ZIP | SHA-256 `9d174df8…ca4e2fa` |
+| Package on code HEAD | `PS4flix-PS4-67` — 66,859,494-byte artifact, `PS4flix-PS4-2.2.4.pkg` 67,436,544 bytes, SHA-256 `8a5ebf13…d030` |
+| Package ZIP | 66,859,494 bytes, SHA-256 `9033e286…ca56` |
 | Target | physical PS4 testing by the owner; **not console-verified by this work** |
 
 The 2.2.3 CI failures named in the mission were already fixed before this
@@ -73,9 +73,13 @@ keeping the single-source and Classic paths intact.
 
 ## Verification
 
-- L0 whole suite: **50/50 files pass** (`g++ -std=gnu++17 -Wall -pthread`,
-  entry-point tests, no local PS4 toolchain); `test_source_baseline` adds 5
-  checks for null settings, empty settings and the one freezing marker.
+- L0 whole suite: **52/52 files pass** (`g++ -std=gnu++17 -Wall -pthread`,
+  entry-point tests, no local PS4 toolchain). The routing runtime test is the
+  one file that also compiles `app/src/api/aggregate/source_routing.cpp` and
+  links with `-Wl,--unresolved-symbols=ignore-all` because the browser-only
+  half of the class is not in that binary; every other file uses the standard
+  one-command form. `test_source_baseline` adds 5 checks for null settings,
+  empty settings and the one freezing marker.
 - `tests/test_aggregate_identity.cpp`: **53 checks** — source-keyed encode /
   decode, stable ids across reorder, old-format baseline decode, live disable
   through the real chooser, re-enable, and no fall-through to the source now at
@@ -84,14 +88,57 @@ keeping the single-source and Classic paths intact.
   exclusion, pinned order, all-off, same-provider pins, late-added sources, and
   the browsable baseline proving an old `agg:0` id follows the enabled source
   past a disabled display slot.
+- `tests/test_source_disable_guard.cpp`: **13 checks** — the pure
+  `source_guard::evaluate` predicate, excluding the row being acted on, for
+  Connected / Probing / Unknown / Error with and without another enabled or
+  connected source, plus the no-other-source refusal.
+- `tests/test_aggregate_source_runtime.cpp`: **16 checks** — constructs the real
+  `AggregatedBackend` with two injected mock backends and calls the production
+  `resolvePlayback`, `downloadUrlFor` and `authHeadersFor`. An id whose source
+  is disabled (absent from the children) refuses playback and yields an empty
+  download URL and empty credentials; an enabled source resolves its URL and
+  token; and a row from source A whose version path is recorded as source B
+  selects B through the same `RouteTable::childFor` on all three paths. The
+  mocks read only the scoped source binding, never a hard-coded URL or token.
+  Exact commands:
+
+  ```sh
+  # Guard predicate
+  g++ -std=gnu++17 -Wall -pthread -Iapp/include \
+    tests/test_source_disable_guard.cpp -o /tmp/tg && /tmp/tg
+  # Real routing (routing unit included by the test; L0 stubs avoid Borealis)
+  g++ -std=gnu++17 -Wall -pthread -Itests/l0_stubs -Iapp/include \
+    -Ilibrary/borealis/library/include/borealis/extern \
+    tests/test_aggregate_source_runtime.cpp \
+    -Wl,--unresolved-symbols=ignore-all -o /tmp/ta && /tmp/ta
+  ```
+
+  Full L0 (52 files; the routing file needs the extra include and link
+  allowance because its binary deliberately omits the browsing half of the
+  class):
+
+  ```sh
+  for f in tests/test_*.cpp; do
+    case "$f" in
+      tests/test_aggregate_source_runtime.cpp)
+        g++ -std=gnu++17 -Wall -pthread -Itests/l0_stubs -Iapp/include \
+          -Ilibrary/borealis/library/include/borealis/extern "$f" \
+          -Wl,--unresolved-symbols=ignore-all -o /tmp/ta && /tmp/ta ;;
+      *)
+        g++ -std=gnu++17 -Wall -pthread -Iapp/include \
+          -Ilibrary/borealis/library/include/borealis/extern "$f" \
+          -o /tmp/tt && /tmp/tt ;;
+    esac || exit 1
+  done
+  ```
 - `cinema-ps4` run
-  [46841730153](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730153)
-  on code HEAD `eea335ea` is green: `build-ps4` success, artifact
-  `PS4flix-PS4-64` (24,835,541 bytes; package 25,427,968 bytes, SHA-256
-  `04bc77739b51ad34c86dd6d58fd859cba8e18bb8a21797f9c36b16675010ddb3`); the
+  [46849038321](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038321)
+  on code HEAD `63cca24b` is green: `build-ps4` success, artifact
+  `PS4flix-PS4-67` (66,859,494 bytes; package 67,436,544 bytes, SHA-256
+  `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`); the
   `release` job is correctly skipped for a development checkpoint.
 - `ui-capture` run
-  [46841730339](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730339)
+  [46849038107](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038107)
   is green on **attempt 1** (all five scenarios). The `sources` lifecycle job
   drives three local Jellyfin configurations — Mock :8096, Dead :8098 and
   Second :8097 — presses Y, and captures the complete lifecycle:
@@ -121,8 +168,8 @@ keeping the single-source and Classic paths intact.
     `aggregate: grid rendered 8 row(s) ... (Dead Server + Second Server)` and
     `config: unified library over 2 source(s)`.
 
-  Artifact `PS4flix-desktop-sources-49` (725,966 bytes, ZIP SHA-256
-  `42ae0a02…caad70a8`). **Not console-verified**: the capture is the desktop
+  Artifact `PS4flix-desktop-sources-51` (725,121 bytes, ZIP SHA-256
+  `c2cc29ee…dacbf0`). **Not console-verified**: the capture is the desktop
   GLFW build against local mock servers, not a physical PS4. **Not visually
   exercised**: Search and detail pages after the disable, and a refused
   playback/download, are code- and route-test-verified below, not captured.
@@ -134,14 +181,20 @@ keeping the single-source and Classic paths intact.
 - No physical PS4 or real remote Jellyfin/Plex/Emby server was exercised here;
   the desktop capture uses local mock servers, including one dead source. The
   CI package size has varied between runs with no packaging change (25,427,968
-  bytes on artifact 64 vs 67,436,544 on artifacts 60–62); the SHA-256 in the
-  artifact is the identity to verify, and CI built the package successfully.
+  bytes on artifact 64 vs 67,436,544 on artifacts 60–62 and 67); the SHA-256 in
+  the artifact is the identity to verify, and CI built the package successfully.
+  This checkpoint did not visually inspect the new artifact-51 frames; the
+  `ui-capture` job's own assertions passed. Earlier artifact-49 frames were
+  reviewed and are what the bullet descriptions above record.
 - The source lifecycle is captured on Sources, Home and Movies. Search and
   movie/show/season detail after a disable are covered by their subscriptions,
   generation guards and unavailable notice in code, but are not visual captures.
-- Playback and download refusal for a switched-off source is covered by
-  `resolvePlayback`/`routedChild` and `tests/test_playback_route.cpp` (36
-  checks), not by a captured click on Play or Download.
+- Playback and download refusal for a switched-off source is now runtime-
+  tested against the real `AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`,
+  16 checks), not only code-reviewed, but it is **not visually verified**: no
+  captured Play/Download click on a disabled row, and no console run. The
+  neutral unresolved-row copy and Search/detail pages after a disable likewise
+  remain code/test evidence, not screenshots.
 - Sources screen strings are English-only.
 - A pre-upgrade build's numeric id written after a reorder cannot be told apart
   historically; it decodes through the baseline frozen at first run of the

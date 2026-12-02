@@ -40,10 +40,15 @@ by another configured source goes there, and an ambiguous path falls back to the
 stale row source can no longer play a part that only another source owns while its download goes
 to that owner.
 
-CI-built on `eea335ea`: `cinema-ps4` run 46841730153 uploaded the PS4 package, and `ui-capture`
-run 46841730339 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
+CI-built on `63cca24b`: `cinema-ps4` run 46849038321 uploaded the PS4 package, and `ui-capture`
+run 46849038107 passed all five desktop scenarios (happy, slow, hang, unavailable, sources). Not
 console-verified; the route rules themselves are logic-tested (`tests/test_playback_route.cpp`,
-36 checks).
+36 checks). The refusal path for a switched-off source is now also runtime-tested against the real
+`AggregatedBackend` (`tests/test_aggregate_source_runtime.cpp`, 16 checks): a disabled-only id
+throws before resolving, `downloadUrlFor` and `authHeadersFor` return empty, an enabled source
+returns its URL and token, and a version path owned by another source selects that source through
+the same `RouteTable::childFor` on playback, download and credentials. It is not a captured click
+and not console verification.
 
 ### Sources are managed inside the app (SRC-01)
 
@@ -108,13 +113,16 @@ an old `agg:0` id follows the enabled source past a disabled display slot;
 reorder, live disable through the real chooser, re-enable, old-format decode through the frozen
 baseline, and exclusion of a switched-off source without falling through to the source now at its
 old index. `tests/test_source_baseline.cpp` (5 checks) pins the null-safe baseline marker used from
-`AppConfig::init()` on a fresh install. The whole L0 suite is 50/50.
+`AppConfig::init()` on a fresh install. `tests/test_source_disable_guard.cpp` (13 checks) drives
+the pure `source_guard::evaluate` predicate for Connected / Probing / Unknown / Error, with and
+without another enabled or connected source, and the no-other-source refusal; the row being acted
+on is excluded. The whole L0 suite is 52/52.
 
-CI-built on `eea335ea`: `cinema-ps4` run
-[46841730153](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730153)
-succeeded and uploaded artifact `PS4flix-PS4-64` (24,835,541 bytes; package 25,427,968 bytes,
-SHA-256 `04bc77739b51ad34c86dd6d58fd859cba8e18bb8a21797f9c36b16675010ddb3`); `ui-capture` run
-[46841730339](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46841730339)
+CI-built on `63cca24b`: `cinema-ps4` run
+[46849038321](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038321)
+succeeded and uploaded artifact `PS4flix-PS4-67` (66,859,494 bytes; package 67,436,544 bytes,
+SHA-256 `8a5ebf1380469bda80410aea9af130284cba1568f8e4b6fa5afeb66da2f6d030`); `ui-capture` run
+[46849038107](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46849038107)
 is green on all five scenarios on **attempt 1**. Its `sources` job uploaded the lifecycle capture:
 `03-sources.png` shows Mock Jellyfin, Dead Server and Second Server with `3 of 3 sources on`;
 `04-source-disabled.png` shows Mock Disabled/Off with `2 of 3 sources on` (the dead source is
@@ -130,11 +138,12 @@ leaving Sources,
 `07-home-after-disable.png` keeps focus visible on Home's first card with footer
 `Dead Server + Second Server`, and `08-movies-after-disable.png` shows the reloaded Movies grid with
 the same footer and focus visible on the Movies sidebar item. Sources artifact
-`PS4flix-desktop-sources-49` (725,966 bytes, ZIP SHA-256 `42ae0a02…caad70a8`).
+`PS4flix-desktop-sources-51` (725,121 bytes, ZIP SHA-256 `c2cc29ee…dacbf0`).
 **Not console-verified**: the capture uses local mock servers, including one dead source, not a
-physical PS4. **Not visually verified**: Search and detail pages after a disable, a refused
-Play/Download, and the neutral unresolved-row copy (all captured Sources shots were taken after
-resolution); those are code-path and route-test evidence only. The screen's strings are
+physical PS4. **Not visually verified**: the new artifact-51 frames were not inspected in this
+checkpoint (the job's assertions passed; artifact-49's frames are what the file descriptions above
+record), and Search and detail pages after a disable, a refused Play/Download, and the neutral
+unresolved-row copy remain code-path and runtime-test evidence, not captures. The screen's strings are
 English-only. A baseline written by an earlier 2.2.4
 development build is replaced once by the corrected browsable computation; no release tag ever
 shipped that pre-release key, and later runs keep the frozen result. Old numeric ids decode through
