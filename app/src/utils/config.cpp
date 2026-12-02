@@ -53,6 +53,7 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 #include "api/aggregate/aggregated_backend.hpp"
 #include "api/aggregate/identity.hpp"
 #include "api/aggregate/order.hpp"
+#include "utils/source_baseline.hpp"
 #include <stdexcept>
 #include "utils/config.hpp"
 #include "utils/theme_palette.hpp"
@@ -837,8 +838,9 @@ static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggrega
 /// ids are the documented ambiguity rather than a guessed slot.
 std::vector<std::string> AppConfig::sourceIdBaseline() {
     auto it = this->setting.find("cinema_source_id_baseline");
-    const bool frozen = this->setting.value("cinema_source_id_baseline_order", std::string()) == "browsable";
-    if (frozen && it != this->setting.end() && it->is_array()) {
+    // `setting` is null, not an object, until the first Cinema preference is
+    // saved (a fresh install and older configs); this getter runs from init().
+    if (source_baseline::isFrozenBrowsable(this->setting) && it != this->setting.end() && it->is_array()) {
         std::vector<std::string> out;
         for (auto& e : *it)
             if (e.is_string()) out.push_back(e.get<std::string>());
@@ -867,7 +869,7 @@ std::vector<std::string> AppConfig::sourceIdBaseline() {
     // Development baselines before this fix were built from the display order;
     // 2.2.4 is not released, so replace that key once with the real old index
     // order. Keeping the marker freezes the result for every later run.
-    this->setting["cinema_source_id_baseline_order"] = "browsable";
+    this->setting[source_baseline::kOrderKey] = source_baseline::kBrowsable;
     this->save();
     brls::Logger::info("config: froze source id baseline with {} browsable source(s)", baseline.size());
     return baseline;
@@ -939,12 +941,27 @@ media::Backend& AppConfig::backend() {
                 if (s != this->servers.end()) type = s->type;
             }
         }
+        // A hand-edited or imported all-off configuration must never fall
+        // through to the legacy active backend, in Classic mode too: that would
+        // browse the very source the configuration says is off. The UI refuses
+        // to create this state; this is the configuration contract.
+        const auto disabled = this->disabledSources();
+        bool allDisabled = !this->servers.empty();
+        for (const auto& s : this->servers)
+            if (std::find(disabled.begin(), disabled.end(), s.id) == disabled.end()) {
+                allDisabled = false;
+                break;
+            }
+        if (allDisabled) {
+            brls::Logger::warning("config: every configured source is off; library unavailable");
+            this->activeBackend = std::make_shared<NoSourceBackend>();
+            return *this->activeBackend;
+        }
+
         // More than one configured source and the unified library on: browse them
         // all at once (one row per title, every source's playback rows kept).
         // Sources the household switched off are left out of this list, so they
-        // are also absent from playback/download routing. The Sources screen
-        // refuses to switch off the last usable source, and a hand-edited all-off
-        // configuration fails closed instead of browsing the legacy source.
+        // are also absent from playback/download routing.
         if (this->unifiedLibrary()) {
             auto sources = buildUnifiedSources(*this);
             if (sources.empty() && !this->servers.empty()) {

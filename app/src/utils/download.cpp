@@ -114,13 +114,15 @@ void DownloadManager::onSourcesChanged() {
     {
         std::lock_guard<std::mutex> lock(this->mutex);
         auto& backend = AppConfig::instance().backend();
-        auto unavailable = [&](const DownloadItem& item) {
+        auto sourceGone = [&](const DownloadItem& item) {
             const int source = backend.sourceOf(item.itemId);
             const bool aggregateId = aggregate::isAggregatedItemId(item.itemId);
             // A legacy backend cannot decode the aggregator's own ids. Treat such
             // a saved row as unavailable instead of asking the active server.
-            return source == aggregate::kMissingSource || (aggregateId && source < 0) ||
-                   this->buildDownloadUrl(item).empty();
+            return source == aggregate::kMissingSource || (aggregateId && source < 0);
+        };
+        auto unavailable = [&](const DownloadItem& item) {
+            return sourceGone(item) || this->buildDownloadUrl(item).empty();
         };
 
         // Reordering or adding a source leaves an active transfer's source
@@ -144,11 +146,16 @@ void DownloadManager::onSourcesChanged() {
         // re-check them now: otherwise a switched-off source keeps showing
         // Queued until some unrelated action runs the queue.
         for (auto& item : this->items) {
-            if (item.status != DownloadStatus::Queued || !unavailable(item)) continue;
+            if (item.status != DownloadStatus::Queued) continue;
+            const bool gone = sourceGone(item);
+            const bool noUrl = this->buildDownloadUrl(item).empty();
+            if (!gone && !noUrl) continue;
             item.status = DownloadStatus::Failed;
-            item.errorMessage = aggregate::kSourceOffMessage;
+            item.errorMessage = gone ? aggregate::kSourceOffMessage
+                                     : "This source did not provide a download URL.";
             failed.push_back(item.itemId);
-            brls::Logger::warning("Download {}: source unavailable after a configuration change", item.itemId);
+            brls::Logger::warning("Download {}: {} after a configuration change", item.itemId,
+                gone ? "source unavailable" : "no download URL");
         }
         if (!failed.empty()) this->saveIndex();
     }

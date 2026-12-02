@@ -697,12 +697,14 @@ void MediaSeries::initWatchlist(const media::Item& item) {
         return true;
     });
 
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     // the button stays hidden until the state (watchlisted / favorite) is known
     be.getWatchlistState(
         item,
-        [ASYNC_TOKEN](bool state) {
+        [ASYNC_TOKEN, epoch](bool state) {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             this->watchlisted = state;
             this->updateWatchlistButton();
             this->btnWatchlist->setVisibility(brls::Visibility::VISIBLE);
@@ -717,11 +719,13 @@ void MediaSeries::toggleWatchlist() {
     bool add = !this->watchlisted;
     auto& be = AppConfig::instance().backend();
     bool fav = be.caps().listKind == media::ListKind::Favorites;
+    const unsigned long epoch = this->sourceEpoch;
     ASYNC_RETAIN
     be.setWatchlisted(
         this->listItem, add,
-        [ASYNC_TOKEN, add, fav]() {
+        [ASYNC_TOKEN, add, fav, epoch]() {
             ASYNC_RELEASE
+            if (epoch != this->sourceEpoch) return;
             this->watchlisted = add;
             this->updateWatchlistButton();
             brls::Application::notify(add ? (fav ? "main/favorites/added"_i18n : "main/watchlist/added"_i18n)
