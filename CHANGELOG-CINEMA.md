@@ -79,21 +79,25 @@ backend — not a placeholder, and not the aggregate's mixed answer.
   **Retry** action, with the failure reason on the row; a healthy row has no check action and
   **LB** refreshes every source.
 
-`tests/test_source_arrangement.cpp` (15 checks) covers disabled/unusable exclusion, the pinned
-order, the all-off case, same-provider pins and late-added sources; `tests/test_aggregate_identity.cpp`
-(47 checks) covers source-keyed encode/decode, an id surviving a reorder, live disable through the
-real chooser, old-format decode through the frozen baseline, and exclusion of a switched-off source
-without falling through to the source now at its old index. The whole L0 suite is 49/49.
+`tests/test_source_arrangement.cpp` (16 checks) covers disabled/unusable exclusion, the pinned
+order, the all-off case, same-provider pins, late-added sources and a baseline that retains
+disabled/unusable sources; `tests/test_aggregate_identity.cpp` (53 checks) covers source-keyed
+encode/decode, an id surviving a reorder, live disable through the real chooser, re-enable,
+old-format decode through the frozen baseline, and exclusion of a switched-off source without
+falling through to the source now at its old index. The whole L0 suite is 49/49.
 
-CI-built on `eb3d73cb`: `cinema-ps4` run
-[46801040241](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040241)
-succeeded and uploaded artifact `PS4flix-PS4-45` (66,793,928 bytes, SHA-256 `a1fee7a8…f83386`);
-`ui-capture` run
-[46801040318](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46801040318)
-succeeded on all five scenarios. Its new `sources` job uploaded `PS4flix-desktop-sources-31`
-(287,769 bytes, SHA-256 `3a728192…741e8`); the captured `03-sources.png` shows both mock Jellyfin
-sources Connected / ON with two libraries each, `2 of 2 sources active`, and the controller hints.
-**Not console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
+CI-built on `fa6d6d09`: `cinema-ps4` run
+[46817224337](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46817224337)
+succeeded and uploaded artifact `PS4flix-PS4-54` (66,859,493 bytes, package SHA-256
+`69c02ef5…c9a255`); `ui-capture` run
+[46817224338](https://github.com/kidseib/gamepad-media-center-aggregator/actions/runs/46817224338)
+is green (attempt 3) on all five scenarios. Its `sources` job uploaded the lifecycle capture:
+`03-sources.png` shows both mock Jellyfin sources Connected / ON with two libraries each and
+`2 of 2 sources active`; `04-source-disabled.png` shows the first source Off with
+`1 of 2 sources active`, the log reports `config: unified library over 1 source(s)` and
+`sources: 'mock-server' disabled`, and the footer names only the active server. Sources artifact
+`PS4flix-desktop-sources-40` (334,311 bytes, ZIP SHA-256 `01346fd8…39b88d`). **Not
+console-verified**: the capture uses two local mock servers, not a physical PS4 or a real
 disconnected server. The screen's strings are English-only. Old numeric ids decode through the
 baseline frozen on first run of this format; an id written after a reorder performed by a pre-upgrade
 build cannot be told apart historically, so it decodes through that frozen order rather than an
