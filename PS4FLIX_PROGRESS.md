@@ -101,9 +101,10 @@ Settings for every provider, including a single-server setup.
   Sources screen with Mock Jellyfin and Second Server both **Connected / ON**, two libraries each,
   `2 of 2 sources active`, and A Move / Y On-Off / LB Refresh all / B Back hints. The same log has
   `sources: rendered 2 row(s) (Mock Jellyfin + Second Server)` and
-  `config: froze source id baseline with 2 source(s)`. Earlier SRC-01 commits were green too
-  (`cf3a48b0` cinema-ps4 46787599964 + ui-capture 46787599980; `205f344b` 46794335472 +
-  46794335385, whose `sources` job failed only its evidence check while the app itself ran).
+  `config: froze source id baseline with 2 source(s)`. Earlier SRC-01 commits: `cf3a48b0` was
+  green on both workflows (cinema-ps4 46787599964, ui-capture 46787599980); `205f344b` built and
+  passed `cinema-ps4` 46794335472, while its new `sources` job failed only its evidence grep
+  before the route and rendered-row log were fixed.
 - **Limitations:** not console-verified. The capture runs two local mock Jellyfin servers, not a
   real household library, and cannot exercise a physically disconnected server or a real controller.
   The screen's strings are English-only. Old numeric ids decode through the order frozen on the
@@ -211,18 +212,19 @@ not built.
   the release title. The rewritten shell was executed locally: notes step exits 0 and names
   `PS4flix-PS4-2.2.3.pkg`; the asset check passes for one package, fails for two or a missing sums file.
 
-## Verification this session actually ran
+## Verification at the 2.2.3 recovery checkpoint
 
 | Check | Result |
 |---|---|
-| L0 tests (`tests/test_*.cpp`) | **46/46** pass |
+| L0 tests (`tests/test_*.cpp`) | **46/46** pass at that checkpoint |
 | Type-check sweep, all 106 `app/src` sources | 85 pass; 21 blocked only by `mpv/client.h`, `curl/curl.h`, `libtorrent` (absent here). Zero code errors |
 | Workflow YAML parse | `ui-capture.yml`, `cinema-ps4.yml` parse |
 | `bash -n seed-config.sh`, `py_compile run_desktop.py` | ok |
 | Release-job shell, executed locally | notes step exit 0; asset check pass/fail as intended |
 | Clean-room replay (fresh clone + `git am` + tests) | 46/46, tree hash identical |
 
-**Not done, and not claimed:** no CI run, no `.pkg`, no screenshots, no console verification.
+**At that checkpoint:** no CI run, no `.pkg`, no screenshots, no console verification. The 2.2.4
+runs and the Sources capture listed above supersede those limitations.
 
 ## Recovery continuation
 
@@ -299,9 +301,10 @@ the tracked PS4flix artwork. This build is not console-verified.
 
 Development then added explicit configured server labels to the multi-version playback picker,
 including the preferred version, without changing which stream plays. The focused aggregate
-merge and version-label tests cover preservation of quality and source names. The full Sources
-screen, filtering and preference editor are still open. Confirm the preferred and alternate
-servers with two separately named authorized libraries before moving on to the next roadmap item.
+merge and version-label tests cover preservation of quality and source names. The Sources screen
+shipped in 2.2.4; per-source filtering and the preference/filter UI remain open. Confirm the
+preferred and alternate servers with two separately named authorized libraries before moving on
+to the next roadmap item.
 
 
 The progressive Home capture from run 46771195381 showed three provisional hubs at 234 ms and

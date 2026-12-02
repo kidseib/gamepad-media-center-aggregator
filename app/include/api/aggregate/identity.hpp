@@ -122,6 +122,14 @@ inline std::string encodeItemId(const std::string& sourceId, const std::string& 
     return "agg:s" + escapeSourceId(sourceId) + ":" + native;
 }
 
+/// True for a persisted row id the aggregator wrote (new or legacy form). A
+/// backend that cannot decode one must treat it as unavailable, never as one of
+/// its own native ids.
+inline bool isAggregatedItemId(const std::string& id) {
+    ParsedItemId parsed;
+    return parseItemId(id, parsed);
+}
+
 inline std::string encodeLegacyId(int child, const std::string& native) {
     return "agg:" + std::to_string(child) + ":" + native;
 }

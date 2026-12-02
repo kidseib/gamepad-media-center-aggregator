@@ -4,11 +4,15 @@
 #include <borealis/core/event.hpp>
 #include <nlohmann/json.hpp>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
-namespace media { struct Item; }
+namespace media {
+struct Item;
+class Backend;
+}  // namespace media
 
 enum class DownloadStatus { Queued, Downloading, Completed, Failed };
 
@@ -82,6 +86,10 @@ public:
 private:
     void saveIndex();
     void loadIndex();
+    /// A source change cancels the transfer that is already running: its URL,
+    /// headers and fallback list were chosen for the previous configuration,
+    /// and it must not keep fetching from a source that was just switched off.
+    void onSourcesChanged();
     void processQueue();
     void doDownload(DownloadItem& item);
     /// Captures the full fiche + ancestors (season/show) + the season's full
@@ -90,8 +98,9 @@ private:
     /// library on the DownloadItem. Runs on the download worker thread,
     /// SYNCHRONOUSLY and serially on the queue worker — one capture at a time,
     /// a simplicity choice (not a concurrency requirement: the shared curl DNS
-    /// cache is lock-guarded, http.cpp).
-    void captureOfflineSync(const std::string& itemId);
+    /// cache is lock-guarded, http.cpp). `backend` is the worker's shared owner,
+    /// so a source change cannot delete it mid-capture.
+    void captureOfflineSync(const std::string& itemId, std::shared_ptr<media::Backend> backend);
     std::string downloadDir() const;
     std::string buildDownloadUrl(const DownloadItem& item) const;
     /// A download removed while its transfer ran, once the queue has erased its entry: its
@@ -103,6 +112,7 @@ private:
     std::vector<DownloadItem> items;
     std::shared_ptr<std::atomic_bool> currentCancel;
     bool downloading = false;
+    brls::Event<>::Subscription sourcesSub {};
 
     ProgressEvent progressEvent;
     StatusEvent statusEvent;

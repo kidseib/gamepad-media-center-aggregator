@@ -192,7 +192,7 @@ public:
     };
 
     AppConfig() = default;
-    ~AppConfig();  // out-of-line: activeBackend is a unique_ptr to an incomplete type
+    ~AppConfig();  // out-of-line: activeBackend owns an incomplete backend type
 
     bool init();
     void initThemes();
@@ -281,6 +281,10 @@ public:
     /// source is browsed at once, one row per title. Otherwise it is the active
     /// server's own backend, exactly as before.
     media::Backend& backend();
+    /// The same backend with shared ownership, for work that outlives the call
+    /// that started it (a download worker). A source change replaces the active
+    /// backend; the holder keeps the old one alive until the worker is done.
+    std::shared_ptr<media::Backend> backendHandle();
 
     // ---- unified library (Settings ▸ Aggregation) ---------------------------
     /// On by default. Off = the single active source, as in Alpha 1.
@@ -353,8 +357,13 @@ private:
     void applyThemeVariant(brls::ThemeVariant tv, const plenx::ThemePalette& p);
 
     UserIter user;
-    // owning raw pointer (forward-declared type): deleted in ~AppConfig/resetBackend
-    media::Backend* activeBackend = nullptr;
+    // shared ownership lets a download worker keep its backend alive across a
+    // source change; resetBackend drops the app's reference only.
+    std::shared_ptr<media::Backend> activeBackend;
+    // Once the unified backend has been built, keep using it while any source
+    // remains: an open merged page can still hold source-keyed ids after the
+    // household removes all but one source. Cleared only by an app restart.
+    bool aggregateActive = false;
     std::string user_id;
     std::string server_url;
     std::string server_token;

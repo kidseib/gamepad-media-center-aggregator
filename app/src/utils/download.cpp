@@ -101,6 +101,36 @@ void DownloadManager::init() {
     }
     // their catalog nodes go when OfflineLibrary::init() prunes, which runs after this
     for (const auto& id : gone) removeDownloadDir(dir, id);
+
+    // A source change replaces the backend and may remove a row's URL or
+    // credentials. Stop an active transfer only when its own source no longer
+    // resolves; queued items are re-checked by processQueue() against the new
+    // backend.
+    this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() { this->onSourcesChanged(); });
+}
+
+void DownloadManager::onSourcesChanged() {
+    std::lock_guard<std::mutex> lock(this->mutex);
+    if (!this->downloading || !this->currentCancel) return;
+    DownloadItem* active = nullptr;
+    for (auto& item : this->items)
+        if (item.status == DownloadStatus::Downloading) {
+            active = &item;
+            break;
+        }
+    if (!active) return;
+    // Reordering or adding a source leaves this transfer's source untouched, so
+    // it keeps running. Cancelling is for the case the URL/credentials no longer
+    // resolve: the source was switched off or removed. A source change has
+    // already rebuilt the backend before sourcesChanged fires.
+    auto& backend = AppConfig::instance().backend();
+    const int source = backend.sourceOf(active->itemId);
+    const bool aggregateId = aggregate::isAggregatedItemId(active->itemId);
+    if (source == aggregate::kMissingSource || (aggregateId && source < 0) ||
+        this->buildDownloadUrl(*active).empty()) {
+        this->currentCancel->store(true);
+        brls::Logger::info("download: source unavailable after a configuration change; stopping the active transfer");
+    }
 }
 
 void DownloadManager::loadIndex() {
@@ -382,12 +412,13 @@ std::string DownloadManager::buildDownloadUrl(const DownloadItem& item) const {
 // serially — one capture at a time on the queue worker, a deliberate simplicity
 // choice (not a concurrency requirement: the shared curl DNS cache is lock-
 // guarded, http.cpp).
-void DownloadManager::captureOfflineSync(const std::string& itemId) {
+void DownloadManager::captureOfflineSync(const std::string& itemId, std::shared_ptr<media::Backend> backend) {
     auto& lib = OfflineLibrary::instance();
+    if (!backend) return;
 
     // also kept on the download: the legacy back-fill (OfflineLibrary::migrateLegacy)
     // files the item under it when the fiche below cannot be fetched
-    auto section = AppConfig::instance().backend().sectionOfSync(itemId);
+    auto section = backend->sectionOfSync(itemId);
     if (!section.key.empty()) {
         std::lock_guard<std::mutex> lock(this->mutex);
         for (auto& item : this->items)
@@ -399,8 +430,8 @@ void DownloadManager::captureOfflineSync(const std::string& itemId) {
     }
 
     offline::capture(
-        itemId, section, [](const std::string& id) { return AppConfig::instance().backend().getItemDetailSync(id); },
-        [](const std::string& id) { return AppConfig::instance().backend().getChildrenSync(id); },
+        itemId, section, [backend](const std::string& id) { return backend->getItemDetailSync(id); },
+        [backend](const std::string& id) { return backend->getChildrenSync(id); },
         [&](const std::string& id) { return lib.hasItem(id); },
         [&](plex::Item it, bool art) {
             lib.putItem(it);
@@ -420,10 +451,14 @@ void DownloadManager::processQueue() {
         // that can never answer. No request and no credentials are produced.
         auto& backend = AppConfig::instance().backend();
         const int source = backend.sourceOf(item.itemId);
+        const bool aggregateId = aggregate::isAggregatedItemId(item.itemId);
+        // A legacy backend cannot decode the aggregator's own ids. Treat such a
+        // saved row as unavailable instead of asking the active server for it.
+        const bool unavailable = source == aggregate::kMissingSource || (aggregateId && source < 0);
         const std::string url = this->buildDownloadUrl(item);
-        if (source == aggregate::kMissingSource || url.empty()) {
+        if (unavailable || url.empty()) {
             const std::string id = item.itemId;
-            const std::string error = source == aggregate::kMissingSource
+            const std::string error = unavailable
                                           ? aggregate::kSourceOffMessage
                                           : "This source did not provide a download URL.";
             item.status = DownloadStatus::Failed;
@@ -451,7 +486,13 @@ void DownloadManager::doDownload(DownloadItem& item) {
     std::string itemDir = this->downloadDir() + "/" + itemId;
     // The source the row came from, read before the worker starts: the worker
     // only gets copies, and the URL and token must belong to the same server.
-    const int sourceChild = AppConfig::instance().backend().sourceOf(itemId);
+    auto backend = AppConfig::instance().backendHandle();
+    const int sourceChild = backend->sourceOf(itemId);
+    HTTP::Header header = backend->authHeadersFor(partKey, sourceChild);
+    // Resolve the artwork URL now too: the worker must not touch AppConfig's
+    // backend, which a source change can replace while the transfer runs.
+    std::string thumbUrl;
+    if (!thumb.empty()) thumbUrl = backend->imageUrl(thumb, 225);
     // whose bytes the partial file holds, if any: this source's continue (download_end.hpp);
     // from now on they're this source's
     std::string resumeKey = item.resumeKey;
@@ -469,7 +510,7 @@ void DownloadManager::doDownload(DownloadItem& item) {
     // a progress callback + cancel token that would otherwise linger on the
     // shared session and leak into the next image/version task on that worker.
     ThreadPool::instance().submit(
-        [this, itemId, thumb, partKey, url, itemDir, cancel, resumeKey, sourceChild](HTTP&) {
+        [this, itemId, partKey, url, itemDir, cancel, resumeKey, backend, header, thumbUrl](HTTP&) {
         // before the transfer: a cancel at startup, or no folder. A remove that came meanwhile
         // left the "removed" marker, which must win here too.
         auto resetQueue = [this, itemId](const std::string& error) {
@@ -509,11 +550,6 @@ void DownloadManager::doDownload(DownloadItem& item) {
             resetQueue(e.what());
             return;
         }
-
-        // per part, not per backend: on a merged row the file may live on another
-        // server than the preferred one (its URL and its token belong together)
-        auto& backend = AppConfig::instance().backend();
-        HTTP::Header header = backend.authHeadersFor(partKey, sourceChild);
 
         if (cancel->load()) {
             resetQueue("Cancelled");
@@ -557,13 +593,12 @@ void DownloadManager::doDownload(DownloadItem& item) {
             this->saveIndex();
         }
 
-        if (!thumb.empty() && !cancel->load()) {
+        if (!thumbUrl.empty() && !cancel->load()) {
             // written to a temp then renamed: the list reads thumb.png on the UI
             // thread and must never open a half-written file
             std::string thumbPath = itemDir + "/thumb.png";
             std::string tmp = thumbPath + ".part";
             try {
-                std::string thumbUrl = AppConfig::instance().backend().imageUrl(thumb, 225);
                 HTTP::download(thumbUrl, tmp, HTTP::Timeout{});
                 // rename does not replace an existing file on Switch (version.cpp)
                 if (fs::exists(thumbPath)) fs::remove(thumbPath);
@@ -687,7 +722,7 @@ void DownloadManager::doDownload(DownloadItem& item) {
         // before signalling completion — best-effort, never fails the download.
         if (success) {
             try {
-                this->captureOfflineSync(itemId);
+                this->captureOfflineSync(itemId, backend);
             } catch (const std::exception& e) {
                 brls::Logger::warning("Offline capture failed {}: {}", itemId, e.what());
             }

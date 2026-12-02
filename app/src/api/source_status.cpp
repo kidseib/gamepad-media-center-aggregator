@@ -39,6 +39,11 @@ bool bindFor(const AppServer& s, media::SourceBinding& b, bool& usable) {
     b.token = s.access_token;
     b.addons = s.addons;
     usable = true;
+    // Mirrors makeUnifiedSource: every browsable row needs a stable source id.
+    if (s.id.empty()) {
+        usable = false;
+        return true;
+    }
     if (b.type == media::BackendType::Stremio) {
         if (s.id.empty() && s.addons.empty()) usable = false;
         return true;

@@ -37,6 +37,22 @@ using namespace brls::literals;  // for _i18n
 
 namespace {
 
+/// True when the active backend can still route this row. A source-keyed id
+/// (new or legacy agg form) that the *legacy* single-server backend cannot
+/// decode is unavailable, not a native id to send to the active server.
+bool itemSourceAvailable(const std::string& itemId, bool localContext) {
+    // A downloaded item opened from the offline area is served by the local
+    // catalog, not by the source that originally supplied it.
+    if (media::preferLocal(localContext)) {
+        media::Item local;
+        if (OfflineLibrary::instance().getItem(itemId, local)) return true;
+    }
+    const int source = AppConfig::instance().backend().sourceOf(itemId);
+    if (source == aggregate::kMissingSource) return false;
+    if (source < 0 && aggregate::isAggregatedItemId(itemId)) return false;
+    return true;
+}
+
 /// Single-line label with explicit size/color (used to compose source rows).
 brls::Label* sourceLabel(const std::string& text, float size, NVGcolor color, bool grow = false) {
     auto* l = new brls::Label();
@@ -233,9 +249,7 @@ MediaMovie::MediaMovie(const plex::Item& item, bool localContext)
     // and comes back if the source is switched on again. Playback/download
     // cannot be started from that state, so no stale id reaches a player.
     this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
-        const bool missing =
-            AppConfig::instance().backend().sourceOf(this->itemId) == aggregate::kMissingSource;
-        if (missing) {
+        if (!itemSourceAvailable(this->itemId, this->localContext)) {
             this->showUnavailable(aggregate::kSourceOffMessage);
             return;
         }
@@ -246,7 +260,7 @@ MediaMovie::MediaMovie(const plex::Item& item, bool localContext)
         }
     });
 
-    if (AppConfig::instance().backend().sourceOf(this->itemId) == aggregate::kMissingSource) {
+    if (!itemSourceAvailable(this->itemId, this->localContext)) {
         this->showUnavailable(aggregate::kSourceOffMessage);
     } else {
         this->doMovie();

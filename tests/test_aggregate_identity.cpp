@@ -143,6 +143,15 @@ int main() {
         ParsedItemId oldRowOfB;
         CHECK(parseItemId(encodeLegacyId(1, "movie-7"), oldRowOfB));
         CHECK(resolveSource(oldRowOfB, idsAfter, legacyOf(idsAfter, baseline)) == -1);
+
+        // The baseline froze B's slot even while it was off, so switching it
+        // back on decodes its earlier numeric id again.
+        configured[1].enabled = true;
+        auto restored = chooseSources(configured, defaultPreference());
+        std::vector<std::string> idsRestored;
+        for (size_t i : restored) idsRestored.push_back(configured[i].id);
+        CHECK(idsRestored == (std::vector<std::string>{"A", "B"}));
+        CHECK(resolveSource(oldRowOfB, idsRestored, legacyOf(idsRestored, baseline)) == 1);
     }
     // A reorder through the same selection rule keeps a previously written id
     // on its own source, while the old numeric id follows the frozen baseline.
@@ -170,6 +179,14 @@ int main() {
         ParsedItemId oldRowA;
         CHECK(parseItemId(encodeLegacyId(0, "lib-9"), oldRowA));
         CHECK(resolveSource(oldRowA, idsAfter, legacyOf(idsAfter, baseline)) == 1);  // still A
+    }
+    // A backend that cannot decode aggregator ids must recognise them instead
+    // of sending them on as native ids to the active server.
+    {
+        CHECK(isAggregatedItemId(encodeItemId("A", "lib-1")));
+        CHECK(isAggregatedItemId(encodeLegacyId(1, "lib-1")));
+        CHECK(!isAggregatedItemId("lib-1"));
+        CHECK(!isAggregatedItemId("agg:all:movie"));
     }
     // A row the backend could not attribute (orphan) resolves to nothing.
     {

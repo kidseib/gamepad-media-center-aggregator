@@ -699,7 +699,12 @@ static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggrega
     src.addons = s.addons;
     src.token = s.access_token;
     bool usable = true;
-    if (src.type == media::BackendType::Stremio) {
+    // Every row id needs a stable owner. A source without one cannot be encoded
+    // (encodeId would orphan every row), so it is not browsable until the
+    // provider derives an id for it — the Sources screen shows it as unusable.
+    if (s.id.empty()) {
+        usable = false;
+    } else if (src.type == media::BackendType::Stremio) {
         // A Stremio account is usable once it has an auth key or addons; its
         // catalogs need no server URL.
         if (s.id.empty() && s.addons.empty()) usable = false;
@@ -734,18 +739,24 @@ std::vector<std::string> AppConfig::sourceIdBaseline() {
     std::vector<aggregate::SourceChoice> choices;
     std::vector<std::string> ids;
     for (const auto& s : this->servers) {
+        if (s.id.empty()) continue;
         aggregate::Source src;
         bool enabled = true;
-        if (!makeUnifiedSource(*this, s, src, enabled) || !enabled) continue;
+        const bool usable = makeUnifiedSource(*this, s, src, enabled);
         aggregate::SourceChoice choice;
         choice.id = s.id;
         choice.type = typeToken(src.type);
-        choice.enabled = true;
-        choice.usable = true;
+        // Freeze every configured source, including one that happens to be off
+        // or incomplete at upgrade time: an old numeric id may still name a
+        // download/watchlist row saved while it was on. Its exact historical
+        // position cannot always be recovered (documented in the changelog), but
+        // omitting it would guarantee it can never decode.
+        choice.enabled = enabled;
+        choice.usable = usable;
         choices.push_back(std::move(choice));
         ids.push_back(s.id);
     }
-    const auto order = aggregate::chooseSources(choices, this->sourcePreference(), this->sourceServerOrder());
+    const auto order = aggregate::arrangeSources(choices, this->sourcePreference(), this->sourceServerOrder());
     std::vector<std::string> baseline;
     baseline.reserve(order.size());
     for (size_t i : order) baseline.push_back(ids[i]);
@@ -786,11 +797,18 @@ static std::vector<aggregate::Source> buildUnifiedSources(AppConfig& conf) {
     return out;
 }
 
-AppConfig::~AppConfig() { delete this->activeBackend; }
+AppConfig::~AppConfig() { this->activeBackend.reset(); }
 
 void AppConfig::resetBackend() {
-    delete this->activeBackend;
-    this->activeBackend = nullptr;
+    // A worker may still hold a shared_ptr to this backend; dropping ours does
+    // not invalidate the transfer's URL or header, and onSourcesChanged stops
+    // the transfer if the source configuration it used changed.
+    this->activeBackend.reset();
+}
+
+std::shared_ptr<media::Backend> AppConfig::backendHandle() {
+    this->backend();  // builds it lazily
+    return this->activeBackend;
 }
 
 media::Backend& AppConfig::backend() {
@@ -827,24 +845,25 @@ media::Backend& AppConfig::backend() {
             // so a configuration with every source off falls back to the previous
             // single-backend behaviour instead of an empty library that hangs
             // detail pages. Sources refuses to switch off the last usable source.
-            if (this->servers.size() > 1 && !sources.empty()) {
+            if ((this->servers.size() > 1 || this->aggregateActive) && !sources.empty()) {
                 brls::Logger::info("config: unified library over {} source(s)", sources.size());
-                this->activeBackend = new aggregate::AggregatedBackend(std::move(sources));
+                this->activeBackend = std::make_shared<aggregate::AggregatedBackend>(std::move(sources));
+                this->aggregateActive = true;
                 return *this->activeBackend;
             }
         }
         switch (backendTypeFromString(type)) {
             case media::BackendType::Jellyfin:
-                this->activeBackend = new jellyfin::JellyfinBackend(media::BackendType::Jellyfin);
+                this->activeBackend = std::make_shared<jellyfin::JellyfinBackend>(media::BackendType::Jellyfin);
                 break;
             case media::BackendType::Emby:
-                this->activeBackend = new jellyfin::JellyfinBackend(media::BackendType::Emby);
+                this->activeBackend = std::make_shared<jellyfin::JellyfinBackend>(media::BackendType::Emby);
                 break;
             case media::BackendType::Stremio:
-                this->activeBackend = new stremio::StremioBackend();
+                this->activeBackend = std::make_shared<stremio::StremioBackend>();
                 break;
             case media::BackendType::Plex:
-                this->activeBackend = new plex::PlexBackend();
+                this->activeBackend = std::make_shared<plex::PlexBackend>();
                 break;
         }
     }

@@ -75,6 +75,18 @@ int main() {
     c[1].usable = false;
     CHECK(idsOf(c, chooseSources(c, types, userOrder)) == (std::vector<std::string>{"nas-jf", "stremio"}));
 
+    // The frozen legacy-id baseline uses the display order, not the browsable
+    // subset: a source that is off or incomplete when the format first runs
+    // still gets a stable slot, so an old id saved while it was on is not
+    // guaranteed to be forgotten.
+    std::vector<SourceChoice> baseline = {
+        {"on", "jellyfin", true, true},
+        {"off", "jellyfin", false, true},
+        {"incomplete", "plex", true, false},
+    };
+    CHECK(idsOf(baseline, arrangeSources(baseline, types)) ==
+          (std::vector<std::string>{"on", "off", "incomplete"}));
+
     // Everything disabled: buildUnifiedSources contributes nothing. (The app
     // refuses to switch off the last usable source, and a hand-edited all-off
     // config falls back to the legacy backend rather than an empty aggregate.)
