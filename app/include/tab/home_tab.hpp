@@ -46,6 +46,11 @@ private:
     bool restoreFocus = false;
     size_t loadGeneration = 0;
 
+    /// Reloads Home when the Sources screen switches a source off/on or moves
+    /// it: rows of a switched-off source leave the library the user is on.
+    brls::Event<>::Subscription sourcesSub {};
+    bool sourcesSubscribed = false;
+
     LoadingSpinner* spinner = nullptr;  // centered overlay while hubs load
     /// Ends the spinner if the hub callbacks never arrive (see load_watchdog.hpp).
     ui::LoadWatchdog watchdog;

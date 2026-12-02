@@ -40,6 +40,7 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 #include <borealis.hpp>
 #include <borealis/core/cache_helper.hpp>
 #include <algorithm>
+#include <iterator>
 #include <borealis/views/edit_text_dialog.hpp>
 #include "api/plex/auth.hpp"
 #include "api/backend.hpp"
@@ -654,6 +655,7 @@ void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
     this->setting["cinema_disabled_sources"] = list;
     this->save();
     this->resetBackend();
+    this->sourcesChanged.fire();
 }
 
 std::vector<std::string> AppConfig::sourceServerOrder() const {
@@ -672,47 +674,91 @@ void AppConfig::setSourceServerOrder(const std::vector<std::string>& order) {
     this->setting["cinema_source_servers"] = order;
     this->save();
     this->resetBackend();
+    this->sourcesChanged.fire();
 }
 
 /// Every configured source the unified library should browse, in preference
 /// order (Jellyfin first, Stremio last by default). One entry per server; the
 /// profile whose id is `server_id` supplies the Jellyfin/Emby user id, and the
 /// server row supplies the token. Sources the user switched off are skipped.
-static std::vector<aggregate::Source> buildUnifiedSources(const AppConfig& conf) {
-    std::vector<aggregate::Source> found;
-    std::vector<aggregate::SourceChoice> choices;
-    const auto disabled = conf.disabledSources();
-    for (const auto& s : conf.getServers()) {
-        aggregate::Source src;
-        src.type = AppConfig::backendTypeFromString(s.type);
-        src.id = s.id;
-        src.name = s.name.empty() ? s.type : s.name;
-        src.addons = s.addons;
-        src.token = s.access_token;
-        bool usable = true;
-        if (src.type == media::BackendType::Stremio) {
-            // A Stremio account is usable once it has an auth key or addons; its
-            // catalogs need no server URL.
-            if (s.id.empty() && s.addons.empty()) usable = false;
-        } else {
-            if (s.urls.empty()) {
-                usable = false;
-            } else {
-                src.url = s.urls.front();
-                for (const auto& u : conf.getUsers(s.id)) {
-                    src.userId = u.id;
-                    if (src.token.empty()) src.token = u.access_token;
-                    break;
-                }
-                // never browse a server we cannot authenticate to
-                if (src.token.empty()) usable = false;
-            }
+/// One configured server as a unified source. Returns false for a
+/// half-configured server (no URL/token/addons): those are not sources the user
+/// can manage, and they must never be browsed.
+static bool makeUnifiedSource(const AppConfig& conf, const AppServer& s, aggregate::Source& src,
+    bool& enabled) {
+    src.type = AppConfig::backendTypeFromString(s.type);
+    src.id = s.id;
+    src.name = s.name.empty() ? s.type : s.name;
+    src.addons = s.addons;
+    src.token = s.access_token;
+    bool usable = true;
+    if (src.type == media::BackendType::Stremio) {
+        // A Stremio account is usable once it has an auth key or addons; its
+        // catalogs need no server URL.
+        if (s.id.empty() && s.addons.empty()) usable = false;
+    } else if (s.urls.empty()) {
+        usable = false;
+    } else {
+        src.url = s.urls.front();
+        for (const auto& u : conf.getUsers(s.id)) {
+            src.userId = u.id;
+            if (src.token.empty()) src.token = u.access_token;
+            break;
         }
-        if (!usable) continue;  // a half-configured server is not a source to manage
+        // never browse a server we cannot authenticate to
+        if (src.token.empty()) usable = false;
+    }
+    const auto disabled = conf.disabledSources();
+    enabled = std::find(disabled.begin(), disabled.end(), s.id) == disabled.end();
+    return usable;
+}
+
+/// The order source indexes had when source-keyed ids arrived. Computed once
+/// from the settings in effect at that moment, then frozen: a reorder must not
+/// change what an old "agg:<index>:…" id means.
+std::vector<std::string> AppConfig::sourceIdBaseline() {
+    auto it = this->setting.find("cinema_source_id_baseline");
+    if (it != this->setting.end() && it->is_array()) {
+        std::vector<std::string> out;
+        for (auto& e : *it)
+            if (e.is_string()) out.push_back(e.get<std::string>());
+        return out;
+    }
+    std::vector<aggregate::SourceChoice> choices;
+    std::vector<std::string> ids;
+    for (const auto& s : this->servers) {
+        aggregate::Source src;
+        bool enabled = true;
+        if (!makeUnifiedSource(*this, s, src, enabled) || !enabled) continue;
         aggregate::SourceChoice choice;
         choice.id = s.id;
         choice.type = typeToken(src.type);
-        choice.enabled = std::find(disabled.begin(), disabled.end(), s.id) == disabled.end();
+        choice.enabled = true;
+        choice.usable = true;
+        choices.push_back(std::move(choice));
+        ids.push_back(s.id);
+    }
+    const auto order = aggregate::chooseSources(choices, this->sourcePreference(), this->sourceServerOrder());
+    std::vector<std::string> baseline;
+    baseline.reserve(order.size());
+    for (size_t i : order) baseline.push_back(ids[i]);
+    this->setting["cinema_source_id_baseline"] = baseline;
+    this->save();
+    brls::Logger::info("config: froze source id baseline with {} source(s)", baseline.size());
+    return baseline;
+}
+
+static std::vector<aggregate::Source> buildUnifiedSources(AppConfig& conf) {
+    std::vector<aggregate::Source> found;
+    std::vector<aggregate::SourceChoice> choices;
+    for (const auto& s : conf.getServers()) {
+        aggregate::Source src;
+        bool enabled = true;
+        if (!makeUnifiedSource(conf, s, src, enabled)) continue;  // half-configured
+        aggregate::SourceChoice choice;
+        choice.id = s.id;
+        choice.type = typeToken(src.type);
+        choice.enabled = enabled;
         choice.usable = true;
         choices.push_back(std::move(choice));
         found.push_back(std::move(src));
@@ -721,9 +767,15 @@ static std::vector<aggregate::Source> buildUnifiedSources(const AppConfig& conf)
     // automatic picks/download fallback choose; disabled sources are excluded
     // here, so they contribute no rows, URL or credentials.
     const auto order = aggregate::chooseSources(choices, conf.sourcePreference(), conf.sourceServerOrder());
+    const auto baseline = conf.sourceIdBaseline();
     std::vector<aggregate::Source> out;
     out.reserve(order.size());
-    for (size_t i : order) out.push_back(std::move(found[i]));
+    for (size_t i : order) {
+        aggregate::Source src = std::move(found[i]);
+        auto at = std::find(baseline.begin(), baseline.end(), src.id);
+        src.legacyIndex = at == baseline.end() ? -1 : (int)std::distance(baseline.begin(), at);
+        out.push_back(std::move(src));
+    }
     return out;
 }
 
@@ -758,8 +810,9 @@ media::Backend& AppConfig::backend() {
         // More than one configured source and the unified library on: browse them
         // all at once (one row per title, every source's playback rows kept).
         // Sources the household switched off are left out of this list, so they
-        // are also absent from playback/download routing; with every source off
-        // the unified library is empty rather than falling back to one of them.
+        // are also absent from playback/download routing. The Sources screen
+        // refuses to switch off the last usable source; a hand-edited all-off
+        // config falls back to the legacy backend instead of an empty aggregate.
         if (this->unifiedLibrary()) {
             auto sources = buildUnifiedSources(*this);
             // Multi-source only, and only with at least one source to browse: an
@@ -1011,6 +1064,10 @@ bool AppConfig::removeServer(const std::string& id) {
         if (it->id == id) {
             this->servers.erase(it);
             this->save();
+            // A removed source must disappear from every open library and from
+            // routing at once, exactly like switching it off.
+            this->resetBackend();
+            this->sourcesChanged.fire();
             return this->servers.empty();
         }
     }

@@ -38,6 +38,7 @@
 #include <chrono>
 #include <map>
 #include <memory>
+#include <api/aggregate/identity.hpp>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -60,6 +61,11 @@ struct Source {
     std::string token;
     std::string userId;
     std::vector<std::string> addons;
+    /// Position this source had in the old index-based id format, frozen in
+    /// "cinema_source_id_baseline" (-1 when it did not exist then). Old ids
+    /// decode through this instead of today's order, so a reorder cannot
+    /// retarget them.
+    int legacyIndex = -1;
 };
 
 /// Identity of the source behind one playback row: which child, and the item id
@@ -172,8 +178,11 @@ public:
     size_t sourceCount() const { return children.size(); }
     const std::vector<Source>& sources() const { return sourceList; }
     /// The source index a row belongs to (0 = preferred) and its native id.
-    static bool decodeId(const std::string& id, int& child, std::string& native);
-    static std::string encodeId(int child, const std::string& native);
+    /// Ids are source-keyed; an old index-based id decodes through the frozen
+    /// baseline. Returns false when the named source is no longer present and
+    /// leaves `child` at the -2 sentinel (it must not be re-pointed).
+    bool decodeId(const std::string& id, int& child, std::string& native) const;
+    std::string encodeId(int child, const std::string& native) const;
 
 private:
     struct Child;

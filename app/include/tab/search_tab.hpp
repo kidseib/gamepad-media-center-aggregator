@@ -43,4 +43,6 @@ private:
 
     std::string currentSearch;
     std::unique_ptr<SearchHistory> history;
+    /// Re-runs the current query (or suggestions) when Sources changes.
+    brls::Event<>::Subscription sourcesSub {};
 };

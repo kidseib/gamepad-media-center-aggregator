@@ -25,7 +25,10 @@ HomeTab::HomeTab() {
     this->addView(this->spinner);
 }
 
-HomeTab::~HomeTab() { brls::Logger::debug("View HomeTab: delete"); }
+HomeTab::~HomeTab() {
+    if (this->sourcesSubscribed) AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub);
+    brls::Logger::debug("View HomeTab: delete");
+}
 
 brls::View* HomeTab::create() { return new HomeTab(); }
 
@@ -325,6 +328,13 @@ void HomeTab::tryRestoreFocus(RecylingVideo* preferred) {
 }
 
 void HomeTab::onCreate() {
+    if (!this->sourcesSubscribed) {
+        this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
+            brls::Logger::info("home: source configuration changed; reloading");
+            this->doRequest();
+        });
+        this->sourcesSubscribed = true;
+    }
     auto actionRefresh = [this](brls::View* view) {
         this->doRequest();
         return true;

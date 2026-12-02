@@ -173,6 +173,15 @@ SearchTab::SearchTab() {
     });
 
     this->searchSuggest->registerCell("Cell", VideoCardCell::create);
+
+    // Sources changed: re-run what the user is looking at, so results of a
+    // switched-off source leave the grid they are already viewing.
+    this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
+        if (!this->currentSearch.empty())
+            this->doSearch(this->currentSearch);
+        else
+            this->doSuggest();
+    });
 }
 
 void SearchTab::onCreate() {
@@ -192,7 +201,10 @@ void SearchTab::onCreate() {
     this->updateInput();
 }
 
-SearchTab::~SearchTab() { brls::Logger::debug("SearchTab: deleted"); }
+SearchTab::~SearchTab() {
+    AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub);
+    brls::Logger::debug("SearchTab: deleted");
+}
 
 brls::View* SearchTab::create() { return new SearchTab(); }
 

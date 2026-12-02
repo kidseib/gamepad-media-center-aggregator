@@ -44,6 +44,11 @@ constexpr size_t kMaxGridPrefix = 1500;  // rows a combined grid keeps merged in
 /// ("agg:<child>:<native section key>").
 const char* kAllPrefix = "agg:all:";
 const char* kIdPrefix = "agg:";
+/// An "agg:" id that names a source which is no longer configured/enabled.
+/// Distinct from -1 ("no source given"): it must never fall back to whichever
+/// source now occupies the old position.
+constexpr int kMissingSource = -2;
+const char* kSourceOff = "This source is switched off or no longer configured.";
 
 std::string trimPrefix(const std::string& s) { return s.size() > 1 && s.back() == '/' ? s.substr(0, s.size() - 1) : s; }
 
@@ -158,21 +163,33 @@ AggregatedBackend::~AggregatedBackend() { alive->store(false); }
 
 // ---- small helpers ----------------------------------------------------------
 
-std::string AggregatedBackend::encodeId(int child, const std::string& native) {
-    return std::string(kIdPrefix) + std::to_string(child) + ":" + native;
+std::string AggregatedBackend::encodeId(int child, const std::string& native) const {
+    if (child < 0 || (size_t)child >= children.size()) return aggregate::encodeLegacyId(0, native);
+    const std::string& sourceId = children[child]->src.id;
+    if (sourceId.empty()) return aggregate::encodeLegacyId(child, native);
+    // Source-keyed: a reorder changes children[] but never this id's meaning.
+    return aggregate::encodeItemId(sourceId, native);
 }
 
-bool AggregatedBackend::decodeId(const std::string& id, int& child, std::string& native) {
-    const std::string prefix(kIdPrefix);
-    if (id.rfind(prefix, 0) != 0) return false;
-    const size_t colon = id.find(':', prefix.size());
-    if (colon == std::string::npos) return false;
-    const std::string digits = id.substr(prefix.size(), colon - prefix.size());
-    if (digits.empty()) return false;
-    for (char c : digits)
-        if (!std::isdigit((unsigned char)c)) return false;  // "agg:all:movie" lands here
-    child = std::atoi(digits.c_str());
-    native = id.substr(colon + 1);
+bool AggregatedBackend::decodeId(const std::string& id, int& child, std::string& native) const {
+    aggregate::ParsedItemId parsed;
+    if (!aggregate::parseItemId(id, parsed)) return false;
+    native = parsed.native;
+    std::vector<std::string> ids;
+    std::vector<int> legacy;
+    ids.reserve(children.size());
+    legacy.reserve(children.size());
+    for (const auto& c : children) {
+        ids.push_back(c->src.id);
+        legacy.push_back(c->src.legacyIndex);
+    }
+    const int resolved = aggregate::resolveSource(parsed, ids, legacy);
+    if (resolved < 0) {
+        // Ours, but the source it names is gone/off: say so, never re-point it.
+        child = kMissingSource;
+        return false;
+    }
+    child = resolved;
     return true;
 }
 
@@ -196,7 +213,8 @@ void AggregatedBackend::withBinding(int index, const std::function<void(media::B
 
 int AggregatedBackend::childOf(const std::string& id, std::string& native) const {
     int child = 0;
-    if (decodeId(id, child, native) && child >= 0 && (size_t)child < children.size()) return child;
+    if (decodeId(id, child, native)) return child;
+    if (child == kMissingSource) return kMissingSource;  // ours, but that source is gone
     native = id;  // not ours (offline cache, saved link): the preferred source has it
     return 0;
 }
@@ -228,6 +246,7 @@ std::vector<Route> AggregatedBackend::membersOf(const std::string& aggId) const 
     int child = 0;
     std::string native;
     if (decodeId(aggId, child, native)) return {Route{child, native}};
+    if (child == kMissingSource) return {Route{kMissingSource, native}};
     return {Route{0, aggId}};
 }
 
@@ -620,7 +639,7 @@ void AggregatedBackend::getSectionHubs(const std::string& sectionId, int count,
     int child = 0;
     std::string native;
     if (!decodeId(sectionId, child, native)) {
-        if (error) error("not a source section");
+        if (error) error(child == kMissingSource ? kSourceOff : "not a source section");
         return;
     }
     const auto gatedThen = gatedHubs(then);
@@ -691,6 +710,12 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
         // "Open Mock Jellyfin -> Movies" is the obvious way round a Kids profile if
         // this branch skipped the policy, so it is gated like the merged one.
         withBinding(child, [&](media::Backend& b) { b.getLibraryGrid(native, q, start, size, gated(then), error); });
+        return;
+    }
+    if (child == kMissingSource) {
+        // A stale section id of a source that was switched off: say so instead of
+        // silently showing every other source's library under the same title.
+        if (error) error(kSourceOff);
         return;
     }
     // combined section: every source carrying that kind, merged then paginated
@@ -853,10 +878,12 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
 
 void AggregatedBackend::getCollectionChildren(const std::string& collectionId, size_t start, size_t size,
     media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(collectionId, native);
-    decodeId(collectionId, child, native);
+    const int child = childOf(collectionId, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getCollectionChildren(native, start, size, then, error); });
 }
 
@@ -870,6 +897,10 @@ void AggregatedBackend::getHubPage(const std::string& hubKey, size_t start, size
     int child = 0;
     std::string native;
     if (!decodeId(hubKey, child, native)) {
+        if (child == kMissingSource) {
+            if (error) error(kSourceOff);
+            return;
+        }
         withBinding(0, [&](media::Backend& b) { b.getHubPage(hubKey, start, size, then, error); });
         return;
     }
@@ -880,10 +911,12 @@ void AggregatedBackend::getHubPage(const std::string& hubKey, size_t start, size
 
 void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::Then<media::Item> then,
     media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(id, native);
-    decodeId(id, child, native);
+    const int child = childOf(id, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     std::optional<media::Item> cached;
     {
         std::lock_guard<std::mutex> lock(cacheMutex);
@@ -950,34 +983,44 @@ std::vector<media::Item> AggregatedBackend::getChildrenSync(const std::string& i
 
 void AggregatedBackend::getChildren(
     const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(id, native);
-    decodeId(id, child, native);
+    const int child = childOf(id, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getChildren(native, then, error); });
 }
 
 void AggregatedBackend::getArtistAlbums(
     const std::string& artistId, media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(artistId, native);
-    decodeId(artistId, child, native);
+    const int child = childOf(artistId, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getArtistAlbums(native, then, error); });
 }
 
 void AggregatedBackend::getArtistTracks(
     const std::string& artistId, media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(artistId, native);
-    decodeId(artistId, child, native);
+    const int child = childOf(artistId, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getArtistTracks(native, then, error); });
 }
 
 void AggregatedBackend::getAllEpisodes(const std::string& showId, bool includeStreams,
     media::Then<media::Container<media::Item>> then, media::OnError error) {
     const std::vector<Route> routes = membersOf(showId);
+    if (routes.size() == 1 && routes.front().child == kMissingSource) {
+        if (error) error(kSourceOff);
+        return;
+    }
     if (routes.size() < 2) {
         const Route r = routes.empty() ? Route{0, showId} : routes.front();
         withBinding(r.child,
@@ -1042,37 +1085,45 @@ const std::vector<media::Item>* AggregatedBackend::keptEpisodes(const std::strin
 
 void AggregatedBackend::getNextUp(
     const std::string& showId, std::function<void(media::Item, bool)> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(showId, native);
-    decodeId(showId, child, native);
+    const int child = childOf(showId, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getNextUp(native, then, error); });
 }
 
 void AggregatedBackend::getExtras(
     const std::string& id, media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(id, native);
-    decodeId(id, child, native);
+    const int child = childOf(id, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getExtras(native, then, error); });
 }
 
 void AggregatedBackend::getRelated(
     const std::string& id, int count, media::Then<media::Container<media::Hub>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(id, native);
-    decodeId(id, child, native);
+    const int child = childOf(id, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getRelated(native, count, then, error); });
 }
 
 void AggregatedBackend::getPersonMedia(const std::string& personId, int count,
     media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(personId, native);
-    decodeId(personId, child, native);
+    const int child = childOf(personId, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getPersonMedia(native, count, then, error); });
 }
 
@@ -1135,6 +1186,10 @@ void AggregatedBackend::getGenres(const std::string& sectionId, media::MediaKind
     int child = 0;
     std::string native;
     if (!decodeId(sectionId, child, native)) {
+        if (child == kMissingSource) {
+            if (error) error(kSourceOff);
+            return;
+        }
         withBinding(0, [&](media::Backend& b) { b.getGenres("", kind, then, error); });
         return;
     }
@@ -1146,6 +1201,10 @@ void AggregatedBackend::getCollections(const std::string& sectionId, size_t star
     int child = 0;
     std::string native;
     if (!decodeId(sectionId, child, native)) {
+        if (child == kMissingSource) {
+            if (error) error(kSourceOff);
+            return;
+        }
         withBinding(0, [&](media::Backend& b) { b.getCollections("", start, size, then, error); });
         return;
     }
@@ -1159,10 +1218,12 @@ void AggregatedBackend::getPlaylists(
 
 void AggregatedBackend::getPlaylistItems(const std::string& playlistId, size_t start, size_t size,
     media::Then<media::Container<media::Item>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(playlistId, native);
-    decodeId(playlistId, child, native);
+    const int child = childOf(playlistId, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     withBinding(child, [&](media::Backend& b) { b.getPlaylistItems(native, start, size, then, error); });
 }
 
@@ -1198,10 +1259,14 @@ media::PlaybackSource AggregatedBackend::resolvePlayback(
     const media::Item& item, const media::Media& version, const media::PlaybackOptions& opts) {
     // Which source owns the file being played? The route was recorded while the
     // row was merged; a file we have never seen falls back to the row's source.
-    int idChild = 0;
     std::string idNative;
-    childOf(item.ratingKey, idNative);
-    const bool prefixed = decodeId(item.ratingKey, idChild, idNative);
+    aggregate::ParsedItemId parsed;
+    const bool prefixed = aggregate::parseItemId(item.ratingKey, parsed);
+    const int idChild = childOf(item.ratingKey, idNative);
+    if (idChild == kMissingSource) {
+        brls::Logger::warning("aggregate: playback of '{}' refused: its source is switched off", item.title);
+        throw std::runtime_error(kSourceOff);
+    }
     int child = idChild;
     std::string native = idNative.empty() ? item.ratingKey : idNative;
     const std::string key = version.parts.empty() ? std::string() : version.parts.front().key;
@@ -1266,10 +1331,12 @@ std::string AggregatedBackend::subtitleSidecarUrl(const std::string& streamKey) 
 
 void AggregatedBackend::getSubtitles(
     const media::Item& item, media::Then<std::vector<media::Stream>> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(item.ratingKey, native);
-    decodeId(item.ratingKey, child, native);
+    const int child = childOf(item.ratingKey, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     media::Item copy = item;
     copy.ratingKey = native;
     copy.key = native;
@@ -1319,13 +1386,19 @@ std::string AggregatedBackend::downloadUrl(const std::string& partKey) const {
 int AggregatedBackend::sourceOf(const std::string& itemOrPartKey) const {
     int child = 0;
     std::string native;
-    if (!decodeId(itemOrPartKey, child, native)) return -1;
-    // A saved id can outlive the source it names (the server was removed): that
-    // is "unknown", not an index past the end.
-    return (child >= 0 && (size_t)child < children.size()) ? child : -1;
+    if (!decodeId(itemOrPartKey, child, native)) {
+        // A saved id can outlive the source it names (the server was removed or
+        // switched off): report that, never an index into today's order.
+        return child == kMissingSource ? kMissingSource : -1;
+    }
+    return (child >= 0 && (size_t)child < children.size()) ? child : kMissingSource;
 }
 
 int AggregatedBackend::routedChild(const std::string& partKey, int hint) const {
+    // An id that names a source which is gone/switched off resolves to nothing:
+    // no URL and no credentials may be produced for it, and it must not borrow
+    // whichever source now sits in that position.
+    if (hint == kMissingSource) return kMissingSource;
     // A hint that names a configured source is authoritative: it is the source
     // the clicked row came from, and the table is a bounded cache that may have
     // dropped the path (it clears itself when it overflows).
@@ -1350,8 +1423,10 @@ int AggregatedBackend::routedChild(const std::string& partKey, int hint) const {
 }
 
 std::string AggregatedBackend::downloadUrlFor(const std::string& partKey, int hint) const {
+    const int child = routedChild(partKey, hint);
+    if (child < 0) return {};  // switched-off source: no URL
     std::string out;
-    withBinding(routedChild(partKey, hint), [&](media::Backend& b) { out = b.downloadUrl(partKey); });
+    withBinding(child, [&](media::Backend& b) { out = b.downloadUrl(partKey); });
     return out;
 }
 
@@ -1366,8 +1441,10 @@ HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey) const
 }
 
 HTTP::Header AggregatedBackend::authHeadersFor(const std::string& partKey, int hint) const {
+    const int child = routedChild(partKey, hint);
+    if (child < 0) return {};  // switched-off source: no credentials
     HTTP::Header out;
-    withBinding(routedChild(partKey, hint), [&](media::Backend& b) { out = b.authHeaders(); });
+    withBinding(child, [&](media::Backend& b) { out = b.authHeaders(); });
     return out;
 }
 
@@ -1448,10 +1525,12 @@ void AggregatedBackend::listWatchlist(const std::string& sortField, media::Media
 }
 
 void AggregatedBackend::getWatchlistState(const media::Item& item, media::Then<bool> then, media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(item.ratingKey, native);
-    decodeId(item.ratingKey, child, native);
+    const int child = childOf(item.ratingKey, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     media::Item copy = item;
     copy.ratingKey = native;
     withBinding(child, [&](media::Backend& b) { b.getWatchlistState(copy, then, error); });
@@ -1459,10 +1538,12 @@ void AggregatedBackend::getWatchlistState(const media::Item& item, media::Then<b
 
 void AggregatedBackend::setWatchlisted(const media::Item& item, bool add, std::function<void()> then,
     media::OnError error) {
-    int child = 0;
     std::string native;
-    childOf(item.ratingKey, native);
-    decodeId(item.ratingKey, child, native);
+    const int child = childOf(item.ratingKey, native);
+    if (child < 0) {
+        if (error) error(kSourceOff);
+        return;
+    }
     media::Item copy = item;
     copy.ratingKey = native;
     withBinding(child, [&](media::Backend& b) { b.setWatchlisted(copy, add, then, error); });

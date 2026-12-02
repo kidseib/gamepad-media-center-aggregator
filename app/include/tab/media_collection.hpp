@@ -20,6 +20,7 @@ public:
     ///        keeps "Accueil"
     explicit MediaCollection(const std::string& itemId, const std::string& itemType = "",
         const std::string& genresId = "", const std::string& title = "");
+    ~MediaCollection() override;
 
     brls::View* getDefaultFocus() override;
 
@@ -60,6 +61,10 @@ private:
     ui::LoadWatchdog watchdog;
 
     static std::map<std::string, std::string> customPrefs;
+
+    /// Reloads the grid when Sources switches a source off/on or moves it, so a
+    /// disabled source's rows disappear without reopening the tab.
+    brls::Event<>::Subscription sourcesSub {};
 };
 
 /// Stremio library section (Films / Séries): the type's catalogs become the

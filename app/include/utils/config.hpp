@@ -1,5 +1,6 @@
 #pragma once
 
+#include <borealis/core/event.hpp>
 #include <borealis/core/singleton.hpp>
 #include <borealis/core/logger.hpp>
 #include <borealis/core/theme.hpp>
@@ -301,6 +302,15 @@ public:
     /// listed ones. Empty = provider preference only.
     std::vector<std::string> sourceServerOrder() const;
     void setSourceServerOrder(const std::vector<std::string>& order);
+    /// The source order as it stood when source-keyed aggregated ids were
+    /// introduced, frozen in "cinema_source_id_baseline". Old numeric ids decode
+    /// against this, so a later reorder cannot retarget an already saved row.
+    std::vector<std::string> sourceIdBaseline();
+
+    /// Fired (on the UI thread) after a source was enabled/disabled or moved:
+    /// the library tabs reload their content, so rows of a switched-off source
+    /// leave a library the user is already looking at.
+    brls::Event<> sourcesChanged;
     const std::vector<AppRemote>& getRemotes() const { return this->remotes; }
     void addRemote(const AppRemote& r);
     void updateRemote(size_t index, const AppRemote& r);

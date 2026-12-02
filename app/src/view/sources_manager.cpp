@@ -80,7 +80,7 @@ const std::string sourcesXML = R"xml(
             id="sources/desc"
             fontSize="15"
             horizontalAlign="center"
-            text="Every connection the library uses. A is move, Y is on/off, X checks this source, LB checks all."
+            text="Every connection the library uses. A is move, Y is on/off, X checks a source (Retry when it failed), LB checks all."
             marginBottom="20" />
 
         <brls:ScrollingFrame
@@ -149,7 +149,7 @@ public:
         this->name->setFontSize(19);
         texts->addView(this->name);
         this->detail = new brls::Label();
-        this->detail->setText(detailFor(s));
+        this->detail->setText(s.state == SourceStatus::State::Error ? detailFor(s) + "  ·  X to retry" : detailFor(s));
         this->detail->setFontSize(13);
         this->detail->setTextColor(stateColor(s.state, this->accent, this->grey));
         this->detail->setMarginTop(2);
@@ -326,7 +326,7 @@ void SourcesManager::rebuild() {
         if (s.enabled) ++active;
     if (this->desc)
         this->desc->setText(std::to_string(active) + " of " + std::to_string(this->statuses.size()) +
-                            " sources active. A is move, Y is on/off, X checks this source, LB checks all.");
+                            " sources active. A is move, Y is on/off, X checks a source (Retry when it failed), LB checks all.");
 
     for (int i = 0; i < (int)this->statuses.size(); i++)
         this->rowsBox->addView(new SourceRow(this, i, this->statuses[i]));

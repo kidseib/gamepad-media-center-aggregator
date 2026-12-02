@@ -255,6 +255,18 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
 
         this->doRequest();
     }
+
+    // A live Sources change (source switched off/on, reordered) reloads the
+    // grid: the merged library on screen drops the rows of a disabled source
+    // instead of keeping stale "agg:" ids the user could still open.
+    this->sourcesSub = AppConfig::instance().sourcesChanged.subscribe([this]() {
+        brls::Logger::info("grid '{}': source configuration changed; reloading", this->itemId);
+        this->reload();
+    });
+}
+
+MediaCollection::~MediaCollection() {
+    AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub);
 }
 
 brls::View* MediaCollection::getDefaultFocus() {
