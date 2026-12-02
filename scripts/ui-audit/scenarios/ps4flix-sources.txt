@@ -5,7 +5,7 @@
 #
 # Sidebar with two sources: Home, four library tabs, two collection tabs, a
 # bookmark tab, Search and Downloads, then the avatar and Settings gear in the
-# footer. Settings' first cell is Sources.
+# footer, after the avatar. Settings' first cell is Sources.
 launch
 sleep 3
 shot? 00-boot
@@ -38,10 +38,13 @@ sleep 1
 key down
 sleep 1
 key down
+sleep 1
+key down
 sleep 4
 shot? 02-settings
 key right
 sleep 1
+shot? 02b-settings-focus
 key a
 sleep 5
 shot? 03-sources
