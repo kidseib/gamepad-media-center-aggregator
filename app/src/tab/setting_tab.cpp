@@ -568,6 +568,16 @@ void SettingTab::onCreate() {
         return true;
     });
 
+    // SRC-03: opt-in provenance on merged posters. Off by default; the setting
+    // is persisted with the rest of the configuration and applies to open grids
+    // without a backend rebuild.
+    btnProviderBadges->init("Provider badges on posters",
+        conf.getItem(AppConfig::LIBRARY_PROVIDER_BADGES, false), [](bool value) {
+            AppConfig::instance().setItem(AppConfig::LIBRARY_PROVIDER_BADGES, value);
+            brls::Logger::info("setting: poster badges {}", value ? "on" : "off");
+            AppConfig::instance().posterBadgesChanged.fire();
+        });
+
     // Sources (SRC-01): every configured connection with its live state, an
     // on/off switch, a connection check/retry and the order routing prefers.
     // A detail view, like the sidebar manager, so the app shell stays visible.

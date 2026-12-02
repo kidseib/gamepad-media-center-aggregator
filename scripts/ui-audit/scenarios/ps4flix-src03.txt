@@ -1,0 +1,31 @@
+# PS4flix desktop capture route — SRC-03 merged-row provenance.
+# Two reachable Jellyfin sources serve the same mock catalog, so the combined
+# Movies grid has genuinely merged rows. The matrix seeds library_provider_badges
+# on/off, and the filtered run also seeds a saved "Second Server" scope:
+#   badges-on  -> badges are visible on cards; detail shows catalog vs selected
+#   badges-off -> no badge text/log, layout still the normal grid
+#   filtered   -> the persistent Movies stage label says "Second Server"
+# `shot?` never aborts the route: the workflow's log assertions and non-blank
+# frame check are what prove the rendered state.
+launch
+sleep 3
+shot? 00-boot
+key a
+sleep 10
+shot? 01-home
+# Home content -> sidebar; one more left reaches the navigation column.
+key left
+sleep 1
+key left
+sleep 1
+# The first library entry is the combined "All movies" grid.
+key down
+sleep 10
+shot? 02-all-movies
+# Open the first merged row: its detail must name catalog sources and the
+# selected playback source without calling the route confirmed.
+key a
+sleep 4
+shot? 03-detail
+dump
+# no `quit`: CI attaches gdb to the live process for a backtrace, then stops it

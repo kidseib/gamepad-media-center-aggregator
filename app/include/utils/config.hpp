@@ -145,6 +145,11 @@ public:
         TORRENT_PORT_MAPPING,  // allow incoming connections (UPnP, NAT-PMP); off by default
         TORRENT_SERVER,        // a Stremio streaming server for torrents, as typed; "" = this device's engine
 
+        /// Which sources contributed a merged poster: off by default. The
+        /// setting is persisted in the same settings JSON; when off, cards do
+        /// no extra badge work and the layout is unchanged.
+        LIBRARY_PROVIDER_BADGES,
+
         /// Library sorts/filters, persisted locally (json object
         /// {itemId: "sortBy,sortOrder,filter"} — /DisplayPreferences does not
         /// exist in Plex, cf. PLEX_MIGRATION.md §2.5)
@@ -323,6 +328,9 @@ public:
     /// the library tabs reload their content, so rows of a switched-off source
     /// leave a library the user is already looking at.
     brls::Event<> sourcesChanged;
+    /// Fired when the poster-badge setting changes, so an open grid can rebind
+    /// its cells without rebuilding the backend or re-fetching a page.
+    brls::Event<> posterBadgesChanged;
     const std::vector<AppRemote>& getRemotes() const { return this->remotes; }
     void addRemote(const AppRemote& r);
     void updateRemote(size_t index, const AppRemote& r);

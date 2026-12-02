@@ -45,8 +45,10 @@ inline std::string mediaKeyOf(const media::Media& m) {
 
 /// Appends `src`'s sources the destination doesn't have yet, tagging each row
 /// with the provider it came from (so the picker shows "Jellyfin · 1080p · HEVC"
-/// and the user can still choose a specific one).
-inline void appendSources(media::Item& dst, const media::Item& src, const std::string& srcName) {
+/// and the user can still choose a specific one). `srcId` is the stable AppServer
+/// id, kept on the row so duplicate display names remain distinguishable.
+inline void appendSources(media::Item& dst, const media::Item& src, const std::string& srcName,
+    const std::string& srcId = {}) {
     std::vector<std::string> have;
     have.reserve(dst.media.size());
     for (const auto& m : dst.media) have.push_back(mediaKeyOf(m));
@@ -60,6 +62,7 @@ inline void appendSources(media::Item& dst, const media::Item& src, const std::s
             m.providerLabel = srcName;
             m.label = m.label.empty() ? srcName : srcName + " · " + m.label;
         }
+        if (!srcId.empty()) m.providerId = srcId;
         have.push_back(key);
         dst.media.push_back(std::move(m));
     }
@@ -83,15 +86,17 @@ inline void addRoles(std::vector<media::Role>& dst, const std::vector<media::Rol
 
 }  // namespace detail
 
-inline void attributeVersions(media::Item& item, const std::string& provider) {
+inline void attributeVersions(media::Item& item, const std::string& provider, const std::string& providerId = {}) {
     for (auto& m : item.media) {
         if (m.providerLabel.empty()) m.providerLabel = provider;
+        if (m.providerId.empty()) m.providerId = providerId;
     }
 }
 
 /// Enriches `dst` with everything `src` has and `dst` lacks. `srcName` labels the
 /// appended playback sources ("" when they already belong to the row's owner).
-inline void mergeInto(media::Item& dst, const media::Item& src, const std::string& srcName) {
+inline void mergeInto(media::Item& dst, const media::Item& src, const std::string& srcName,
+    const std::string& srcId = {}) {
     if (dst.summary.empty()) dst.summary = src.summary;
     if (dst.thumb.empty()) dst.thumb = src.thumb;
     if (dst.art.empty()) dst.art = src.art;
@@ -123,20 +128,20 @@ inline void mergeInto(media::Item& dst, const media::Item& src, const std::strin
     detail::addRoles(dst.directors, src.directors);
     if (dst.chapters.empty()) dst.chapters = src.chapters;
     if (dst.markers.empty()) dst.markers = src.markers;
-    detail::appendSources(dst, src, srcName);
+    detail::appendSources(dst, src, srcName, srcId);
 }
 
 /// Adds one sighting of a title to `groups`, merging it into the group whose
 /// identity matches (sameTitle) or opening a new one. Returns true when merged.
 inline bool addTitleGroup(std::vector<Group>& groups, int providerIndex, const media::Item& it,
-    const std::string& providerName) {
+    const std::string& providerName, const std::string& providerId = {}) {
     if (it.type == media::mediaTypeEpisode || it.type == media::mediaTypeSeason) return false;
     const TitleKey key = keyOf(it);
     if (!key.usable()) return false;  // collection/playlist/photo rows are never merged
     for (auto& g : groups) {
         if (g.item.type != it.type) continue;
         if (!sameTitle(keyOf(g.item), key)) continue;
-        mergeInto(g.item, it, providerName);
+        mergeInto(g.item, it, providerName, providerId);
         if (std::find(g.providers.begin(), g.providers.end(), providerIndex) == g.providers.end()) {
             g.providers.push_back(providerIndex);
             g.natives.push_back(it.ratingKey);
@@ -145,7 +150,7 @@ inline bool addTitleGroup(std::vector<Group>& groups, int providerIndex, const m
     }
     Group g;
     g.item = it;
-    attributeVersions(g.item, providerName);
+    attributeVersions(g.item, providerName, providerId);
     g.providers.push_back(providerIndex);
     g.natives.push_back(it.ratingKey);
     groups.push_back(std::move(g));
@@ -154,11 +159,11 @@ inline bool addTitleGroup(std::vector<Group>& groups, int providerIndex, const m
 
 /// Same, for episode rows: the slot must match exactly (sameEpisodeSlot).
 inline bool addEpisodeGroup(std::vector<Group>& groups, int providerIndex, const media::Item& it,
-    const std::string& providerName) {
+    const std::string& providerName, const std::string& providerId = {}) {
     if (it.type != media::mediaTypeEpisode) return false;
     for (auto& g : groups) {
         if (!sameEpisodeSlot(g.item, it)) continue;
-        mergeInto(g.item, it, providerName);
+        mergeInto(g.item, it, providerName, providerId);
         if (std::find(g.providers.begin(), g.providers.end(), providerIndex) == g.providers.end()) {
             g.providers.push_back(providerIndex);
             g.natives.push_back(it.ratingKey);
@@ -167,7 +172,7 @@ inline bool addEpisodeGroup(std::vector<Group>& groups, int providerIndex, const
     }
     Group g;
     g.item = it;
-    attributeVersions(g.item, providerName);
+    attributeVersions(g.item, providerName, providerId);
     g.providers.push_back(providerIndex);
     g.natives.push_back(it.ratingKey);
     groups.push_back(std::move(g));
@@ -177,19 +182,22 @@ inline bool addEpisodeGroup(std::vector<Group>& groups, int providerIndex, const
 /// Merges a list of sightings into groups, preserving first-seen order. The
 /// aggregator uses this form: it needs each group's per-source native ids to
 /// route later calls (episodes, playback) back to the right server.
+/// `providerIds` is optional so existing callers/tests keep their behaviour.
 inline std::vector<Group> mergeGroups(const std::vector<std::pair<int, media::Item>>& sightings,
-    const std::vector<std::string>& providerNames, bool episodes = false) {
+    const std::vector<std::string>& providerNames, bool episodes = false,
+    const std::vector<std::string>& providerIds = {}) {
     std::vector<Group> groups;
     groups.reserve(sightings.size());
     for (const auto& s : sightings) {
         const std::string name = s.first >= 0 && (size_t)s.first < providerNames.size() ? providerNames[s.first] : "";
+        const std::string id = s.first >= 0 && (size_t)s.first < providerIds.size() ? providerIds[s.first] : "";
         const size_t before = groups.size();
-        const bool merged = episodes ? addEpisodeGroup(groups, s.first, s.second, name)
-                                     : addTitleGroup(groups, s.first, s.second, name);
+        const bool merged = episodes ? addEpisodeGroup(groups, s.first, s.second, name, id)
+                                     : addTitleGroup(groups, s.first, s.second, name, id);
         if (!merged && groups.size() == before) {
             Group g;
             g.item = s.second;
-            attributeVersions(g.item, name);
+            attributeVersions(g.item, name, id);
             g.providers.push_back(s.first);
             g.natives.push_back(s.second.ratingKey);
             groups.push_back(std::move(g));
@@ -200,9 +208,10 @@ inline std::vector<Group> mergeGroups(const std::vector<std::pair<int, media::It
 
 /// Merges a list of sightings into rows, preserving first-seen order.
 inline std::vector<media::Item> mergeList(const std::vector<std::pair<int, media::Item>>& sightings,
-    const std::vector<std::string>& providerNames, bool episodes = false) {
+    const std::vector<std::string>& providerNames, bool episodes = false,
+    const std::vector<std::string>& providerIds = {}) {
     std::vector<media::Item> out;
-    for (auto& g : mergeGroups(sightings, providerNames, episodes)) out.push_back(std::move(g.item));
+    for (auto& g : mergeGroups(sightings, providerNames, episodes, providerIds)) out.push_back(std::move(g.item));
     return out;
 }
 

@@ -22,6 +22,7 @@
 #include "api/stremio/resume.hpp"
 #include "api/stremio/resume_card.hpp"
 #include "api/aggregate/identity.hpp"
+#include "api/aggregate/source_badges.hpp"
 #include "api/stremio/source_order.hpp"
 #include <fmt/ranges.h>
 #ifdef USE_TORRENT
@@ -1030,27 +1031,40 @@ void MediaMovie::applyMovie(const media::Item& detail) {
 
 void MediaMovie::updateSourceAttribution() {
     if (!this->labelSources) return;
-    std::vector<std::string> providers;
-    for (const auto& m : this->movieItem.media) {
-        if (m.providerLabel.empty()) continue;
-        if (std::find(providers.begin(), providers.end(), m.providerLabel) == providers.end())
-            providers.push_back(m.providerLabel);
+    // Prefer the stable provenance the aggregator attached to the merged row.
+    // A cached/legacy row may only carry per-media labels; those are enough for
+    // wording, but cannot disambiguate two servers with the same name.
+    std::vector<media::SourceRef> refs = this->movieItem.sourceRefs;
+    if (refs.empty()) {
+        for (const auto& m : this->movieItem.media) {
+            if (m.providerLabel.empty()) continue;
+            const bool seen = std::any_of(refs.begin(), refs.end(),
+                [&m](const media::SourceRef& r) { return r.name == m.providerLabel; });
+            if (!seen) refs.push_back({m.providerId, m.providerLabel, "", ""});
+        }
     }
-    // A title on one server needs no attribution line: there is no choice to
-    // explain and no risk of playing it from another provider.
-    if (providers.size() < 2) {
+
+    const media::Media* chosen = nullptr;
+    if (this->selectedVersion >= 0 && (size_t)this->selectedVersion < this->movieItem.media.size())
+        chosen = &this->movieItem.media[(size_t)this->selectedVersion];
+    else if (!this->movieItem.media.empty())
+        chosen = &this->movieItem.media.front();
+
+    // Catalog-only at this point: opening a detail page has not resolved a
+    // playback URL, so the line must not call the selected route confirmed or
+    // playable. The helper keeps the selected source visible and leaves the
+    // confirmed wording for an actual resolve.
+    const std::string text = aggregate::sourceAttributionLine(refs,
+        chosen ? chosen->providerId : std::string(), chosen ? chosen->providerLabel : std::string(),
+        aggregate::PlaybackRouteState::CatalogOnly);
+    if (text.empty()) {
+        // A title on one server needs no attribution line: there is no choice to
+        // explain and no risk of playing it from another provider.
         this->labelSources->setVisibility(brls::Visibility::GONE);
         return;
     }
-    std::string text = "Available on ";
-    for (size_t i = 0; i < providers.size(); ++i) {
-        if (i) text += ", ";
-        text += providers[i];
-    }
-    if (this->selectedVersion >= 0 && (size_t)this->selectedVersion < this->movieItem.media.size()) {
-        const auto& chosen = this->movieItem.media[this->selectedVersion];
-        if (!chosen.providerLabel.empty()) text += "  \xC2\xB7  will play from " + chosen.providerLabel;
-    }
+    brls::Logger::info("detail sources: {} (catalog-only, selected {})", text,
+        chosen && !chosen->providerId.empty() ? chosen->providerId : "none");
     this->labelSources->setText(text);
     this->labelSources->setVisibility(brls::Visibility::VISIBLE);
 }

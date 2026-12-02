@@ -36,6 +36,13 @@ inline std::string resolveSourceScope(const std::string& saved, bool savedCatalo
     return has(kindIds) ? saved : std::string();
 }
 
+/// Persistent stage label for a combined grid. A scoped grid says which source
+/// it is showing without opening the Y dialog; falling back to all sources
+/// passes an empty name and leaves no stale label behind.
+inline std::string gridStageLabel(const std::string& stage, const std::string& sourceName) {
+    return sourceName.empty() ? stage : stage + " · " + sourceName;
+}
+
 /// Index of the configured source with this stable AppServer id, or -1.
 /// Ids, not list positions: a Sources reorder must not retarget a filter.
 inline int sourceIndexById(const std::vector<std::string>& ids, const std::string& id) {

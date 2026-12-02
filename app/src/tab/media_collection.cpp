@@ -262,10 +262,17 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
         brls::Logger::info("grid '{}': source configuration changed; reloading", this->itemId);
         this->reload();
     });
+    // Badge visibility is a pure presentation toggle: rebind the cards, do not
+    // refetch the page or rebuild the merged backend.
+    this->badgesSub = AppConfig::instance().posterBadgesChanged.subscribe([this]() {
+        brls::Logger::info("grid '{}': poster badge setting changed; rebinding cards", this->itemId);
+        this->recycler->reloadData();
+    });
 }
 
 MediaCollection::~MediaCollection() {
     AppConfig::instance().sourcesChanged.unsubscribe(this->sourcesSub);
+    AppConfig::instance().posterBadgesChanged.unsubscribe(this->badgesSub);
 }
 
 brls::View* MediaCollection::getDefaultFocus() {
@@ -361,6 +368,15 @@ void MediaCollection::saveFilter() {
 }
 
 bool MediaCollection::combinedSection() const { return this->itemId.rfind("agg:all:", 0) == 0; }
+
+std::string MediaCollection::sourceScopeLabel(const std::string& id) const {
+    if (id.empty()) return {};
+    auto* agg = dynamic_cast<aggregate::AggregatedBackend*>(&AppConfig::instance().backend());
+    if (!agg) return id;
+    for (const auto& source : agg->sources())
+        if (source.id == id) return source.name.empty() ? source.id : source.name;
+    return id;
+}
 
 std::vector<std::pair<std::string, std::string>> MediaCollection::sourceFilterOptions() const {
     std::vector<std::pair<std::string, std::string>> out;
@@ -491,7 +507,13 @@ void MediaCollection::doRequest() {
     // forever, which is the console's "Movies never loads". End it with a real
     // error the user can act on instead of spinning silently.
     const auto started = std::chrono::steady_clock::now();
-    const std::string stage = gridStage(this->itemType);
+    // SRC-03: the scope is visible in the persistent stage/status line, not
+    // only inside the Y dialog. With no scope the line stays exactly as before.
+    const std::string scopeLabel = this->sourceScopeLabel(q.sourceId);
+    const std::string stage = aggregate::gridStageLabel(gridStage(this->itemType), scopeLabel);
+    brls::Logger::info("grid scope: {} ({})", scopeLabel.empty() ? "all sources" : scopeLabel,
+        q.sourceId.empty() ? "all" : q.sourceId);
+    brls::Logger::info("grid status label: {}", stage);
     const std::string source = ui::sourceSummary();
     if (this->startIndex == 0) {
         ui::LoadStatus::instance().begin(stage, "loading " + this->itemId + " from " + source);

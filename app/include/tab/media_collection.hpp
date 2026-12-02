@@ -60,6 +60,9 @@ private:
     /// Multi-source grid only: the source picker and the diagnostics notice.
     bool combinedSection() const;
     std::vector<std::pair<std::string, std::string>> sourceFilterOptions() const;
+    /// Display name of the active source scope ("" when all sources). Used by
+    /// the persistent status line, so the filter is visible without opening Y.
+    std::string sourceScopeLabel(const std::string& id) const;
     std::string validSourceFilter(const std::string& id) const;
     std::string savedSourceId() const;
     std::string coverageNote(const media::GridQuery& q) const;
@@ -86,6 +89,8 @@ private:
     /// Reloads the grid when Sources switches a source off/on or moves it, so a
     /// disabled source's rows disappear without reopening the tab.
     brls::Event<>::Subscription sourcesSub {};
+    /// Rebinds cards when the poster-badge setting changes (no refetch).
+    brls::Event<>::Subscription badgesSub {};
 };
 
 /// Stremio library section (Films / Séries): the type's catalogs become the

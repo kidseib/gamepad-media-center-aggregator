@@ -78,6 +78,15 @@ int main() {
         CHECK(fallback[0].second == "srv-a");
     }
 
+    // ---- visible scope label ------------------------------------------------
+    {
+        // Nothing is appended when the filter is all sources, so a fallback can
+        // never leave the previous source name on the stage line.
+        CHECK(gridStageLabel("Movies", "") == "Movies");
+        CHECK(gridStageLabel("Movies", "Second Server") == "Movies · Second Server");
+        CHECK(gridStageLabel("Movies", "").find("Server") == std::string::npos);
+    }
+
     // ---- per-source coverage (not per-library) ------------------------------
     {
         const std::vector<std::string> names{"Jellyfin · NAS", "Plex · Home"};

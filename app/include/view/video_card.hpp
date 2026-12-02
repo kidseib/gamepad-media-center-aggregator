@@ -25,6 +25,8 @@ public:
         // nor a stale "play on select" overlay
         this->playOverlay = false;
         if (auto* ov = this->getView("video/card/play_overlay")) ov->setVisibility(brls::Visibility::GONE);
+        // nor a source badge inherited from the previous item
+        if (auto* source = this->getView("video/card/badge/source")) source->setVisibility(brls::Visibility::GONE);
     }
 
     /// Enables the focus "play" overlay — only for cards that START playback on
@@ -114,9 +116,19 @@ public:
     /// scrobble, without reloading the list.
     void setWatched(bool played);
 
+    /// SRC-03: a small provenance badge on merged rows. Empty hides it; the
+    /// caller only passes a label when the setting is on and the row has two or
+    /// more distinct sources.
+    void setSourceBadge(const std::string& label) {
+        this->labelSource->setText(label);
+        this->badgeSource->setVisibility(label.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    }
+
     BRLS_BIND(SVGImage, badgeTopRight, "video/card/badge/top");
     BRLS_BIND(brls::Rectangle, rectProgress, "video/card/progress");
     BRLS_BIND(brls::Box, badgeDownload, "video/card/badge/download");
+    BRLS_BIND(brls::Box, badgeSource, "video/card/badge/source");
+    BRLS_BIND(brls::Label, labelSource, "video/card/badge/source/label");
     BRLS_BIND(brls::Box, captionBox, "video/card/caption/box");
     BRLS_BIND(brls::Label, labelCaption, "video/card/caption");
     BRLS_BIND(brls::Label, labelCaptionAgo, "video/card/caption/ago");

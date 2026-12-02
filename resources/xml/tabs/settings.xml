@@ -23,6 +23,10 @@
                 id="setting/sources"
                 marginBottom="16px" />
 
+            <brls:BooleanCell
+                id="setting/library/provider_badges"
+                marginBottom="16px" />
+
             <DisclosureCell
                 title="@i18n/main/setting/libraries/header"
                 id="setting/libraries"

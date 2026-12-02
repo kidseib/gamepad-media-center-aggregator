@@ -78,6 +78,36 @@ jobs:
             hang: ""
             dead: "http://127.0.0.1:8097"
             second: ""
+          # SRC-03: two reachable sources merge the same catalog. Badges are a
+          # persisted setting, off by default; the on/off matrix captures both
+          # states and asserts the rendered badge text in the app log.
+          - name: badges-on
+            scenario: ps4flix-src03.txt
+            delay: "0"
+            hang: ""
+            dead: ""
+            second: "http://127.0.0.1:8097"
+            badges: "on"
+            filter: ""
+          - name: badges-off
+            scenario: ps4flix-src03.txt
+            delay: "0"
+            hang: ""
+            dead: ""
+            second: "http://127.0.0.1:8097"
+            badges: "off"
+            filter: ""
+          # The active source must be visible in the persistent Movies stage,
+          # not only inside the Y filter dialog; the scope is saved in config so
+          # the capture exercises the same reload path a picker choice triggers.
+          - name: filtered
+            scenario: ps4flix-src03.txt
+            delay: "0"
+            hang: ""
+            dead: ""
+            second: "http://127.0.0.1:8097"
+            badges: "off"
+            filter: "second-server"
           # Settings ▸ Sources itself: two reachable sources, capture the screen
           # SRC-01 added and its Y toggle (the other scenarios never leave the
           # browsing tabs).
@@ -165,7 +195,7 @@ jobs:
           fi
           for dir in "$HOME/.config/GMCACinema" "$HOME/.local/share/GMCACinema" \
                      "${XDG_CONFIG_HOME:-$HOME/.config}/GMCACinema"; do
-            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}" "${{ matrix.second }}"
+            bash scripts/ui-audit/seed-config.sh "$dir" 8096 "${{ matrix.dead }}" "${{ matrix.second }}" "${{ matrix.badges }}" "${{ matrix.filter }}"
           done
 
       # The harness attaches gdb mid-run (scenario step `bt`) to catch a stall in
@@ -269,6 +299,52 @@ jobs:
                 echo "the dead source was not reported as failed"; exit 1; }
               grep -F "hub row" "$log" >/dev/null || {
                 echo "Home never rendered the rows it had"; exit 1; }
+              ;;
+            badges-on)
+              # The badge is rendered text, not merely a configured flag: the
+              # card layer logs the exact label it put on the poster.
+              grep -E "card badge: .+ -> Mock Jellyfin \+ Second Server" "$log" >/dev/null || {
+                echo "no merged-row badge text was rendered: $(grep -F 'card badge:' "$log" || echo none)"
+                exit 1; }
+              grep -E "aggregate: grid rendered [1-9]" "$log" >/dev/null || {
+                echo "the merged Movies grid never rendered rows"; exit 1; }
+              # Detail attribution must separate catalog sources from the
+              # selected playback source, and must not call it confirmed.
+              grep -F "detail sources: Catalog lists Mock Jellyfin, Second Server" "$log" >/dev/null || {
+                echo "detail attribution did not name the merged catalog sources: $(grep -F 'detail sources:' "$log" || echo none)"
+                exit 1; }
+              grep -F "Selected playback source:" "$log" >/dev/null || {
+                echo "detail attribution hid the selected playback source"; exit 1; }
+              if grep -F "Playback confirmed" "$log" >/dev/null; then
+                echo "catalog metadata was misreported as confirmed playback"; exit 1
+              fi
+              ;;
+            badges-off)
+              # Default/off: no badge log line at all, while the merged grid
+              # itself must still load normally (this is not an empty pass).
+              if grep -F "card badge:" "$log" >/dev/null; then
+                echo "badges were rendered although the setting is off: $(grep -F 'card badge:' "$log")"
+                exit 1
+              fi
+              grep -E "aggregate: grid rendered [1-9]" "$log" >/dev/null || {
+                echo "the merged Movies grid never rendered without badges"; exit 1; }
+              grep -F "grid scope: all sources" "$log" >/dev/null || {
+                echo "the unfiltered grid did not report all sources"; exit 1; }
+              ;;
+            filtered)
+              # The scope is visible in the persistent stage label, and the grid
+              # is actually the scoped one. No stale source name may survive.
+              grep -F "grid scope: Second Server (second-server)" "$log" >/dev/null || {
+                echo "the active source scope was not reported: $(grep -F 'grid scope:' "$log" || echo none)"
+                exit 1; }
+              grep -F "grid status label: Movies · Second Server" "$log" >/dev/null || {
+                echo "the Movies stage did not carry the active source label: $(grep -F 'grid status label:' "$log" || echo none)"
+                exit 1; }
+              grep -E "aggregate: grid rendered [1-9]" "$log" >/dev/null || {
+                echo "the scoped Movies grid never rendered rows"; exit 1; }
+              if grep -F "grid status label: Movies · Mock Jellyfin" "$log" >/dev/null; then
+                echo "a stale active-source label was shown for the scoped grid"; exit 1
+              fi
               ;;
             sources)
               # The screen must actually have rendered (a shot of Settings would

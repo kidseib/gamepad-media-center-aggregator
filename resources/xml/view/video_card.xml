@@ -92,6 +92,29 @@
                 svg="@res/icon/ico-download-light.svg" />
         </brls:Box>
 
+        <!-- SRC-03: which merged sources carry this title. Bottom-left, clear of
+             the watched/downloaded marks and the progress bar; locked off unless
+             the poster-badge setting is on. Absolute, so it never changes the
+             card's layout. -->
+        <brls:Box
+            id="video/card/badge/source"
+            positionType="absolute"
+            positionBottom="14"
+            positionLeft="8"
+            visibility="gone"
+            cornerRadius="6"
+            paddingTop="3"
+            paddingBottom="3"
+            paddingLeft="6"
+            paddingRight="6"
+            backgroundColor="@theme/color/scrim">
+            <brls:Label
+                id="video/card/badge/source/label"
+                singleLine="true"
+                fontSize="10"
+                textColor="@theme/color/white" />
+        </brls:Box>
+
         <!-- Continue Watching: time left and when it was last watched, over the poster's foot
              (resume_source.cpp); gone on every other card -->
         <brls:Box

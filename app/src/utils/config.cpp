@@ -131,6 +131,7 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {TORRENT_PORT_MAPPING, {"torrent_port_mapping"}},
     {TORRENT_SERVER, {"torrent_server"}},
 
+    {LIBRARY_PROVIDER_BADGES, {"library_provider_badges"}},
     {LIBRARY_SORT, {"library_sort"}},
     {STREMIO_LAST_SOURCES, {"stremio_last_sources"}},
     {SIDEBAR_LAYOUT, {"sidebar_layout"}},

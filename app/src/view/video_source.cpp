@@ -2,6 +2,8 @@
 #include "activity/gallery_activity.hpp"
 #include "api/plex.hpp"
 #include "api/backend.hpp"
+#include "api/aggregate/source_badges.hpp"
+#include "utils/config.hpp"
 #include "tab/media_collection.hpp"
 #include "tab/media_series.hpp"
 #include "tab/media_movie.hpp"
@@ -162,6 +164,16 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
     else if (item.type == plex::mediaTypeShow || item.type == plex::mediaTypeSeason)
         downloaded = OfflineLibrary::instance().hasItem(item.ratingKey);
     cell->badgeDownload->setVisibility(downloaded ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+
+    // SRC-03: provenance is opt-in and only meaningful on a merged row. With
+    // the setting off this path costs one setting read and hides an absolute
+    // badge — no layout or image work changes.
+    std::string sourceBadge;
+    if (AppConfig::instance().getItem(AppConfig::LIBRARY_PROVIDER_BADGES, false) &&
+        (item.type == plex::mediaTypeMovie || item.type == plex::mediaTypeShow))
+        sourceBadge = aggregate::sourceBadgeLabel(item.sourceRefs);
+    cell->setSourceBadge(sourceBadge);
+    if (!sourceBadge.empty()) brls::Logger::info("card badge: {} -> {}", item.title, sourceBadge);
 
     return cell;
 }

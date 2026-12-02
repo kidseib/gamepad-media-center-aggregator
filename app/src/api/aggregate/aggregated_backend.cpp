@@ -209,9 +209,48 @@ std::vector<std::string> namesOf(const std::vector<Source>& srcs) {
     return out;
 }
 
+std::vector<std::string> idsOf(const std::vector<Source>& srcs) {
+    std::vector<std::string> out;
+    out.reserve(srcs.size());
+    for (const auto& s : srcs) out.push_back(s.id);
+    return out;
+}
+
+std::string sourceTypeToken(media::BackendType type) {
+    switch (type) {
+        case media::BackendType::Jellyfin: return "jellyfin";
+        case media::BackendType::Emby: return "emby";
+        case media::BackendType::Plex: return "plex";
+        case media::BackendType::Stremio: return "stremio";
+    }
+    return "source";
+}
+
+/// Attaches the stable provenance a merged row needs for its poster badge and
+/// detail attribution. One source is not a choice, so it leaves the list empty
+/// just like a single-source row (the card hides the badge, the detail hides the
+/// line).
+void attachSourceRefs(media::Item& item, const std::vector<int>& providers, const std::vector<Source>& srcs) {
+    item.sourceRefs.clear();
+    for (int child : providers) {
+        if (child < 0 || (size_t)child >= srcs.size()) continue;
+        const Source& s = srcs[(size_t)child];
+        const bool seen = std::any_of(item.sourceRefs.begin(), item.sourceRefs.end(),
+            [&s](const media::SourceRef& ref) { return !s.id.empty() && ref.id == s.id; });
+        if (seen) continue;
+        media::SourceRef ref;
+        ref.id = s.id;
+        ref.name = s.name.empty() ? s.id : s.name;
+        ref.type = sourceTypeToken(s.type);
+        ref.url = s.url;
+        item.sourceRefs.push_back(std::move(ref));
+    }
+}
+
 /// Builds a single merged Continue Watching row from whatever sources answered.
 media::Container<media::Hub> combineContinueWatching(const std::vector<std::pair<size_t, media::Container<media::Hub>>>& parts,
-    const std::vector<std::string>& names, int count) {
+    const std::vector<std::string>& names, const std::vector<std::string>& ids,
+    const std::vector<Source>& srcs, int count) {
     std::vector<std::pair<int, media::Item>> sightings;
     std::string title;
     for (const auto& [idx, container] : parts) {
@@ -220,9 +259,12 @@ media::Container<media::Hub> combineContinueWatching(const std::vector<std::pair
             for (const auto& item : hub.items) sightings.emplace_back((int)idx, item);
         }
     }
-    auto rows = mergeGroups(sightings, names, /*episodes=*/false);
+    auto rows = mergeGroups(sightings, names, /*episodes=*/false, ids);
     std::vector<media::Item> items;
-    for (auto& g : rows) items.push_back(std::move(g.item));
+    for (auto& g : rows) {
+        attachSourceRefs(g.item, g.providers, srcs);
+        items.push_back(std::move(g.item));
+    }
     std::stable_sort(items.begin(), items.end(), [](const media::Item& a, const media::Item& b) {
         if (a.lastViewedAt != b.lastViewedAt) return a.lastViewedAt > b.lastViewedAt;
         return a.viewOffset > b.viewOffset;
@@ -507,6 +549,7 @@ void AggregatedBackend::getHomeHubsProgressive(int count, bool excludeContinueWa
                 }
             }
             const auto names = namesOf(sourceList);
+            const auto ids = idsOf(sourceList);
             for (auto& hub : hubs) {
                 if ((int)out.Items.size() >= count) break;
                 std::vector<std::pair<int, media::Item>> sightings;
@@ -516,10 +559,11 @@ void AggregatedBackend::getHomeHubsProgressive(int count, bool excludeContinueWa
                     if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
                     else sightings.emplace_back(0, it);
                 }
-                auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+                auto groups = mergeGroups(sightings, names, /*episodes=*/false, ids);
                 hub.items.clear();
                 for (auto& g : groups) {
                     if ((int)hub.items.size() >= count) break;
+                    attachSourceRefs(g.item, g.providers, sourceList);
                     rememberRow(g.item);
                     hub.items.push_back(std::move(g.item));
                 }
@@ -611,16 +655,17 @@ void AggregatedBackend::getContinueWatching(int count, media::Then<media::Contai
     auto res = std::make_shared<Results<media::Container<media::Hub>>>(n);
     auto live = alive;
     auto names = namesOf(sourceList);
+    auto ids = idsOf(sourceList);
     // A source that refuses or times out contributes no row. Counting it is what
     // makes "the row is short" distinguishable from "the row is empty", which is
     // the difference between a quiet partial render and a silent data loss.
     auto failed = std::make_shared<std::atomic<int>>(0);
-    auto finish = [this, res, then, error, live, count, names, failed, n]() {
+    auto finish = [this, res, then, error, live, count, names, ids, failed, n]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, count, names, failed, n]() {
+        brls::sync([this, parts, then, error, live, count, names, ids, failed, n]() {
             if (!live->load()) return;
-            auto out = combineContinueWatching(parts, names, count);
+            auto out = combineContinueWatching(parts, names, ids, sourceList, count);
             if (!out.Items.empty()) rememberHub(out.Items.front().key, out.Items.front().items);
             const int bad = failed->load();
             applyPolicyToHubs(out.Items);  // a kids profile must not resume an adult title
@@ -798,9 +843,11 @@ void AggregatedBackend::getLibraryGrid(const std::string& sectionId, const media
                 total += snap.totals[t];
             }
             auto names = namesOf(sourceList);
-            auto groups = mergeGroups(snap.rows, names, /*episodes=*/false);
+            auto ids = idsOf(sourceList);
+            auto groups = mergeGroups(snap.rows, names, /*episodes=*/false, ids);
             media::Container<media::Item> out;
             for (size_t i = start; i < groups.size() && i < start + size; ++i) {
+                attachSourceRefs(groups[i].item, groups[i].providers, sourceList);
                 rememberRow(groups[i].item);
                 out.Items.push_back(groups[i].item);
             }
@@ -984,8 +1031,12 @@ void AggregatedBackend::getItemDetail(const std::string& id, bool full, media::T
             brls::sync([this, id, child, cached, fresh, then, error, live]() {
                 if (!live->load()) return;
                 media::Item row = cached ? *cached : fresh;
-                if (cached) mergeInto(row, fresh, nameOf(child));
-                attributeVersions(row, nameOf(child));
+                if (cached) mergeInto(row, fresh, nameOf(child), sourceList[(size_t)child].id);
+                attributeVersions(row, nameOf(child), sourceList[(size_t)child].id);
+                // A deep-linked row may have no remembered provenance: attach the
+                // one source whose detail was just read. A cached merged row keeps
+                // the complete list the grid built.
+                if (row.sourceRefs.empty()) attachSourceRefs(row, {child}, sourceList);
                 row.ratingKey = id;
                 row.key = id;
                 rememberRow(row);
@@ -1084,18 +1135,20 @@ void AggregatedBackend::getAllEpisodes(const std::string& showId, bool includeSt
     auto res = std::make_shared<Results<media::Container<media::Item>>>(routes.size());
     auto live = alive;
     auto names = namesOf(sourceList);
-    auto finish = [this, res, then, error, live, routes, names, showId]() {
+    auto ids = idsOf(sourceList);
+    auto finish = [this, res, then, error, live, routes, names, ids, showId]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, routes, names, showId]() {
+        brls::sync([this, parts, then, error, live, routes, names, ids, showId]() {
             if (!live->load()) return;
             std::vector<std::pair<int, media::Item>> sightings;
             for (const auto& [idx, container] : parts) {
                 if (idx >= routes.size()) continue;
                 for (const auto& ep : container.Items) sightings.emplace_back(routes[idx].child, ep);
             }
-            auto groups = mergeGroups(sightings, names, /*episodes=*/true);
+            auto groups = mergeGroups(sightings, names, /*episodes=*/true, ids);
             for (auto& g : groups) {
+                attachSourceRefs(g.item, g.providers, sourceList);
                 std::vector<Route> membersForRow;
                 for (size_t k = 0; k < g.providers.size(); ++k)
                     membersForRow.push_back(Route{g.providers[k], k < g.natives.size() ? g.natives[k] : g.item.ratingKey});
@@ -1187,10 +1240,11 @@ void AggregatedBackend::search(const std::string& query, media::MediaKind kind, 
     auto res = std::make_shared<Results<media::Container<media::Item>>>(n);
     auto live = alive;
     auto names = namesOf(sourceList);
-    auto finish = [this, res, then, error, live, limit, names]() {
+    auto ids = idsOf(sourceList);
+    auto finish = [this, res, then, error, live, limit, names, ids]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, limit, names]() {
+        brls::sync([this, parts, then, error, live, limit, names, ids]() {
             if (!live->load()) return;
             std::vector<std::pair<int, media::Item>> sightings;
             for (const auto& [idx, container] : parts)
@@ -1199,10 +1253,11 @@ void AggregatedBackend::search(const std::string& query, media::MediaKind kind, 
                     std::string native;
                     if (decodeId(it.ratingKey, child, native)) sightings.emplace_back(child, it);
                 }
-            auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+            auto groups = mergeGroups(sightings, names, /*episodes=*/false, ids);
             media::Container<media::Item> out;
             for (auto& g : groups) {
                 if ((int)out.Items.size() >= limit) break;
+                attachSourceRefs(g.item, g.providers, sourceList);
                 rememberRow(g.item);
                 out.Items.push_back(std::move(g.item));
             }
@@ -1391,10 +1446,11 @@ void AggregatedBackend::listWatchlist(const std::string& sortField, media::Media
     auto res = std::make_shared<Results<media::Container<media::Item>>>(n);
     auto live = alive;
     auto names = namesOf(sourceList);
-    auto finish = [this, res, then, error, live, start, size, names]() {
+    auto ids = idsOf(sourceList);
+    auto finish = [this, res, then, error, live, start, size, names, ids]() {
         if (!live->load()) return;
         auto parts = res->entries();
-        brls::sync([this, parts, then, error, live, start, size, names]() {
+        brls::sync([this, parts, then, error, live, start, size, names, ids]() {
             if (!live->load()) return;
             std::vector<std::pair<int, media::Item>> sightings;
             long total = 0;
@@ -1408,10 +1464,11 @@ void AggregatedBackend::listWatchlist(const std::string& sortField, media::Media
                 }
                 if (container.Items.empty() || (long)container.Items.size() < container.TotalRecordCount) exhausted = true;
             }
-            auto groups = mergeGroups(sightings, names, /*episodes=*/false);
+            auto groups = mergeGroups(sightings, names, /*episodes=*/false, ids);
             media::Container<media::Item> out;
             size_t i = 0;
             for (auto& g : groups) {
+                attachSourceRefs(g.item, g.providers, sourceList);
                 rememberRow(g.item);
                 if (i >= start && i < start + size) out.Items.push_back(std::move(g.item));
                 ++i;

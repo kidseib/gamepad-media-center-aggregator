@@ -190,6 +190,16 @@ enum class SourceKind {
     Youtube,   // ytId — NOT playable here on console
 };
 
+/// One configured source that contributed a merged row. `id` is the stable
+/// AppServer id, so two servers with the same display name stay distinct; `url`
+/// is the source's first configured URL (host used only to disambiguate).
+struct SourceRef {
+    std::string id;
+    std::string name;
+    std::string type;  // jellyfin | emby | plex | stremio
+    std::string url;
+};
+
 struct Media {
     int64_t id = 0;
     std::string sourceId;         // Jellyfin/Emby MediaSource Id (Emby: "mediasource_<n>", not the item id)
@@ -206,6 +216,7 @@ struct Media {
     std::string label;   // primary line: source/addon name (+ release group); Jellyfin/Emby: version name
     std::string detail;  // secondary line: codec · size · seeders (our own re-render)
     std::string providerLabel;  // configured provider/server name, assigned during aggregation
+    std::string providerId;     // stable AppServer id for providerLabel (aggregation only)
     SourceKind kind = SourceKind::Direct;
     bool cached = true;  // debrid cache hint (best-effort; ⚡ vs pending). false = uncached
     bool tenBit = false;     // Stremio rows: the stream's text names 10-bit video (source_order.hpp)
@@ -376,6 +387,10 @@ struct Item {
     std::vector<Role> roles;
     std::vector<Role> directors;  // Director: same shape as Role (id/tag/thumb)
     std::vector<Media> media;
+    /// Configured sources that contributed this row, in preference order. Empty
+    /// for a row from one source; filled by AggregatedBackend for merged rows so
+    /// the poster badge and detail attribution do not have to guess from media.
+    std::vector<SourceRef> sourceRefs;
     std::vector<Chapter> chapters;
     std::vector<Marker> markers;
 
