@@ -192,7 +192,33 @@ static int doubleTickIsHarmless() {
     return 0;
 }
 
+/// No sources at all (every one switched off in Sources): the load completes
+/// immediately with an empty report, not after a deadline nobody can cancel.
+static int noChildrenCompletesAtOnce() {
+    Outcome o;
+    auto fan = std::make_shared<Fanout>(0, [&o]() { ++o.doneCount; },
+        [&o](const Fanout::Report& r) {
+            ++o.reportCount;
+            o.last = r;
+        });
+    const auto start = std::chrono::steady_clock::now();
+    fan->arm(5000);
+    CHECK(o.doneCount.load() == 1);
+    CHECK(o.reportCount.load() == 1);
+    CHECK(!o.last.timedOut);
+    CHECK(o.last.total == 0);
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start)
+                        .count();
+    CHECK(ms < 500);
+    // The deadline thread was never armed, so nothing fires later either.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(o.doneCount.load() == 1);
+    return 0;
+}
+
 int main() {
+    if (noChildrenCompletesAtOnce()) return 1;
     if (allAnswer()) return 1;
     if (deadlineEndsIt()) return 1;
     if (lateChildIsIgnored()) return 1;

@@ -641,47 +641,73 @@ void AppConfig::setSourceDisabled(const std::string& serverId, bool disabled) {
     this->resetBackend();
 }
 
+std::vector<std::string> AppConfig::sourceServerOrder() const {
+    std::vector<std::string> out;
+    auto it = this->setting.find("cinema_source_servers");
+    if (it != this->setting.end() && it->is_array()) {
+        for (auto& e : *it)
+            if (e.is_string()) out.push_back(e.get<std::string>());
+    }
+    return out;
+}
+
+void AppConfig::setSourceServerOrder(const std::vector<std::string>& order) {
+    // Same settings JSON as every other Cinema preference, keyed by the existing
+    // AppServer ids so a later server rename cannot orphan the order.
+    this->setting["cinema_source_servers"] = order;
+    this->save();
+    this->resetBackend();
+}
+
 /// Every configured source the unified library should browse, in preference
 /// order (Jellyfin first, Stremio last by default). One entry per server; the
 /// profile whose id is `server_id` supplies the Jellyfin/Emby user id, and the
 /// server row supplies the token. Sources the user switched off are skipped.
 static std::vector<aggregate::Source> buildUnifiedSources(const AppConfig& conf) {
     std::vector<aggregate::Source> found;
+    std::vector<aggregate::SourceChoice> choices;
     const auto disabled = conf.disabledSources();
     for (const auto& s : conf.getServers()) {
-        if (std::find(disabled.begin(), disabled.end(), s.id) != disabled.end()) continue;
         aggregate::Source src;
         src.type = AppConfig::backendTypeFromString(s.type);
         src.id = s.id;
         src.name = s.name.empty() ? s.type : s.name;
         src.addons = s.addons;
         src.token = s.access_token;
+        bool usable = true;
         if (src.type == media::BackendType::Stremio) {
             // A Stremio account is usable once it has an auth key or addons; its
             // catalogs need no server URL.
-            if (s.id.empty() && s.addons.empty()) continue;
+            if (s.id.empty() && s.addons.empty()) usable = false;
         } else {
-            if (s.urls.empty()) continue;
-            src.url = s.urls.front();
-            for (const auto& u : conf.getUsers(s.id)) {
-                src.userId = u.id;
-                if (src.token.empty()) src.token = u.access_token;
-                break;
+            if (s.urls.empty()) {
+                usable = false;
+            } else {
+                src.url = s.urls.front();
+                for (const auto& u : conf.getUsers(s.id)) {
+                    src.userId = u.id;
+                    if (src.token.empty()) src.token = u.access_token;
+                    break;
+                }
+                // never browse a server we cannot authenticate to
+                if (src.token.empty()) usable = false;
             }
-            if (src.token.empty()) continue;  // never browse a server we cannot authenticate to
         }
+        if (!usable) continue;  // a half-configured server is not a source to manage
+        aggregate::SourceChoice choice;
+        choice.id = s.id;
+        choice.type = typeToken(src.type);
+        choice.enabled = std::find(disabled.begin(), disabled.end(), s.id) == disabled.end();
+        choice.usable = true;
+        choices.push_back(std::move(choice));
         found.push_back(std::move(src));
     }
-    // Preference order decides which source owns a merged row and what automatic
-    // picks choose; the servers keep their relative order within a provider.
-    std::vector<std::string> types, ids;
-    for (const auto& s : found) {
-        types.push_back(typeToken(s.type));
-        ids.push_back(s.id);
-    }
-    const auto order = aggregate::sourceOrder(types, conf.sourcePreference(), ids);
+    // The household's order decides which source owns a merged row and what
+    // automatic picks/download fallback choose; disabled sources are excluded
+    // here, so they contribute no rows, URL or credentials.
+    const auto order = aggregate::chooseSources(choices, conf.sourcePreference(), conf.sourceServerOrder());
     std::vector<aggregate::Source> out;
-    out.reserve(found.size());
+    out.reserve(order.size());
     for (size_t i : order) out.push_back(std::move(found[i]));
     return out;
 }
@@ -716,10 +742,14 @@ media::Backend& AppConfig::backend() {
         }
         // More than one configured source and the unified library on: browse them
         // all at once (one row per title, every source's playback rows kept).
+        // Sources the household switched off are left out of this list, so they
+        // are also absent from playback/download routing; with every source off
+        // the unified library is empty rather than falling back to one of them.
         if (this->unifiedLibrary()) {
             auto sources = buildUnifiedSources(*this);
-            if (sources.size() > 1) {
-                brls::Logger::info("config: unified library over {} sources", sources.size());
+            const bool allDisabled = sources.empty() && !this->disabledSources().empty();
+            if (this->servers.size() > 1 || allDisabled) {
+                brls::Logger::info("config: unified library over {} source(s)", sources.size());
                 this->activeBackend = new aggregate::AggregatedBackend(std::move(sources));
                 return *this->activeBackend;
             }

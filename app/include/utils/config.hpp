@@ -289,9 +289,18 @@ public:
     /// {"jellyfin","emby","plex","stremio"} (the default). See aggregate/order.hpp.
     std::vector<std::string> sourcePreference() const;
     void setSourcePreference(const std::vector<std::string>& order);
-    /// Server ids the user switched off in Settings ▸ Aggregation ▸ Sources.
+    /// Server ids the user switched off in Settings ▸ Sources.
     std::vector<std::string> disabledSources() const;
+    /// Switching a source off persists immediately and rebuilds the backend, so
+    /// browsing and playback resolution stop using it at once (and after a
+    /// restart, because this lives in the same settings JSON).
     void setSourceDisabled(const std::string& serverId, bool disabled);
+    /// Server ids in the exact order the household set in Settings ▸ Sources.
+    /// The topmost is the routing preference (merged-row owner, automatic picks,
+    /// download fallback); ids not listed keep provider preference after the
+    /// listed ones. Empty = provider preference only.
+    std::vector<std::string> sourceServerOrder() const;
+    void setSourceServerOrder(const std::vector<std::string>& order);
     const std::vector<AppRemote>& getRemotes() const { return this->remotes; }
     void addRemote(const AppRemote& r);
     void updateRemote(size_t index, const AppRemote& r);

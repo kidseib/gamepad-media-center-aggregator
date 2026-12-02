@@ -72,7 +72,19 @@ public:
     }
 
     /// Arm the deadline. A non-positive value means "no deadline".
+    /// With no children (every source switched off) there is nothing to wait for:
+    /// complete at once, so an empty unified library renders immediately instead
+    /// of spinning until a deadline that no child could ever cancel.
     void arm(int ms) {
+        if (total <= 0) {
+            Report r;
+            r.total = 0;
+            r.answered = 0;
+            r.silent = 0;
+            r.timedOut = false;
+            complete(r);
+            return;
+        }
         if (ms <= 0) return;
         // Strong, for the same reason as slot(): the deadline must be able to
         // fire when no child ever answers and the caller has already returned.

@@ -62,4 +62,60 @@ inline std::vector<size_t> sourceOrder(const std::vector<std::string>& types, co
     return order;
 }
 
+/// One configured source as the ordering policy sees it.
+struct SourceChoice {
+    std::string id;       // AppServer::id (stable across restarts)
+    std::string type;     // "jellyfin" | "emby" | "plex" | "stremio"
+    bool enabled = true;  // switched on in Sources
+    bool usable = true;   // has the url/token/addons it needs to be browsed
+};
+
+/// Rank of one source: the user's explicit order first, then provider
+/// preference, then the configured order (stable). Used for both the backend
+/// visit order and the Sources screen, so what the screen shows is what routing
+/// does.
+inline long sourcePin(const SourceChoice& c, const std::vector<std::string>& preferredIds) {
+    auto it = std::find(preferredIds.begin(), preferredIds.end(), c.id);
+    return it == preferredIds.end() ? (long)preferredIds.size() : (long)(it - preferredIds.begin());
+}
+
+/// All sources in display order: disabled ones keep their place (the Sources
+/// screen shows them), and nothing is filtered out here.
+inline std::vector<size_t> arrangeSources(const std::vector<SourceChoice>& choices,
+    const std::vector<std::string>& preferredTypes, const std::vector<std::string>& preferredIds = {}) {
+    std::vector<size_t> order(choices.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const long pa = sourcePin(choices[a], preferredIds);
+        const long pb = sourcePin(choices[b], preferredIds);
+        if (pa != pb) return pa < pb;
+        const int ra = rankOf(choices[a].type, preferredTypes);
+        const int rb = rankOf(choices[b].type, preferredTypes);
+        if (ra != rb) return ra < rb;
+        return false;  // keep the configured order
+    });
+    return order;
+}
+
+/// The sources the unified library should actually browse, in preference order:
+/// switched-off and unusable sources are excluded, so a disabled source cannot
+/// contribute rows, a URL or credentials. The topmost entry is the routing
+/// preference (merged-row owner, automatic picks, download fallback).
+inline std::vector<size_t> chooseSources(const std::vector<SourceChoice>& choices,
+    const std::vector<std::string>& preferredTypes, const std::vector<std::string>& preferredIds = {}) {
+    std::vector<size_t> eligible;
+    for (size_t i = 0; i < choices.size(); ++i)
+        if (choices[i].enabled && choices[i].usable) eligible.push_back(i);
+    std::stable_sort(eligible.begin(), eligible.end(), [&](size_t a, size_t b) {
+        const long pa = sourcePin(choices[a], preferredIds);
+        const long pb = sourcePin(choices[b], preferredIds);
+        if (pa != pb) return pa < pb;
+        const int ra = rankOf(choices[a].type, preferredTypes);
+        const int rb = rankOf(choices[b].type, preferredTypes);
+        if (ra != rb) return ra < rb;
+        return false;
+    });
+    return eligible;
+}
+
 }  // namespace aggregate
