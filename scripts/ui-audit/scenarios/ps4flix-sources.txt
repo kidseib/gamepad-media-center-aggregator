@@ -3,23 +3,41 @@
 # rows and the unified path is active. The route only navigates; the Sources
 # screen itself is what is captured.
 #
-# Sidebar with two sources: Home, Movies, TV Shows, Search, Downloads, Settings.
-# Focus starts in Home's content, so Left returns to the sidebar; five Down
-# presses select Settings. Settings' first cell is Sources.
+# Sidebar with two sources: Home, four library tabs, two collection tabs, a
+# bookmark tab, Search and Downloads, then the avatar and Settings gear in the
+# footer. Settings' first cell is Sources.
 launch
 sleep 3
 shot? 00-boot
 key a
 sleep 9
 shot? 01-home
-key left
+# B on any tab's content returns focus to that tab in the sidebar (the app's
+# own back affordance). From there the D-pad walks the sidebar, ending at the
+# avatar and Settings gear pinned in the footer.
+key b
 sleep 1
-key left
-sleep 2
-# PageUp cycles to the previous sidebar tab and wraps to the last one, which is
-# the Settings gear pinned in the footer. This avoids depending on how many
-# D-pad steps each library layout puts between Home and the footer.
-key pgup
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
 sleep 4
 shot? 02-settings
 key right
